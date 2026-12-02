@@ -204,7 +204,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def remote(data, row, suffix, payload=None):
+def remote(data, row, suffix, payload=None, timeout=20):
     config = json.loads(row['config'])
     if not config['enabled']:
         raise ValueError('请先启用供应商')
@@ -220,7 +220,7 @@ def remote(data, row, suffix, payload=None):
     if urllib.parse.urlsplit(config['base_url']).hostname in ('localhost', '127.0.0.1', '::1'):
         handlers.append(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.build_opener(*handlers).open(request, timeout=20) as response:
+        with urllib.request.build_opener(*handlers).open(request, timeout=timeout) as response:
             raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise ValueError('供应商响应过大，请检查接口地址')

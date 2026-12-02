@@ -1,5 +1,6 @@
 """Real HTTP, SQLite and FFmpeg integration; no GPU/model downloads."""
 import http.client
+import contextlib
 import json
 import socket
 import subprocess
@@ -131,7 +132,7 @@ class StudioTest(unittest.TestCase):
         self.assertEqual(code, 202, result)
         data = self.wait_jobs(p['id'], result['job_ids'])
         job = next(j for j in data['jobs'] if j['id'] == result['job_ids'][0])
-        with __import__('sqlite3').connect(self.data / 'studio.sqlite3') as con:
+        with contextlib.closing(__import__('sqlite3').connect(self.data / 'studio.sqlite3')) as con:
             path = con.execute('SELECT path FROM media WHERE id=?', (job['media_id'],)).fetchone()[0]
         info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', path]))
         self.assertTrue(any(s['codec_type'] == 'audio' for s in info['streams']))
@@ -210,7 +211,7 @@ class StudioTest(unittest.TestCase):
             identity = provider['id']
             self.assertTrue(provider['has_api_key'])
             self.assertNotIn(secret, json.dumps(data))
-            with sqlite3.connect(self.data / 'studio.sqlite3') as con:
+            with contextlib.closing(sqlite3.connect(self.data / 'studio.sqlite3')) as con:
                 row = con.execute('SELECT config,key_ref FROM model_providers WHERE id=?', (identity,)).fetchone()
                 self.assertNotIn(secret, row[0])
                 key_file = self.data / 'credentials' / row[1]
@@ -256,6 +257,82 @@ class StudioTest(unittest.TestCase):
         finally:
             mock.shutdown()
             mock.server_close()
+
+    def test_07_agent_tool_loop_persistence_scope_and_errors(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+        import re
+        p = self.new_project('AI 工作区')
+        other = self.new_project('其他项目')
+        calls = []
+        class Mock(BaseHTTPRequestHandler):
+            def log_message(self,*args):
+                pass
+            def do_POST(self):
+                body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                calls.append(body)
+                history=body['messages']
+                tool_messages=[m for m in history if m['role']=='tool']
+                context=next(m for m in reversed(history) if m['role']=='system' and '当前项目与选中分镜' in m['content'])
+                initial=json.loads(context['content'].split('：',1)[1])['project']
+                if not tool_messages:
+                    name='add_scene'
+                    args={'title':'AI 新分镜','prompt':'海浪轻轻拍打礁石，固定镜头。','revision':initial['revision']}
+                elif len(tool_messages)==1:
+                    latest=json.loads(tool_messages[-1]['content'])['result']
+                    name='update_scene'
+                    # Attempt to target another project must fail.
+                    args={'scene_id':other['scenes'][0]['id'],'title':'不应被改写','revision':latest['revision']}
+                elif len(tool_messages)==2:
+                    name='get_project';args={}
+                elif len(tool_messages)==3:
+                    latest=json.loads(tool_messages[-1]['content'])['result']
+                    name='update_scene';args={'scene_id':latest['scenes'][-1]['id'],'muted':True,'trim_start':1,'trim_end':4,'revision':latest['revision']}
+                elif len(tool_messages)==4:
+                    latest=json.loads(tool_messages[-1]['content'])['result']
+                    name='preview_scene';args={'scene_id':latest['scenes'][-1]['id']}
+                elif len(tool_messages)==5:
+                    name='generate_scenes';args={'scene_ids':[json.loads(tool_messages[3]['content'])['result']['scenes'][-1]['id']],
+                                                 'revision':json.loads(tool_messages[3]['content'])['result']['revision']}
+                else:
+                    self.send_response(200);self.end_headers()
+                    self.wfile.write(json.dumps({'choices':[{'finish_reason':'stop','message':{'content':'已新增分镜、裁切并静音，生成已排队。'}}]},ensure_ascii=False).encode());return
+                tool={'id':'call-'+str(len(tool_messages)),'type':'function','function':{'name':name,'arguments':json.dumps(args)}}
+                self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers()
+                self.wfile.write(json.dumps({'choices':[{'finish_reason':'tool_calls','message':{'role':'assistant','content':None,'tool_calls':[tool]}}]}).encode())
+        mock=ThreadingHTTPServer(('127.0.0.1',0),Mock)
+        threading.Thread(target=mock.serve_forever,daemon=True).start()
+        try:
+            code,data=self.request('POST','/api/model-providers',dict(name='Agent mock',preset='custom',base_url=f'http://127.0.0.1:{mock.server_port}/v1',models=[dict(alias='agent',model_name='mock-chat')]))
+            self.assertEqual(code,200,data)
+            provider=data['providers'][-1]
+            self.request('PUT','/api/agent-models',{'default':dict(provider_id=provider['id'],model_alias='agent'),'roles':{}})
+            code,data=self.request('POST',f'/api/projects/{p["id"]}/chat',{'message':'添加一个海浪镜头，裁成三秒并静音，再生成。','role':'editor','revision':p['revision'],'selected_scene':None})
+            self.assertEqual(code,202,data)
+            for _ in range(200):
+                code,chat=self.request('GET',f'/api/projects/{p["id"]}/chat')
+                run=chat['runs'][-1]
+                if run['status']!='running':break
+                time.sleep(.05)
+            self.assertEqual(run['status'],'complete',run.get('error'))
+            results=[e['content'] for e in run['events'] if e['kind']=='tool_result']
+            self.assertEqual(len(results),6)
+            self.assertFalse(results[1]['ok'])
+            self.assertTrue(results[-1]['ok'])
+            self.assertEqual(results[-1]['result']['status'],'queued')
+            self.wait_jobs(p['id'],results[-1]['result']['job_ids'])
+            code,state=self.request('GET','/api/state?project='+p['id'])
+            self.assertEqual(len(state['project']['scenes']),2)
+            self.assertTrue(state['project']['scenes'][-1]['muted'])
+            code,state=self.request('GET','/api/state?project='+other['id'])
+            self.assertEqual(state['project']['scenes'][0]['title'],'新分镜')
+            self.assertTrue(all('tools' in call for call in calls))
+            self.assertEqual(len(calls),7)
+            code,plugins=self.request('GET','/api/agent/plugins')
+            self.assertEqual(code,200)
+            self.assertEqual(len(plugins['plugins']),5)
+        finally:
+            mock.shutdown();mock.server_close()
 
     def test_04_provider_does_not_use_shell(self):
         from studio.providers import generate_command

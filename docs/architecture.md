@@ -42,3 +42,6 @@ SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本�
 ## MVP 的取舍
 
 单进程线程 HTTP 服务适合本机单人环境，不具备生产公网部署所需的鉴权与隔离。队列同一时刻只执行一个任务，包括导出；生成脚本可使用自己的持久化任务管理。未来拆分 API 和 worker 时应引入任务租约、心跳与可恢复的后端任务 ID，替换当前 Linux PID 接管。
+
+
+Agent 侧通过 `studio/harness` 微内核组合 `studio/plugins` 中的五个内置插件，HTTP 只依赖 `agent_loop` 和 `sessions` 服务；详见 [Harness 架构](harness.md)。项目写入校验已提取为 `update_project`，界面 API 和 Agent 视频工具复用这一入口。

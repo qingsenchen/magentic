@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config
+from . import model_config, agent
 from .providers import generate_command
 from .render import inspect
 
@@ -64,6 +64,25 @@ def project(con, identity):
 def save_project(con, value):
     con.execute('UPDATE projects SET name=?,scenes_json=?,revision=revision+1,updated=? WHERE id=?',
                 (value['name'], json.dumps(value['scenes'], ensure_ascii=False), time.time(), value['id']))
+
+
+def update_project(con, identity, body):
+    p = project(con, identity)
+    if body.get('revision') != p['revision']:
+        raise APIError(409, '项目已更新，请刷新后重试；当前输入仍保留在页面')
+    name = str(body.get('name', '')).strip()
+    if not 1 <= len(name) <= 80:
+        raise APIError(400, '项目名称需要 1～80 字')
+    scenes = validate_scenes(con, identity, body.get('scenes'))
+    current = {s['id']: s for s in p['scenes']}
+    incoming = {s['id']: s for s in scenes}
+    active = con.execute("SELECT scene_id FROM jobs WHERE project_id=? AND kind='generate' AND status IN ('queued','running')", (identity,))
+    for row in active:
+        sid = row['scene_id']
+        if sid not in incoming or any(incoming[sid][k] != current[sid][k] for k in ('prompt', 'seed', 'steps', 'media_id')):
+            raise APIError(409, '生成或排队中的分镜不能修改参数或删除，其他分镜仍可编辑')
+    p.update(name=name, scenes=scenes)
+    save_project(con, p)
 
 
 def new_scene(title='新分镜', prompt=''):
@@ -171,8 +190,8 @@ def state(identity=None):
     return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'])
 
 
-def enqueue(identity, requested, export=False):
-    with db() as con:
+def enqueue(identity, requested, export=False, connection=None):
+    with (contextlib.nullcontext(connection) if connection is not None else db()) as con:
         p = project(con, identity)
         if export:
             if not p['scenes'] or any(not s['media_id'] for s in p['scenes']):
@@ -371,11 +390,18 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
         if method == 'GET':
+            chat_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat', path)
+            if chat_match:
+                with db() as con:
+                    project(con, chat_match[1])
+                    return self.json_response(agent.history(sys.modules[__name__], con, chat_match[1]))
             if path == '/api/model-providers':
                 with db() as con:
                     return self.json_response(model_config.list_config(con))
             if path == '/api/state':
                 return self.json_response(state(query.get('project', [None])[0]))
+            if path == '/api/agent/plugins':
+                return self.json_response({'plugins': HARNESS.inventory()})
             if path == '/api/health':
                 return self.json_response({'ok': True, 'provider': SETTINGS['provider'], 'mode': 'local'})
             match = re.fullmatch(r'/media/([a-f0-9]{32})(/thumb)?', path)
@@ -389,7 +415,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -397,6 +423,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        chat_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat', path)
+        if method == 'POST' and chat_match:
+            # Use the running module instance, including its configured DATA / worker queue.
+            jid = agent.submit(sys.modules[__name__], chat_match[1], body)
+            return self.json_response({'run_id': jid}, 202)
         if path == '/api/agent-models' and method == 'PUT':
             with db() as con:
                 model_config.save_settings(con, body)
@@ -437,22 +468,7 @@ class Handler(BaseHTTPRequestHandler):
             identity, action = match.groups()
             if method == 'PUT' and action is None:
                 with db() as con:
-                    p = project(con, identity)
-                    if body.get('revision') != p['revision']:
-                        raise APIError(409, '项目已更新，请刷新后重试；当前输入仍保留在页面')
-                    name = str(body.get('name', '')).strip()
-                    if not 1 <= len(name) <= 80:
-                        raise APIError(400, '项目名称需要 1～80 字')
-                    scenes = validate_scenes(con, identity, body.get('scenes'))
-                    current = {s['id']: s for s in p['scenes']}
-                    incoming = {s['id']: s for s in scenes}
-                    active = con.execute("SELECT scene_id FROM jobs WHERE project_id=? AND kind='generate' AND status IN ('queued','running')", (identity,))
-                    for row in active:
-                        sid = row['scene_id']
-                        if sid not in incoming or any(incoming[sid][k] != current[sid][k] for k in ('prompt', 'seed', 'steps', 'media_id')):
-                            raise APIError(409, '生成或排队中的分镜不能修改参数或删除，其他分镜仍可编辑')
-                    p.update(name=name, scenes=scenes)
-                    save_project(con, p)
+                    update_project(con, identity, body)
                 return self.json_response(state(identity))
             if method == 'POST' and action in ('/generate', '/export'):
                 jobs = enqueue(identity, body.get('scene_ids'), export=action == '/export')
@@ -571,6 +587,7 @@ def main():
     parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
     parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
     parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')
+    parser.add_argument('--agent-profile', help='可信插件组合 JSON 路径；修改后重启生效')
     args = parser.parse_args()
     SETTINGS.update(provider=args.provider, generator_script=str(Path(args.generator_script).expanduser().resolve()) if args.generator_script else '', demo_video=args.demo_video)
     for command in ('ffmpeg', 'ffprobe'):
@@ -582,6 +599,7 @@ def main():
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     initialize()
+    agent.start(sys.modules[__name__], args.agent_profile)
     threading.Thread(target=worker, daemon=True).start()
     print(f'分镜工作台：http://127.0.0.1:{args.port}', flush=True)
     try:

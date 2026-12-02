@@ -13,4 +13,4 @@ jobs:
           node-version: '22'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m unittest discover -s tests -v
-      - run: node --check studio/static/app.js && node --check studio/static/models.js
+      - run: node --check studio/static/app.js && node --check studio/static/models.js && node --check studio/static/chat.js

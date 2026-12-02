@@ -1,0 +1,115 @@
+"""Video workspace tools: project edits, generation queue and preview effects."""
+NAME = 'video-workspace'
+DESCRIPTION = '分镜编辑、生成、剪辑、队列和预览工具'
+REQUIRES = ()
+
+def function(name, description, properties=None, required=None):
+    return {'type': 'function', 'function': {'name': name, 'description': description,
+            'parameters': {'type': 'object', 'properties': properties or {},
+                           'required': required or [], 'additionalProperties': False}}}
+
+
+TEXT = {'type': 'string'}
+ID = {'type': 'string', 'description': '使用 get_project 返回的分镜 ID'}
+REV = {'type': 'integer', 'description': '最近 get_project 返回的 revision；版本冲突时重新读取再决定'}
+TOOLS = [
+    function('get_project', '读取当前项目的分镜、原片时长、裁切、静音和任务状态。'),
+    function('rename_project', '修改当前项目名称。', {'name': TEXT, 'revision': REV}, ['name', 'revision']),
+    function('add_scene', '向时间线追加一个分镜。', {'title': TEXT, 'prompt': TEXT, 'revision': REV}, ['title', 'prompt', 'revision']),
+    function('update_scene', '修改分镜提示词、名称、种子、步数、入点出点或静音；仅填写需要修改的字段。时间以秒为单位，按24fps对齐。',
+             {'scene_id': ID, 'revision': REV, 'title': TEXT, 'prompt': TEXT, 'seed': TEXT,
+              'steps': {'type': 'integer'}, 'trim_start': {'type': 'number'}, 'trim_end': {'type': 'number'},
+              'muted': {'type': 'boolean'}}, ['scene_id', 'revision']),
+    function('duplicate_scene', '复制分镜描述与生成参数为一个新的待生成分镜，不复用原片。', {'scene_id': ID, 'revision': REV}, ['scene_id', 'revision']),
+    function('delete_scene', '从时间线删除分镜，历史视频仍保留；只在用户要求删除时调用。', {'scene_id': ID, 'revision': REV}, ['scene_id', 'revision']),
+    function('reorder_scenes', '按完整的分镜ID列表重排时间线，必须包含当前全部分镜各一次。',
+             {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
+    function('generate_scenes', '将指定分镜加入视频生成队列；仅在用户要求生成时调用。成功入队不代表视频已完成。',
+             {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
+    function('export_video', '按当前时间线裁切、静音和顺序导出整片，所有分镜需有有效素材。仅在用户要求导出时调用。', {'revision': REV}, ['revision']),
+    function('list_jobs', '查看当前项目生成或导出任务，完成后提供下载链接。'),
+    function('cancel_job', '移除当前项目尚未开始的排队任务。', {'job_id': TEXT}, ['job_id']),
+    function('preview_scene', '让用户的预览监视器选中某个分镜。', {'scene_id': ID}, ['scene_id']),
+]
+SCHEMAS = {t['function']['name']: t['function']['parameters'] for t in TOOLS}
+def view(con, app, identity):
+    p = app.project(con, identity)
+    for scene in p['scenes']:
+        row = con.execute('SELECT duration FROM media WHERE id=? AND project_id=?', (scene['media_id'], identity)).fetchone()
+        scene['source_duration'] = row['duration'] if row else 5
+    return p
+
+
+def job_view(con, identity):
+    jobs = [dict(r) for r in con.execute('SELECT id,scene_id,kind,status,media_id,created FROM jobs WHERE project_id=? ORDER BY created DESC LIMIT 50', (identity,))]
+    for job in jobs:
+        if job['media_id']:
+            job['download_url'] = '/media/' + job['media_id'] + '?download=1'
+    return {'jobs': jobs}
+
+
+def execute(app, identity, name, args):
+    if name == 'get_project':
+        with app.db() as con:
+            return view(con, app, identity)
+    if name == 'list_jobs':
+        with app.db() as con:
+            return job_view(con, identity)
+    if name == 'cancel_job':
+        with app.db() as con:
+            job = con.execute('SELECT status FROM jobs WHERE id=? AND project_id=?', (args['job_id'], identity)).fetchone()
+            if not job or job['status'] != 'queued':
+                raise ValueError('只能移除当前项目尚未开始的排队任务')
+            con.execute("UPDATE jobs SET status='cancelled',finished=? WHERE id=?", (time.time(), args['job_id']))
+            return {'cancelled': args['job_id']}
+    with app.db() as con:
+        p = app.project(con, identity)
+        if name == 'preview_scene':
+            if not any(s['id'] == args['scene_id'] for s in p['scenes']):
+                raise ValueError('当前项目中无此分镜')
+            return {'preview_scene_id': args['scene_id']}
+        if args['revision'] != p['revision']:
+            raise ValueError('项目版本冲突，请重新 get_project 后决定修改内容')
+        if name in ('generate_scenes', 'export_video'):
+            # enqueue uses this transaction too, keeping revision check and snapshot atomic.
+            ids = app.enqueue(identity, args.get('scene_ids'), export=name == 'export_video', connection=con)
+            return {'job_ids': ids, 'status': 'queued', 'revision': p['revision']}
+        if name == 'rename_project':
+            p['name'] = args['name']
+        elif name == 'add_scene':
+            p['scenes'].append(app.new_scene(args['title'], args['prompt']))
+        elif name == 'reorder_scenes':
+            ids = args['scene_ids']
+            if len(ids) != len(p['scenes']) or set(ids) != {s['id'] for s in p['scenes']}:
+                raise ValueError('排序必须包含全部分镜且无重复')
+            index = {s['id']: s for s in p['scenes']}
+            p['scenes'] = [index[sid] for sid in ids]
+        else:
+            scene = next((s for s in p['scenes'] if s['id'] == args['scene_id']), None)
+            if scene is None:
+                raise ValueError('当前项目中无此分镜')
+            if name == 'delete_scene':
+                p['scenes'].remove(scene)
+            elif name == 'duplicate_scene':
+                copy = app.new_scene(scene['title'][:90] + ' 副本', scene['prompt'])
+                copy.update(seed=scene['seed'], steps=scene['steps'])
+                p['scenes'].insert(p['scenes'].index(scene) + 1, copy)
+            elif name == 'update_scene':
+                scene.update({k: v for k, v in args.items() if k not in ('scene_id', 'revision')})
+        app.update_project(con, identity, p)
+        return view(con, app, identity)
+
+
+
+def setup(ctx):
+    host = ctx.host
+    # Filtering capabilities is a profile decision, not an LLM argument.
+    enabled = ctx.config.get('tools')
+    names = {t['function']['name'] for t in TOOLS}
+    if enabled is not None and (not isinstance(enabled, list) or set(enabled) - names):
+        raise ValueError('video 插件 tools 必须为已知工具名称数组')
+    ctx.provide('workspace', lambda identity: host.state(identity))
+    for schema in TOOLS:
+        name = schema['function']['name']
+        if enabled is None or name in enabled:
+            ctx.tool(schema, lambda context, _name=name, **args: execute(host, context['project_id'], _name, args))

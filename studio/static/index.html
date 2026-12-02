@@ -30,7 +30,7 @@
   <select id="projectSelect" aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState">已保存到本机</span>
-  <div class="top-actions"><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+  <div class="top-actions"><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
 </header>
 <div class="workspace">
   <nav class="rail" aria-label="工作区导航">
@@ -73,6 +73,13 @@
     </div>
     <div class="generation-footer"><div class="generation-note"><span id="sceneStatus">等待创作</span><span>约 5 分钟 / 镜</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-spark"/></svg><span>生成此分镜</span></button><p><span id="generationProvider">生成后端</span></p></div>
   </aside>
+  <aside class="ai-panel" id="aiPanel">
+    <div class="panel-title"><h2><svg><use href="#i-spark"/></svg> AI 创作助手</h2><button id="closeChat" class="icon-button" aria-label="收起 AI 助手">×</button></div>
+    <div class="ai-selector"><label for="chatRole">Agent 角色</label><select id="chatRole"><option value="planner">策划 Agent</option><option value="storyboard">分镜 Agent</option><option value="editor">剪辑 Agent</option></select><button id="chatModelConfig" class="text-link">配置模型</button></div>
+    <div class="ai-model-info" id="chatModelInfo">读取模型配置…</div>
+    <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite"></div>
+    <div class="chat-composer"><div class="chat-context" id="chatContext">当前项目</div><form id="chatForm"><label class="sr-only" for="chatInput">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或让我编辑、生成分镜…" rows="3"></textarea><div class="chat-send-row"><span>Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit">发送 ↑</button></div></form><p id="chatStatus">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
+  </aside>
 </div>
 <footer class="statusbar"><span><i class="green-dot"></i>本机工作区</span><span>文本 → 分镜 → 成片</span><span>项目自动保存 · 素材存储在本机</span></footer>
 <dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2>从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><p>用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel">取消</button><button id="confirmImport" class="button primary" type="button">添加到时间线</button></div></form></dialog>
@@ -94,11 +101,12 @@
       <div class="provider-actions"><button id="deleteProvider" type="button" class="button danger">删除供应商</button><span id="providerDirty" class="field-hint"></span><button id="saveProvider" type="submit" class="button primary">保存供应商</button></div>
       <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status"></p>
     </form>
-    <section class="agent-model-bindings"><div class="models-section-heading"><h3>Agent 模型分工</h3><button id="saveAgentModels" class="button small primary">保存分工</button></div><div class="field"><label for="defaultAgentModel">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint">角色未单独指定时使用默认模型。当前阶段保存配置与验证接口，Agent 对话及工具执行将在后续接入。</p></section>
+    <section class="agent-model-bindings"><div class="models-section-heading"><h3>Agent 模型分工</h3><button id="saveAgentModels" class="button small primary">保存分工</button></div><div class="field"><label for="defaultAgentModel">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
     </section>
   </div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
 <script src="/models.js" defer></script>
+<script src="/chat.js" defer></script>
 </body></html>

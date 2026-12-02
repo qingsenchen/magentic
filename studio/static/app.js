@@ -5,6 +5,8 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':
 let project = null, projects = [], jobs = [], selected = null, dirty = false;
 let savePromise = null, saveTimer = null, editVersion = 0, pollBusy = false;
 let lastServer = null, shownScene = null, shownMedia = null, toastTimer = null;
+let agentLocked = false;
+const agentDisabledControls = new Map();
 let sequence = false, connected = true, provider = 'demo', uploading = false;
 const labels = {queued:'排队中',running:'生成中',complete:'已完成',failed:'失败',cancelled:'已移除'};
 const mediaURL = id => `/media/${id}`;
@@ -48,6 +50,7 @@ function accept(data, force = false) {
 }
 
 function edit() {
+  if (agentLocked) return;
   dirty = true; editVersion++; $('saveState').textContent = '正在保存…';
   clearTimeout(saveTimer); saveTimer = setTimeout(() => persist().catch(err => toast(err.message,true)),650);
   renderLists(); renderControls();
@@ -146,7 +149,7 @@ function render() {
   $('projectSelect').innerHTML = projects.map(p => `<option value="${p.id}" ${p.id===project.id?'selected':''}>${escapeHTML(p.name)}</option>`).join('');
   if (document.activeElement !== $('projectName')) $('projectName').value = project.name;
   renderLists(); renderControls();
-  if (shownScene !== selected) {
+  if (shownScene !== selected || agentLocked) {
     shownScene = selected;
     $('sceneTitle').value = scene?.title || '';
     $('scenePrompt').value = scene?.prompt || '';
@@ -179,6 +182,8 @@ function render() {
     shownMedia = null; $('player').pause(); $('player').removeAttribute('src'); $('player').load();
   }
   if ($('jobsDialog').open) renderJobs();
+  if (agentLocked) lockWorkspaceControls();
+  window.dispatchEvent(new CustomEvent('workspace-state', {detail:{projectId:project.id,selected,title:current()?.title||'',projectName:project.name}}));
 }
 
 function selectScene(sid, keepSequence = false) {
@@ -194,6 +199,7 @@ function addScene() {
   edit(); render(); $('scenePrompt').focus();
 }
 function moveScene(sid, target) {
+  if (agentLocked) return;
   const index = project.scenes.findIndex(s => s.id === sid);
   if (index<0 || target<0 || target>=project.scenes.length || index===target) return;
   const [scene] = project.scenes.splice(index,1); project.scenes.splice(target,0,scene);
@@ -353,3 +359,16 @@ $('uploadInput').onchange=action(async()=>{
     toast('视频已导入，可设置裁切和静音。');
   } finally {uploading=false;$('uploadVideo').disabled=false;$('uploadInput').value='';}
 });
+
+function lockWorkspaceControls() {
+  // Block manual writes during an AI turn, while leaving preview, navigation and model settings usable.
+  for(const selector of ['.inspector input','.inspector textarea','.shot-tools button','#projectName','#addScene','#timelineAdd','#importScript','#uploadVideo','#generateScene','#emptyGenerate','#generateAll','#exportProject']) {
+    document.querySelectorAll(selector).forEach(node=>{if(!agentDisabledControls.has(node))agentDisabledControls.set(node,node.disabled);node.disabled=true;});
+  }
+  document.querySelectorAll('.timeline-clip').forEach(node=>node.draggable=false);
+}
+window.StudioAgentBridge={
+  async prepare(){if(uploading)throw Error('请等待素材导入完成');await persist();if(!project)throw Error('项目尚未加载');return {project_id:project.id,revision:project.revision,selected_scene:selected};},
+  lock(value){agentLocked=value;if(value){lockWorkspaceControls();}else{for(const [node,disabled] of agentDisabledControls)node.disabled=disabled;agentDisabledControls.clear();render();}},
+  async sync(identity,preview){if(project?.id!==identity)return;if(dirty)throw Error('本地有未保存的编辑，请保存后再同步 AI 操作');const data=await api(`/api/state?project=${identity}`);shownScene=null;accept(data,true);if(preview)selectScene(preview);},
+};
