@@ -57,19 +57,34 @@
       <div class="preview-footer"><span class="scene-caption" id="previewCaption">每个故事，从一个画面开始。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg>下载此镜</a></div>
     </section>
     <section class="timeline-section">
-      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2>故事时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><span>拖拽调整顺序</span><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg>顺序预览</button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg>生成待完成分镜</button></div></div>
-      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span>画面 / 声音</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div></div>
+      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2>故事时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="addDialogue" class="button small">＋ 对白</button><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg>顺序预览</button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg>生成待完成分镜</button></div></div>
+      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span>画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span>原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span>对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
       <div class="timeline-foot"><span><i class="green-dot"></i>本机渲染 · 单任务队列</span><span id="queueSummary">准备就绪</span></div>
     </section>
   </main>
   <aside class="inspector">
-    <div class="panel-title"><h2>分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
-    <div class="inspector-body" id="inspectorBody">
+    <div class="panel-title"><h2 id="inspectorTitle">分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
+    <div class="inspector-tabs"><button id="videoTab" class="selected">画面</button><button id="dialogueTab">对白 / 音频</button></div><div class="inspector-body" id="inspectorBody">
       <div class="field"><label for="sceneTitle">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名"></div>
       <div class="field prompt-field"><div class="label-row"><label for="scenePrompt">画面与声音描述</label><span id="promptCount">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
       <div class="trim-settings"><div class="label-row"><label>片段裁切</label><span id="sourceDuration">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> 静音此片段</label></div><div class="settings-row"><div class="fixed-setting"><span>镜头时长</span><strong id="clipDuration">5 <small>秒</small></strong></div><div class="fixed-setting"><span>画面比例</span><strong>16:9 <small>近似</small></strong></div></div>
       <details class="advanced"><summary>高级设置 <svg><use href="#i-arrow"/></svg></summary><div class="advanced-fields"><div class="field"><label for="sceneSeed">随机种子 <span>留空则随机</span></label><input id="sceneSeed" inputmode="numeric" placeholder="随机"></div><div class="field"><label for="sceneSteps">采样步数</label><input id="sceneSteps" type="number" min="1" max="100" value="20"></div></div></details>
       <div class="shot-tools"><button id="moveLeft" class="icon-button" title="前移" aria-label="分镜前移"><svg><use href="#i-left"/></svg></button><button id="moveRight" class="icon-button" title="后移" aria-label="分镜后移"><svg><use href="#i-right"/></svg></button><button id="duplicateScene" class="tool-button"><svg><use href="#i-copy"/></svg>复制</button><button id="deleteScene" class="icon-button danger" title="删除分镜" aria-label="删除分镜"><svg><use href="#i-trash"/></svg></button></div>
+    </div>
+    <div id="dialogueInspector" class="inspector-body" hidden>
+      <div class="speech-heading"><strong>IndexTTS 2.5</strong><span id="speechStatus">读取状态…</span></div>
+      <p id="dialogueEmpty" class="field-hint">点击时间线「＋ 对白」，为故事添加独立的人声。</p>
+      <div id="dialogueFields">
+        <div class="field"><label for="dialogueTitle">片段名称</label><input id="dialogueTitle" maxlength="100"></div>
+        <div class="field"><label for="dialogueText">对白文本</label><textarea id="dialogueText" rows="5" maxlength="5000" placeholder="输入角色台词或旁白…"></textarea></div>
+        <div class="field"><label for="dialogueVoice">参考音色</label><select id="dialogueVoice"></select><button id="uploadVoice" class="button small">上传参考人声</button><input id="voiceFile" type="file" accept="audio/*" hidden><p class="field-hint">1～60 秒清晰人声，支持 WAV / MP3 等音频。</p><audio id="voicePreview" controls preload="none" hidden></audio></div>
+        <div class="trim-grid"><div class="field"><label for="dialogueLanguage">语言</label><select id="dialogueLanguage"><option value="ZH">中文</option><option value="EN">English</option><option value="JA">日本語</option></select></div><div class="field"><label for="dialogueStart">时间线起点 / 秒</label><input id="dialogueStart" type="number" min="0" max="3600" step="0.041667"></div></div>
+        <div class="trim-grid"><div class="field"><label for="dialogueIn">入点 / 秒</label><input id="dialogueIn" type="number" min="0" step="0.01"></div><div class="field"><label for="dialogueOut">出点 / 秒</label><input id="dialogueOut" type="number" min="0.01" step="0.01"></div></div>
+        <div class="field"><label for="dialogueVolume">音量 / %</label><input id="dialogueVolume" type="number" min="0" max="400" step="5" value="100"></div>
+        <label class="mute-label"><input id="dialogueMuted" type="checkbox"> 静音对白</label>
+        <p id="dialogueState" class="field-hint"></p><audio id="dialoguePreview" controls preload="metadata" hidden></audio>
+        <div class="dialogue-buttons"><button id="deleteDialogue" class="button danger">删除对白</button><button id="generateDialogue" class="button primary">生成对白</button></div>
+      </div>
     </div>
     <div class="generation-footer"><div class="generation-note"><span id="sceneStatus">等待创作</span><span>约 5 分钟 / 镜</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-spark"/></svg><span>生成此分镜</span></button><p><span id="generationProvider">生成后端</span></p></div>
   </aside>
@@ -84,7 +99,7 @@
 <footer class="statusbar"><span><i class="green-dot"></i>本机工作区</span><span>文本 → 分镜 → 成片</span><span>项目自动保存 · 素材存储在本机</span></footer>
 <dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2>从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><p>用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel">取消</button><button id="confirmImport" class="button primary" type="button">添加到时间线</button></div></form></dialog>
 <dialog id="jobsDialog"><div class="dialog-heading"><h2>任务记录</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><p>生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
-<dialog id="helpDialog"><div class="dialog-heading"><h2>从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><ol class="help-list"><li><strong>添加分镜</strong><p>点击左上角「+」，或从文本按段落添加。</p></li><li><strong>描述这一幕</strong><p>填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong>生成与预览</strong><p>生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong>排出你的故事</strong><p>拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。整片按时间线直接拼接，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</div></dialog>
+<dialog id="helpDialog"><div class="dialog-heading"><h2>从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><ol class="help-list"><li><strong>添加分镜</strong><p>点击左上角「+」，或从文本按段落添加。</p></li><li><strong>描述这一幕</strong><p>填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong>生成与预览</strong><p>生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong>排出你的故事</strong><p>拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</div></dialog>
 <dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2>新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div class="field"><label for="newProjectName">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate>取消</button><button id="confirmNewProject" type="button" class="button primary">创建项目</button></div></form></dialog>
 <dialog id="modelsDialog" class="models-dialog">
   <div class="dialog-heading"><div><h2>模型与 Agent 配置</h2><p class="models-subtitle">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div>
@@ -107,6 +122,7 @@
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
+<script src="/audio.js" defer></script>
 <script src="/models.js" defer></script>
 <script src="/chat.js" defer></script>
 </body></html>

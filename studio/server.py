@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent
+from . import model_config, agent, audio
 from .providers import generate_command
 from .render import inspect
 
@@ -29,7 +29,12 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('STORY_DATA_DIR', ROOT.parent / 'data')).expanduser()
 SETTINGS = {'provider': os.environ.get('STORY_PROVIDER', 'demo'),
             'generator_script': os.environ.get('STORY_GENERATOR_SCRIPT', ''),
-            'demo_video': os.environ.get('STORY_DEMO_VIDEO', '')}
+            'demo_video': os.environ.get('STORY_DEMO_VIDEO', ''),
+            'tts_provider': os.environ.get('STORY_TTS_PROVIDER', 'indextts2.5'),
+            'tts_script': os.environ.get('STORY_TTS_SCRIPT', ''),
+            'tts_python': os.environ.get('STORY_TTS_PYTHON', sys.executable),
+            'indextts_repo': os.environ.get('STORY_INDEXTTS_REPO', str(ROOT.parent / '.local/indextts2.5')),
+            'indextts_models': os.environ.get('STORY_INDEXTTS_MODELS', str(ROOT.parent / '.local/indextts2.5/checkpoints'))}
 WAKE = threading.Event()
 
 
@@ -58,6 +63,7 @@ def project(con, identity):
         raise APIError(404, '项目不存在')
     result = dict(row)
     result['scenes'] = json.loads(result.pop('scenes_json'))
+    result['audio_clips'] = json.loads(result.pop('audio_json', '[]'))
     return result
 
 
@@ -81,6 +87,10 @@ def update_project(con, identity, body):
         sid = row['scene_id']
         if sid not in incoming or any(incoming[sid][k] != current[sid][k] for k in ('prompt', 'seed', 'steps', 'media_id')):
             raise APIError(409, '生成或排队中的分镜不能修改参数或删除，其他分镜仍可编辑')
+    if 'audio_clips' in body:
+        clips = audio.validate(con, identity, body['audio_clips'])
+        if clips != p['audio_clips']:
+            audio.save(sys.modules[__name__], con, identity, p['revision'], clips, bump=False)
     p.update(name=name, scenes=scenes)
     save_project(con, p)
 
@@ -96,7 +106,7 @@ class APIError(Exception):
 
 def initialize():
     DATA.mkdir(parents=True, exist_ok=True)
-    for name in ('media', 'jobs'):
+    for name in ('media', 'jobs', 'audio', 'voices'):
         (DATA / name).mkdir(exist_ok=True)
     with db() as con:
         con.executescript('''
@@ -113,6 +123,7 @@ def initialize():
             WHERE status IN ('queued','running') AND kind='export';
         ''')
         model_config.initialize(con)
+        audio.initialize(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -130,7 +141,7 @@ def initialize():
         scenes = [fox,
                   new_scene('林间光影', '雪后的松树林，阳光穿过枝叶，细小雪粒缓缓飘落。缓慢向前推进，写实电影风格。声音：轻柔风声，无音乐、无字幕。'),
                   new_scene('远去的身影', '一只红狐狸走向积雪松树林深处，留下细小脚印。远景，固定镜头，柔和日光，写实电影风格。声音：远去的踩雪声，无音乐、无字幕。')]
-        con.execute('INSERT INTO projects VALUES(?,?,?,0,?)', (identity, '雪林漫游', json.dumps(scenes, ensure_ascii=False), time.time()))
+        con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated) VALUES(?,?,?,0,?)', (identity, '雪林漫游', json.dumps(scenes, ensure_ascii=False), time.time()))
 
 
 def thumbnail(path):
@@ -185,9 +196,10 @@ def state(identity=None):
         p = project(con, identity or projects[0]['id'])
         media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
         jobs = [dict(r) for r in con.execute('SELECT id,project_id,scene_id,kind,status,error,created,started,finished,media_id FROM jobs ORDER BY created DESC LIMIT 200')]
+        audio.public_state(con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
-    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'])
+    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]))
 
 
 def enqueue(identity, requested, export=False, connection=None):
@@ -207,7 +219,7 @@ def enqueue(identity, requested, export=False, connection=None):
                     raise APIError(400, '有分镜提示词或种子已修改，请先重新生成再导出')
                 snapshot.append(dict(path=m['path'], scene_id=s['id'], trim_start=s.get('trim_start', 0),
                                      trim_end=s.get('trim_end', m['duration']), muted=s.get('muted', False)))
-            entries = [(None, 'export', snapshot)]
+            entries = [(None, 'export', {'video': snapshot, 'audio': audio.export_snapshot(sys.modules[__name__], con, p)})]
         else:
             if not isinstance(requested, list) or not requested:
                 raise APIError(400, '请选择要生成的分镜')
@@ -254,6 +266,8 @@ def run_job(job):
     if not job['started']:
         if job['kind'] == 'generate':
             args = generate_command(SETTINGS, snapshot, path)
+        elif job['kind'] == 'speech':
+            args = audio.command(sys.modules[__name__], snapshot, path)
         else:
             listing = DATA / 'jobs' / f'{job["id"]}.json'
             listing.write_text(json.dumps(snapshot, ensure_ascii=False))
@@ -274,7 +288,21 @@ def run_job(job):
         raise RuntimeError('任务进程已退出，未找到成品；请查看日志并重试')
     probe = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_format', '-of', 'json', str(path)]))
     duration = float(probe['format']['duration'])
-    expected = 5 if job['kind'] == 'generate' else sum(s['trim_end'] - s['trim_start'] for s in snapshot)
+    if job['kind'] == 'speech':
+        if not math.isfinite(duration) or not 0 < duration <= 600:
+            raise RuntimeError('对白输出时长无效')
+        peaks = audio.waveform(path)
+        with db() as con:
+            con.execute('INSERT INTO audio_assets VALUES(?,?,?,?,?,?,?,?,?)', (job['id'], job['project_id'], job['scene_id'], str(path), duration, json.dumps(peaks), snapshot['text'], snapshot['voice_id'], snapshot['language']))
+            p = project(con, job['project_id'])
+            for clip in p['audio_clips']:
+                if clip['id'] == job['scene_id']:
+                    clip.update(asset_id=job['id'], trim_start=0, trim_end=duration)
+            con.execute('UPDATE projects SET audio_json=?,revision=revision+1,updated=? WHERE id=?', (json.dumps(p['audio_clips'], ensure_ascii=False), time.time(), p['id']))
+            con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), job['id'], job['id']))
+        return
+    video_snapshot = snapshot.get('video', []) if isinstance(snapshot, dict) else snapshot
+    expected = 5 if job['kind'] == 'generate' else sum(s['trim_end'] - s['trim_start'] for s in video_snapshot)
     if abs(duration - expected) > 0.12:
         raise RuntimeError(f'成品时长不符：{duration} 秒，预期 {expected} 秒')
     thumb = thumbnail(path)
@@ -400,6 +428,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(model_config.list_config(con))
             if path == '/api/state':
                 return self.json_response(state(query.get('project', [None])[0]))
+            if path == '/api/voices':
+                with db() as con:
+                    return self.json_response({'voices':[dict(r) for r in con.execute('SELECT id,name,duration FROM voices')], 'speech':audio.status(sys.modules[__name__])})
+            audio_match = re.fullmatch(r'/(audio|voices)/([a-f0-9]{32})', path)
+            if audio_match:
+                with db() as con:
+                    table = 'audio_assets' if audio_match[1] == 'audio' else 'voices'
+                    row = con.execute(f'SELECT path FROM {table} WHERE id=?', (audio_match[2],)).fetchone()
+                if not row:
+                    raise APIError(404, '对白音频不存在')
+                return self.serve_file(Path(row['path']), 'download' in query)
             if path == '/api/agent/plugins':
                 return self.json_response({'plugins': HARNESS.inventory()})
             if path == '/api/health':
@@ -415,14 +454,27 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
+        if method == 'POST' and path == '/api/voices/upload':
+            return self.json_response(audio.upload_voice(self, sys.modules[__name__]), 201)
         match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/upload', path)
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        audio_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/audio(/generate)?', path)
+        if audio_match:
+            identity, action = audio_match.groups()
+            if method == 'PUT' and not action:
+                with db() as con:
+                    audio.save(sys.modules[__name__], con, identity, body.get('revision'), body.get('audio_clips'))
+                return self.json_response(state(identity))
+            if method == 'POST' and action == '/generate':
+                with db() as con:
+                    ids = audio.enqueue(sys.modules[__name__], con, identity, body.get('revision'), body.get('clip_ids'))
+                return self.json_response({'job_ids':ids}, 202)
         chat_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat', path)
         if method == 'POST' and chat_match:
             # Use the running module instance, including its configured DATA / worker queue.
@@ -461,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise APIError(400, '项目名称需要 1～80 字')
             identity = uid()
             with db() as con:
-                con.execute('INSERT INTO projects VALUES(?,?,?,0,?)', (identity, name, json.dumps([new_scene()]), time.time()))
+                con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated) VALUES(?,?,?,0,?)', (identity, name, json.dumps([new_scene()]), time.time()))
             return self.json_response(state(identity), 201)
         match = re.fullmatch(r'/api/projects/([a-f0-9]{32})(/generate|/export)?', path)
         if match:
@@ -588,7 +640,14 @@ def main():
     parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
     parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')
     parser.add_argument('--agent-profile', help='可信插件组合 JSON 路径；修改后重启生效')
+    parser.add_argument('--tts-python', default=SETTINGS['tts_python'])
+    parser.add_argument('--tts-script', default=SETTINGS['tts_script'], help='可执行语音适配器')
+    parser.add_argument('--indextts-repo', default=SETTINGS['indextts_repo'])
+    parser.add_argument('--indextts-models', default=SETTINGS['indextts_models'])
     args = parser.parse_args()
+    for key in ('tts_python', 'tts_script', 'indextts_repo', 'indextts_models'):
+        value = getattr(args, key)
+        SETTINGS[key] = str(Path(value).expanduser().resolve()) if value else ''
     SETTINGS.update(provider=args.provider, generator_script=str(Path(args.generator_script).expanduser().resolve()) if args.generator_script else '', demo_video=args.demo_video)
     for command in ('ffmpeg', 'ffprobe'):
         if not shutil.which(command):

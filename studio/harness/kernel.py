@@ -170,7 +170,7 @@ def validate(value, schema):
 
 
 DEFAULT_PLUGINS = ['studio.plugins.sessions', 'studio.plugins.models', 'studio.plugins.video',
-                   'studio.plugins.prompts', 'studio.plugins.loop']
+                   'studio.plugins.dialogue', 'studio.plugins.prompts', 'studio.plugins.loop']
 
 
 def boot(host, profile=None):

@@ -82,3 +82,6 @@ JSON Profile 的 `plugins` 数组每项为 `{module, config?, enabled?}`。Pytho
 - `GET /api/agent/plugins`：实际加载的插件、服务及工具清单。
 
 测试覆盖插件安装回滚、依赖卸载、参数验证，以及完整模拟模型工具调用、持久化、跨项目拒绝与视频队列。运行 `python3 -m unittest discover -s tests -v`。
+
+
+对白通过 `studio.plugins.dialogue` 独立插件接入，工具和数据约定见 [对白接入](dialogue.md)。默认组合包含会话、模型、视频、对白、提示词和循环六个插件。

@@ -330,7 +330,7 @@ class StudioTest(unittest.TestCase):
             self.assertEqual(len(calls),7)
             code,plugins=self.request('GET','/api/agent/plugins')
             self.assertEqual(code,200)
-            self.assertEqual(len(plugins['plugins']),5)
+            self.assertEqual(len(plugins['plugins']),6)
         finally:
             mock.shutdown();mock.server_close()
 

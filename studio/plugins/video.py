@@ -1,4 +1,6 @@
 """Video workspace tools: project edits, generation queue and preview effects."""
+import time
+
 NAME = 'video-workspace'
 DESCRIPTION = '分镜编辑、生成、剪辑、队列和预览工具'
 REQUIRES = ()
@@ -44,7 +46,7 @@ def job_view(con, identity):
     jobs = [dict(r) for r in con.execute('SELECT id,scene_id,kind,status,media_id,created FROM jobs WHERE project_id=? ORDER BY created DESC LIMIT 50', (identity,))]
     for job in jobs:
         if job['media_id']:
-            job['download_url'] = '/media/' + job['media_id'] + '?download=1'
+            job['download_url'] = ('/audio/' if job['kind'] == 'speech' else '/media/') + job['media_id'] + '?download=1'
     return {'jobs': jobs}
 
 

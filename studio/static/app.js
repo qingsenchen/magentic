@@ -5,7 +5,9 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':
 let project = null, projects = [], jobs = [], selected = null, dirty = false;
 let savePromise = null, saveTimer = null, editVersion = 0, pollBusy = false;
 let lastServer = null, shownScene = null, shownMedia = null, toastTimer = null;
+let audioDragging = false;
 let agentLocked = false;
+let speech = null;
 const agentDisabledControls = new Map();
 let sequence = false, connected = true, provider = 'demo', uploading = false;
 const labels = {queued:'排队中',running:'生成中',complete:'已完成',failed:'失败',cancelled:'已移除'};
@@ -15,7 +17,8 @@ const clipLength = s => (s.trim_end ?? 5) - (s.trim_start ?? 0);
 const current = () => project?.scenes.find(s => s.id === selected);
 const activeJob = sid => jobs.find(j => j.project_id === project.id && j.scene_id === sid && ['queued','running'].includes(j.status));
 const relevantJob = sid => jobs.find(j => j.project_id === project.id && j.scene_id === sid);
-const editable = p => JSON.stringify({name:p.name,scenes:p.scenes.map(s => ({id:s.id,title:s.title,prompt:s.prompt,seed:s.seed,steps:s.steps,trim_start:s.trim_start,trim_end:s.trim_end,muted:s.muted}))});
+const cleanAudio = p => (p.audio_clips || []).map(({asset,...c}) => c);
+const editable = p => JSON.stringify({audio_clips:cleanAudio(p),name:p.name,scenes:p.scenes.map(s => ({id:s.id,title:s.title,prompt:s.prompt,seed:s.seed,steps:s.steps,trim_start:s.trim_start,trim_end:s.trim_end,muted:s.muted}))});
 
 async function api(path, body, method = 'POST') {
   const options = body === undefined ? {} : {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
@@ -31,6 +34,14 @@ function toast(message, error = false) {
 const action = fn => async (...args) => { try { await fn(...args); } catch (err) { toast(err.message,true); } };
 
 function mergeMedia(incoming) {
+  for (const clip of project.audio_clips || []) {
+    const remote = incoming.audio_clips?.find(c=>c.id===clip.id);
+    const previous = lastServer?.audio_clips?.find(c=>c.id===clip.id);
+    if(remote && (!previous || clip.asset_id===previous.asset_id)) {
+      if(remote.asset_id!==clip.asset_id){clip.trim_start=remote.trim_start;clip.trim_end=remote.trim_end;}
+      clip.asset_id=remote.asset_id;clip.asset=remote.asset;
+    }
+  }
   for (const scene of project.scenes) {
     const remote = incoming.scenes.find(s => s.id === scene.id);
     const previous = lastServer?.scenes.find(s => s.id === scene.id);
@@ -41,7 +52,7 @@ function mergeMedia(incoming) {
   }
 }
 function accept(data, force = false) {
-  projects = data.projects; jobs = data.jobs; provider = data.provider || provider;
+  projects = data.projects; jobs = data.jobs; provider = data.provider || provider; speech = data.speech || speech;
   if (!project || force || (!dirty && !savePromise)) project = data.project;
   else { mergeMedia(data.project); if (!savePromise && editable(lastServer) === editable(data.project)) project.revision = data.project.revision; }
   lastServer = structuredClone(data.project);
@@ -68,7 +79,7 @@ async function persist() {
         const data = await api(`/api/projects/${project.id}`,payload,'PUT');
         project.revision = data.project.revision;
         mergeMedia(data.project); lastServer = structuredClone(data.project);
-        projects = data.projects; jobs = data.jobs; provider = data.provider || provider;
+        projects = data.projects; jobs = data.jobs; provider = data.provider || provider; speech = data.speech || speech;
         if (editVersion === version) dirty = false;
         retry = false;
       } catch (error) {
@@ -113,12 +124,12 @@ function renderLists() {
     const st = status(s);
     return `<button class="timeline-clip ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" aria-label="分镜 ${i+1}：${escapeHTML(s.title)}，${st.text}">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" draggable="false">`:`<span class="clip-placeholder">${icon('film')}</span>`}<span class="clip-status">${st.text}</span><span class="clip-name"><strong>${String(i+1).padStart(2,'0')} ${escapeHTML(s.title)}</strong><span>${clipLength(s).toFixed(2)}s</span></span></button>`;
   }).join('');
-  document.querySelectorAll('.timeline-clip').forEach((el,i)=>{el.style.width=`${Math.max(80,clipLength(project.scenes[i])*30.4)}px`;});
+  document.querySelectorAll('.timeline-clip').forEach((el,i)=>{el.style.width=`${clipLength(project.scenes[i])*40}px`;});
   $('ruler').innerHTML = project.scenes.map((s,i) => `<span>${minute(project.scenes.slice(0,i).reduce((sum,c)=>sum+clipLength(c),0))}</span>`).join('');
-  $('ruler').querySelectorAll('span').forEach((el,i)=>{el.style.minWidth=`${Math.max(80,clipLength(project.scenes[i])*30.4)+8}px`;});
+  $('ruler').querySelectorAll('span').forEach((el,i)=>{el.style.minWidth=`${clipLength(project.scenes[i])*40}px`;});
   const queued = jobs.filter(j => j.status === 'queued').length;
   const running = jobs.find(j => j.status === 'running');
-  $('queueSummary').textContent = running ? `${running.kind==='export'?'整片导出中':'分镜生成中'}${queued?` · ${queued} 项排队`:''}` : queued ? `${queued} 项排队` : '准备就绪';
+  $('queueSummary').textContent = running ? `${running.kind==='export'?'整片导出中':running.kind==='speech'?'对白生成中':'分镜生成中'}${queued?` · ${queued} 项排队`:''}` : queued ? `${queued} 项排队` : '准备就绪';
 }
 
 function renderControls() {
@@ -207,14 +218,14 @@ function moveScene(sid, target) {
 }
 
 async function refresh() {
-  if (pollBusy || savePromise || uploading || !project || dragging) return;
+  if (pollBusy || savePromise || uploading || !project || dragging || audioDragging) return;
   pollBusy = true;
   try {
     const fresh = await api(`/api/state?project=${project.id}`);
     const oldJobs = new Map(jobs.map(j => [j.id,j.status]));
     for (const job of fresh.jobs) {
       if (oldJobs.has(job.id) && oldJobs.get(job.id) !== job.status) {
-        if (job.status === 'complete') toast(job.kind==='export'?'整片已导出，可在任务记录中下载。':'分镜生成完成');
+        if (job.status === 'complete') toast(job.kind==='export'?'整片已导出，可在任务记录中下载。':job.kind==='speech'?'对白生成完成':'分镜生成完成');
         if (job.status === 'failed') toast('有任务失败，可在任务记录中查看详情。',true);
       }
     }
@@ -236,9 +247,9 @@ function renderJobs() {
   const visible = jobs.filter(j => j.project_id === project.id).slice(0,50);
   $('jobsList').innerHTML = visible.length ? visible.map(j => {
     const scene = project.scenes.find(s => s.id === j.scene_id);
-    const title = j.kind === 'export' ? '整片导出' : scene?.title || '历史分镜';
+    const title = j.kind === 'export' ? '整片导出' : j.kind === 'speech' ? (project.audio_clips?.find(c=>c.id===j.scene_id)?.title || '历史对白') : scene?.title || '历史分镜';
     const elapsed = j.started ? Math.floor(((j.finished || Date.now()/1000)-j.started)) : 0;
-    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}</p>${j.error?`<details><summary>查看错误</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">移除</button>`:''}${j.media_id?`<a class="button" href="${mediaURL(j.media_id)}?download=1">下载${j.kind==='export'?'整片':''}</a>`:''}<button class="button job-log" data-job="${j.id}">日志</button></div></div>`;
+    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}</p>${j.error?`<details><summary>查看错误</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">移除</button>`:''}${j.media_id?`<a class="button" href="${j.kind==='speech'?'/audio/'+j.media_id:mediaURL(j.media_id)}?download=1">下载${j.kind==='export'?'整片':''}</a>`:''}<button class="button job-log" data-job="${j.id}">日志</button></div></div>`;
   }).join('') : '<div class="no-scenes">还没有任务。<br>生成的每个镜头都会记录在这里。</div>';
 }
 
@@ -362,7 +373,7 @@ $('uploadInput').onchange=action(async()=>{
 
 function lockWorkspaceControls() {
   // Block manual writes during an AI turn, while leaving preview, navigation and model settings usable.
-  for(const selector of ['.inspector input','.inspector textarea','.shot-tools button','#projectName','#addScene','#timelineAdd','#importScript','#uploadVideo','#generateScene','#emptyGenerate','#generateAll','#exportProject']) {
+  for(const selector of ['.inspector input','.inspector textarea','.inspector select','#generateDialogue','#deleteDialogue','#uploadVoice','#addDialogue','.shot-tools button','#projectName','#addScene','#timelineAdd','#importScript','#uploadVideo','#generateScene','#emptyGenerate','#generateAll','#exportProject']) {
     document.querySelectorAll(selector).forEach(node=>{if(!agentDisabledControls.has(node))agentDisabledControls.set(node,node.disabled);node.disabled=true;});
   }
   document.querySelectorAll('.timeline-clip').forEach(node=>node.draggable=false);

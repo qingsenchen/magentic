@@ -16,7 +16,8 @@ flowchart LR
 - `studio/server.py`：HTTP 路由、输入校验、乐观版本控制、持久化队列、任务接管、媒体 Range 读取。
 - `studio/providers.py`：生成后端命令适配。
 - `studio/demo.py`：演示模式媒体。
-- `studio/render.py`：归一化分辨率与帧率、裁切、音轨静音或补齐、拼接。
+- `studio/audio.py` / `studio/speech_worker.py`：对白校验、参考音色、波形、IndexTTS 2.5 独立推理进程。
+- `studio/render.py`：归一化分辨率与帧率、裁切、音轨静音或补齐、拼接，以及对白延迟 / 增益 / 混音。
 - `studio/static/`：原生 HTML / CSS / JavaScript 工作台，无构建步骤。
 
 SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本，避免网页覆盖刚生成的结果。生成中镜头锁定提示词、种子和原片引用，其他镜头仍可编辑；导出在提交时保存媒体与裁切快照，之后编辑时间线不会改变已提交导出的内容。
@@ -44,4 +45,4 @@ SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本�
 单进程线程 HTTP 服务适合本机单人环境，不具备生产公网部署所需的鉴权与隔离。队列同一时刻只执行一个任务，包括导出；生成脚本可使用自己的持久化任务管理。未来拆分 API 和 worker 时应引入任务租约、心跳与可恢复的后端任务 ID，替换当前 Linux PID 接管。
 
 
-Agent 侧通过 `studio/harness` 微内核组合 `studio/plugins` 中的五个内置插件，HTTP 只依赖 `agent_loop` 和 `sessions` 服务；详见 [Harness 架构](harness.md)。项目写入校验已提取为 `update_project`，界面 API 和 Agent 视频工具复用这一入口。
+Agent 侧通过 `studio/harness` 微内核组合 `studio/plugins` 中的六个内置插件，HTTP 只依赖 `agent_loop` 和 `sessions` 服务；详见 [Harness 架构](harness.md)。项目写入校验已提取为 `update_project`，界面 API 和 Agent 视频工具复用这一入口。

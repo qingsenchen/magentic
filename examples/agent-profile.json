@@ -3,6 +3,7 @@
     {"module": "studio.plugins.sessions"},
     {"module": "studio.plugins.models"},
     {"module": "studio.plugins.video"},
+    {"module": "studio.plugins.dialogue"},
     {"module": "studio.plugins.prompts"},
     {"module": "studio.plugins.style_guide", "config": {"guide": "写实电影风格，镜头平稳。使用自然环境声，避免字幕与配乐。"}},
     {"module": "studio.plugins.loop"}

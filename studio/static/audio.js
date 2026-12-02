@@ -1,0 +1,148 @@
+'use strict';
+(() => {
+  const px = 40;
+  let selectedAudio = null, mode = 'video', voices = [], projectId = null, moving = null;
+  const players = new Map();
+  let audioContext = null;
+  const gainNodes = new WeakMap();
+  const fields = {dialogueTitle:'title',dialogueText:'text',dialogueVoice:'voice_id',dialogueLanguage:'language',dialogueStart:'start',dialogueIn:'trim_start',dialogueOut:'trim_end',dialogueVolume:'volume',dialogueMuted:'muted'};
+  const clip = () => project?.audio_clips?.find(c=>c.id===selectedAudio);
+  const active = c => c && activeJob(c.id);
+  const stale = c => !c.asset || ['text','voice_id','language'].some(k=>c[k]!==c.asset[k]);
+  function show(tab) {
+    mode=tab;
+    if(tab==='audio' && innerWidth>700 && innerWidth<=1450 && !$('aiPanel').hidden) $('closeChat').click();
+    paint();
+  }
+  $('videoTab').onclick=()=>show('video');
+  $('dialogueTab').onclick=()=>show('audio');
+  function waveform(c) {
+    if(!c.asset?.waveform?.length)return '<span class="audio-placeholder">等待生成波形</span>';
+    const peaks=c.asset.waveform;
+    const start=Math.floor(c.trim_start/c.asset.duration*peaks.length), end=Math.ceil(c.trim_end/c.asset.duration*peaks.length);
+    return `<svg viewBox="0 0 ${Math.max(1,end-start)} 40" preserveAspectRatio="none" aria-hidden="true">${peaks.slice(start,end).map((v,i)=>`<path d="M${i} ${20-v*19}V${20+v*19}"/>`).join('')}</svg>`;
+  }
+  function paint() {
+    if(!project)return;
+    const clips=project.audio_clips||[], total=project.scenes.reduce((n,s)=>n+clipLength(s),0);
+    const width=Math.max(200,total*px,...clips.map(c=>(c.start+clipLength(c))*px));
+    $('dialogueTrack').style.width=`${width}px`;
+    $('sourceTrack').style.width=`${width}px`;
+    let offset=0;
+    $('sourceTrack').innerHTML=project.scenes.map(s=>{
+      const left=offset*px;offset+=clipLength(s);
+      return `<button class="source-audio ${s.muted?'muted':''}" data-scene="${s.id}" title="${escapeHTML(s.title)} 原声${s.muted?'（静音）':''}"><span>${s.muted?'静音':s.media_id?'原声':'待生成'} · ${escapeHTML(s.title)}</span><i class="source-line"></i></button>`;
+    }).join('');
+    $('dialogueTrack').innerHTML=clips.map((c,i)=>`<button class="dialogue-clip ${c.id===selectedAudio&&mode==='audio'?'active':''} ${c.muted?'muted':''}" data-audio="${c.id}" title="${escapeHTML(c.title)} · ${c.start.toFixed(2)}s"><span class="audio-name">${escapeHTML(c.title)} · ${active(c)?labels[active(c).status]:stale(c)?'待生成':clipLength(c).toFixed(2)+'s'}</span>${waveform(c)}</button>`).join('') || '<span class="empty-audio-track">＋ 添加角色对白或旁白</span>';
+    let sourceOffset=0;
+    $('sourceTrack').querySelectorAll('[data-scene]').forEach((node,i)=>{
+      node.style.left=`${sourceOffset*px}px`;node.style.width=`${clipLength(project.scenes[i])*px}px`;sourceOffset+=clipLength(project.scenes[i]);
+    });
+    $('dialogueTrack').querySelectorAll('[data-audio]').forEach((node,i)=>{
+      node.style.left=`${clips[i].start*px}px`;node.style.width=`${Math.max(8,clipLength(clips[i])*px)}px`;node.style.top=`${i%2*5}px`;
+    });
+    $('inspectorBody').hidden=mode==='audio';
+    document.querySelector('.generation-footer').hidden=mode==='audio';
+    $('dialogueInspector').hidden=mode!=='audio';
+    $('inspectorTitle').textContent=mode==='audio'?'音频检查器':'分镜设置';
+    $('videoTab').classList.toggle('selected',mode==='video');
+    $('dialogueTab').classList.toggle('selected',mode==='audio');
+    $('speechStatus').textContent=speech?.provider==='demo'?'演示测试音':speech?.ready?'已配置':'尚未部署';
+    $('speechStatus').title=speech?.message||'';
+    const c=clip();
+    $('dialogueFields').hidden=!c;$('dialogueEmpty').hidden=!!c;
+    if(!c)return;
+    const voiceSelect=$('dialogueVoice');
+    const voiceOptions='<option value="">选择参考音色</option>'+voices.map(v=>`<option value="${v.id}">${escapeHTML(v.name)} · ${v.duration.toFixed(1)}s</option>`).join('');
+    if(voiceSelect.innerHTML!==voiceOptions)voiceSelect.innerHTML=voiceOptions;
+    for(const [id,key] of Object.entries(fields)) {
+      const node=$(id);
+      if(key==='muted')node.checked=c[key];
+      else if(document.activeElement!==node || key==='voice_id')node.value=key==='volume'?Math.round(c[key]*100):c[key]??'';
+      node.disabled=agentLocked || (!!active(c)&&['text','voice_id','language'].includes(key));
+    }
+    $('deleteDialogue').disabled=agentLocked||!!active(c);
+    $('generateDialogue').disabled=agentLocked||!!active(c)||!speech?.ready||!c.text||!c.voice_id;
+    $('generateDialogue').textContent=active(c)?labels[active(c).status]:c.asset?'重新生成对白':'生成对白';
+    $('dialogueState').textContent=!speech?.ready?(speech?.message||'IndexTTS 2.5 尚未部署'):active(c)?'与视频任务共用队列，按顺序生成':stale(c)?'文本、语言或音色改变后需要重新生成':'已生成 · 拖动音轨片段调整时间线起点';
+    const preview=$('dialoguePreview');preview.hidden=!c.asset_id;
+    if(c.asset_id&&preview.getAttribute('src')!==`/audio/${c.asset_id}`)preview.src=`/audio/${c.asset_id}`;
+    const ref=$('voicePreview');ref.hidden=!c.voice_id;
+    if(c.voice_id&&ref.getAttribute('src')!==`/voices/${c.voice_id}`)ref.src=`/voices/${c.voice_id}`;
+    $('addDialogue').disabled=agentLocked;$('uploadVoice').disabled=agentLocked||uploading;
+  }
+  async function loadVoices(){const data=await api('/api/voices');voices=data.voices;speech=data.speech;paint();}
+  window.addEventListener('workspace-state',()=>{
+    if(projectId!==project.id){projectId=project.id;selectedAudio=null;for(const p of players.values())p.pause();players.clear();loadVoices().catch(e=>toast(e.message,true));}
+    if(!clip())selectedAudio=project.audio_clips?.[0]?.id||null;
+    if(!moving)paint();
+  });
+  $('addDialogue').onclick=()=>{
+    if(agentLocked||!project)return;
+    if((project.audio_clips?.length||0)>=100)return toast('每个项目最多 100 条对白',true);
+    const start=project.scenes.slice(0,project.scenes.findIndex(s=>s.id===selected)).reduce((n,s)=>n+clipLength(s),0);
+    const c={id:crypto.randomUUID(),title:`对白 ${(project.audio_clips?.length||0)+1}`,text:'',voice_id:voices[0]?.id||null,language:'ZH',start,trim_start:0,trim_end:5,volume:1,muted:false,asset_id:null};
+    (project.audio_clips??=[]).push(c);selectedAudio=c.id;edit();show('audio');$('dialogueText').focus();
+  };
+  for(const [id,key] of Object.entries(fields)) $(id).addEventListener(['text','title'].includes(key)?'input':'change',()=>{
+    const c=clip();if(!c||agentLocked)return;
+    let value=key==='muted'?$(id).checked:['start','trim_start','trim_end','volume'].includes(key)?Number($(id).value):$(id).value;
+    if(key==='voice_id')value=value||null;
+    if(key==='volume')value/=100;
+    if(key==='start')value=Math.round(value*24)/24;
+    const next={...c,[key]:value};
+    if((typeof value==='number'&&!Number.isFinite(value)) || next.start<0 || next.start>3600 || next.volume<0 || next.volume>4 || next.trim_start<0 || next.trim_end<=next.trim_start || next.trim_end>(c.asset?.duration??3600)+.001) {$(id).value=key==='volume'?c[key]*100:c[key];return toast('起点、裁切或音量超出有效范围',true);}
+    c[key]=value;edit();paint();
+  });
+  $('generateDialogue').onclick=action(async()=>{await persist();const c=clip();if(!c)return;const result=await api(`/api/projects/${project.id}/audio/generate`,{revision:project.revision,clip_ids:[c.id]});toast(result.job_ids.length?'对白已加入语音生成队列':'对白已在队列中');await refresh();});
+  $('deleteDialogue').onclick=()=>{const c=clip();if(!c||active(c)||agentLocked)return;if(!confirm(`删除对白「${c.title}」？`))return;project.audio_clips=project.audio_clips.filter(x=>x.id!==c.id);selectedAudio=project.audio_clips[0]?.id||null;edit();paint();};
+  $('uploadVoice').onclick=()=>$('voiceFile').click();
+  $('voiceFile').onchange=action(async()=>{
+    const file=$('voiceFile').files[0];if(!file)return;
+    if(file.size>30*1024**2)return toast('参考音色最多 30MB',true);
+    uploading=true;paint();
+    try {await persist();toast('正在导入参考人声…');const r=await fetch('/api/voices/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file});const data=await r.json();if(!r.ok)throw Error(data.error||'上传失败');await loadVoices();const c=clip();if(c&&!active(c)){c.voice_id=data.id;edit();}toast('参考音色已导入');}
+    finally{uploading=false;$('voiceFile').value='';paint();}
+  });
+  $('sourceTrack').onclick=e=>{const el=e.target.closest('[data-scene]');if(el){selectScene(el.dataset.scene);show('video');}};
+  $('sceneList').addEventListener('click',()=>show('video'));
+  $('timeline').addEventListener('click',()=>show('video'));
+  $('dialogueTrack').addEventListener('pointerdown',e=>{
+    const el=e.target.closest('[data-audio]');if(!el||e.button!==0)return;
+    selectedAudio=el.dataset.audio;show('audio');
+    if(agentLocked)return;
+    const c=clip();audioDragging=true;moving={id:c.id,x:e.clientX,start:c.start,pointer:e.pointerId};
+    $('dialogueTrack').setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  $('dialogueTrack').addEventListener('pointermove',e=>{
+    if(!moving)return;const c=clip();if(!c)return;
+    c.start=Math.min(3600,Math.max(0,Math.round((moving.start+(e.clientX-moving.x)/px)*24)/24));
+    const el=$('dialogueTrack').querySelector(`[data-audio="${c.id}"]`);if(el)el.style.left=`${c.start*px}px`;
+    $('dialogueStart').value=c.start.toFixed(3);
+  });
+  function drop(){if(!moving)return;const changed=clip()?.start!==moving.start;moving=null;audioDragging=false;if(changed)edit();paint();}
+  $('dialogueTrack').addEventListener('pointerup',drop);$('dialogueTrack').addEventListener('pointercancel',drop);
+  // Sync independent audio against absolute project time; no generated audio is simulated.
+  function syncAudio(){
+    const video=$('player'), s=current();
+    const absolute=project&&s?project.scenes.slice(0,project.scenes.indexOf(s)).reduce((n,c)=>n+clipLength(c),0)+video.currentTime-s.trim_start:0;
+    const audible=new Set();
+    for(const c of project?.audio_clips||[]) {
+      if(!c.asset_id||c.muted||video.paused||video.seeking||!s?.media_id||absolute<c.start||absolute>=c.start+clipLength(c))continue;
+      audible.add(c.id);let item=players.get(c.id);
+      if(!item||item.assetId!==c.asset_id){item?.pause();item=new Audio(`/audio/${c.asset_id}`);item.assetId=c.asset_id;players.set(c.id,item);}
+      if(!gainNodes.has(item)) {
+        try {audioContext??=new AudioContext();const source=audioContext.createMediaElementSource(item), gain=audioContext.createGain();source.connect(gain).connect(audioContext.destination);gainNodes.set(item,gain);}catch{}
+      }
+      const gain=gainNodes.get(item);
+      if(gain){gain.gain.value=c.volume;if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});}else item.volume=Math.min(1,c.volume);
+      item.playbackRate=video.playbackRate;
+      const t=absolute-c.start+c.trim_start;
+      if(Math.abs(item.currentTime-t)>.15)item.currentTime=t;
+      if(item.paused)item.play().catch(()=>{});
+    }
+    for(const [id,item] of players)if(!audible.has(id))item.pause();
+    requestAnimationFrame(syncAudio);
+  }
+  requestAnimationFrame(syncAudio);
+})();

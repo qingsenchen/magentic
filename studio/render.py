@@ -10,6 +10,10 @@ def inspect(path):
 
 
 def render_clips(clips, output, workdir, log):
+    dialogue = clips.get('audio', []) if isinstance(clips, dict) else []
+    clips = clips['video'] if isinstance(clips, dict) else clips
+    final_output = output
+    output = workdir / 'picture.mp4' if dialogue else output
     normalized = []
     for index, clip in enumerate(clips):
         path = Path(clip['path'])
@@ -34,6 +38,21 @@ def render_clips(clips, output, workdir, log):
                     '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-ac', '2',
                     '-t', str(sum(c['trim_end']-c['trim_start'] for c in clips)),
                     '-movflags', '+faststart', str(output)], stdout=log, stderr=log, check=True)
+
+
+    if dialogue:
+        args = ['ffmpeg', '-n', '-v', 'error', '-i', str(output)]
+        filters = []
+        for i, clip in enumerate(dialogue, 1):
+            args += ['-i', clip['path']]
+            filters.append(f"[{i}:a]atrim=start={clip['trim_start']}:end={clip['trim_end']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume={clip['volume']},adelay={round(clip['start']*1000)}:all=1[d{i}]")
+        inputs = '[0:a]' + ''.join(f'[d{i}]' for i in range(1, len(dialogue)+1))
+        filters.append(f'{inputs}amix=inputs={len(dialogue)+1}:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mix]')
+        args += ['-filter_complex', ';'.join(filters), '-map', '0:v:0', '-map', '[mix]',
+                 '-c:v', 'copy', '-c:a', 'aac', '-ar', '48000', '-ac', '2',
+                 '-t', str(sum(c['trim_end']-c['trim_start'] for c in clips)),
+                 '-movflags', '+faststart', str(final_output)]
+        subprocess.run(args, stdout=log, stderr=log, check=True)
 
 
 if __name__ == '__main__':
