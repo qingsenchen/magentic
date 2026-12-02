@@ -7,6 +7,7 @@
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -29,12 +30,13 @@
   <select id="projectSelect" aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState">已保存到本机</span>
-  <div class="top-actions"><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+  <div class="top-actions"><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
 </header>
 <div class="workspace">
   <nav class="rail" aria-label="工作区导航">
     <button class="rail-button active" id="navScenes" title="分镜" aria-label="分镜"><svg><use href="#i-grid"/></svg><span>分镜</span></button>
     <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录"><svg><use href="#i-list"/></svg><span>任务</span></button>
+    <button class="rail-button" id="openModels" title="模型与 Agent 配置" aria-label="模型与 Agent 配置"><svg><use href="#i-settings"/></svg><span>模型</span></button>
     <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南"><svg><use href="#i-help"/></svg><span>帮助</span></button>
   </nav>
   <aside class="library">
@@ -77,6 +79,26 @@
 <dialog id="jobsDialog"><div class="dialog-heading"><h2>任务记录</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><p>生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
 <dialog id="helpDialog"><div class="dialog-heading"><h2>从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><ol class="help-list"><li><strong>添加分镜</strong><p>点击左上角「+」，或从文本按段落添加。</p></li><li><strong>描述这一幕</strong><p>填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong>生成与预览</strong><p>生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong>排出你的故事</strong><p>拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。整片按时间线直接拼接，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</div></dialog>
 <dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2>新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div class="field"><label for="newProjectName">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate>取消</button><button id="confirmNewProject" type="button" class="button primary">创建项目</button></div></form></dialog>
+<dialog id="modelsDialog" class="models-dialog">
+  <div class="dialog-heading"><div><h2>模型与 Agent 配置</h2><p class="models-subtitle">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div>
+  <div class="models-layout">
+    <aside class="models-sidebar"><div class="models-list-heading"><strong>模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商">+</button></div><div id="providerList"></div><p class="field-hint">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
+    <section class="models-content"><form id="providerForm" autocomplete="off">
+      <div class="models-section-heading"><h3 id="providerHeading">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> 启用</label></div>
+      <div class="provider-grid"><div class="field"><label for="providerPreset">供应商预设</label><select id="providerPreset"></select></div><div class="field"><label for="providerName">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务"></div></div>
+      <div class="field"><label for="providerURL">Base URL <span>OpenAI 兼容 Chat Completions</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint">填写 API 根路径；不要追加 /chat/completions。</p></div>
+      <div class="field"><label for="providerKey">API Key <span id="providerKeyState">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> 清除已保存密钥</label><p class="field-hint">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p></div>
+      <div class="models-section-heading"><h3>可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small">获取模型列表</button><button id="addModelRow" type="button" class="button small">+ 添加模型</button></div></div>
+      <p class="field-hint">别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。</p>
+      <div id="providerModelRows"></div><datalist id="discoveredModelNames"></datalist>
+      <div class="provider-actions"><button id="deleteProvider" type="button" class="button danger">删除供应商</button><span id="providerDirty" class="field-hint"></span><button id="saveProvider" type="submit" class="button primary">保存供应商</button></div>
+      <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status"></p>
+    </form>
+    <section class="agent-model-bindings"><div class="models-section-heading"><h3>Agent 模型分工</h3><button id="saveAgentModels" class="button small primary">保存分工</button></div><div class="field"><label for="defaultAgentModel">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint">角色未单独指定时使用默认模型。当前阶段保存配置与验证接口，Agent 对话及工具执行将在后续接入。</p></section>
+    </section>
+  </div>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
+<script src="/models.js" defer></script>
 </body></html>

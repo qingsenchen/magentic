@@ -1,0 +1,21 @@
+# Agent 模型配置
+
+参考 auto-coder 中供应商预设、模型别名、实际模型名和 `api_key_path` 分离的设计，独立实现 `studio/model_config.py`。不依赖 auto-coder 包，不读取其已有配置或密钥。
+
+数据结构分为供应商（协议、Base URL、启用状态、密钥引用）、模型（别名、实际名称、推理标记、输出 token 上限）和 Agent 绑定（默认模型、策划 / 分镜 / 剪辑角色）。推理标记和 token 上限作为后续 Agent 调用配置保存；本阶段连接测试使用通用 Chat Completions 请求，不包含厂商专用推理参数。
+
+| 方法 | 接口 | 作用 |
+| --- | --- | --- |
+| GET | `/api/model-providers` | 获取脱敏配置、预设及角色绑定 |
+| POST | `/api/model-providers` | 新建供应商 |
+| PUT | `/api/model-providers/<id>` | 更新，携带上次读取的 `updated` 值 |
+| DELETE | `/api/model-providers/<id>` | 删除，JSON body `{}` |
+| POST | `/api/model-providers/<id>/models` | 获取远程模型列表 |
+| POST | `/api/model-providers/<id>/test` | 测试 `{model_alias}` |
+| PUT | `/api/agent-models` | 保存 `{default,roles}` |
+
+供应商请求结构：`{name,preset,base_url,enabled,models,api_key?,clear_api_key?,updated?}`。模型为 `{alias,model_name,is_reasoning,max_output_tokens}`，选择引用为 `{provider_id,model_alias}` 或 null。新建后的 API 响应和之后的 GET 都不返回密钥。
+
+使用默认 TLS 验证；接口请求不跟随重定向，防止 Authorization 被转发到其他地址。不将上游错误响应原文回显给页面，避免服务响应中泄露密钥。测试是显式的小额真实调用；本项目自动化验证使用本地模拟兼容服务。
+
+后续 Agent 执行层可通过角色绑定解析供应商和模型，再从私有文件读取密钥；需另行实现对话历史、工具约束、事件流及持久化执行状态。

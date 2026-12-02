@@ -1,0 +1,266 @@
+"""Agent model registry: provider metadata in SQLite, credentials in private files.
+
+Inspired by auto-coder's provider / model alias / api_key_path separation;
+implemented independently without importing its code or credentials.
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+PRESETS = [
+    {'id': 'custom', 'name': '自定义兼容接口', 'base_url': '', 'models': []},
+    {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1',
+     'models': [{'alias': 'chat', 'model_name': 'deepseek-chat'},
+                {'alias': 'reasoner', 'model_name': 'deepseek-reasoner', 'is_reasoning': True}]},
+    {'id': 'siliconflow', 'name': '硅基流动', 'base_url': 'https://api.siliconflow.cn/v1', 'models': []},
+    {'id': 'volcano', 'name': '火山方舟', 'base_url': 'https://ark.cn-beijing.volces.com/api/v3', 'models': []},
+    {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'models': []},
+    {'id': 'local', 'name': '本地兼容服务', 'base_url': 'http://127.0.0.1:8000/v1', 'models': []},
+]
+ROLES = [{'id': 'planner', 'name': '策划 Agent', 'description': '理解需求，规划故事和制作步骤'},
+         {'id': 'storyboard', 'name': '分镜 Agent', 'description': '拆分镜头，组织画面与声音提示词'},
+         {'id': 'editor', 'name': '剪辑 Agent', 'description': '规划镜头顺序、裁切与成片结构'}]
+
+
+def initialize(con):
+    con.executescript('''
+    CREATE TABLE IF NOT EXISTS model_providers(
+        id TEXT PRIMARY KEY, config TEXT NOT NULL, key_ref TEXT, updated REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS agent_model_settings(
+        id INTEGER PRIMARY KEY CHECK(id=1), config TEXT NOT NULL);
+    INSERT OR IGNORE INTO agent_model_settings VALUES(1, '{"default":null,"roles":{}}');
+    ''')
+
+
+def validated(payload):
+    def text(name, limit, default=''):
+        value = payload.get(name, default)
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValueError(f'{name} 格式或长度无效')
+        return value.strip()
+    name = text('name', 80)
+    if not name:
+        raise ValueError('请填写供应商名称')
+    base = text('base_url', 2048).rstrip('/')
+    try:
+        url = urllib.parse.urlsplit(base)
+        port = url.port
+    except ValueError:
+        raise ValueError('接口地址格式无效') from None
+    if (url.scheme not in ('http', 'https') or not url.hostname or url.username or url.password
+            or url.query or url.fragment or re.search(r'[\s\x00-\x1f\x7f]', base)):
+        raise ValueError('接口地址需要 http(s) URL，不能包含账号、密钥、查询参数或锚点')
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError('接口端口无效')
+    if type(payload.get('enabled', True)) is not bool:
+        raise ValueError('启用状态格式无效')
+    preset = text('preset', 32, 'custom')
+    if preset not in {p['id'] for p in PRESETS}:
+        raise ValueError('未知供应商预设')
+    models = payload.get('models', [])
+    if not isinstance(models, list) or len(models) > 100:
+        raise ValueError('每个供应商最多配置 100 个模型')
+    clean, aliases = [], set()
+    for item in models:
+        if not isinstance(item, dict):
+            raise ValueError('模型格式无效')
+        alias, model = item.get('alias', ''), item.get('model_name', '')
+        if not isinstance(alias, str) or not re.fullmatch(r'[A-Za-z0-9_.\-/]{1,80}', alias):
+            raise ValueError('模型别名需为 1～80 位字母、数字或 _ . - /')
+        if alias in aliases:
+            raise ValueError('同一供应商中的模型别名不能重复')
+        if not isinstance(model, str) or not model.strip() or len(model) > 256 or re.search(r'[\x00-\x1f\x7f]', model):
+            raise ValueError('请填写有效的实际模型名')
+        tokens = item.get('max_output_tokens', 4096)
+        if type(tokens) is not int or not 1 <= tokens <= 1048576:
+            raise ValueError('最大输出 token 数应为 1～1048576')
+        reasoning = item.get('is_reasoning', False)
+        if type(reasoning) is not bool:
+            raise ValueError('推理模型设置格式无效')
+        aliases.add(alias)
+        clean.append(dict(alias=alias, model_name=model.strip(), max_output_tokens=tokens, is_reasoning=reasoning))
+    return dict(name=name, base_url=base, preset=preset, protocol='openai-compatible',
+                enabled=payload.get('enabled', True), models=clean)
+
+
+def get_provider(con, identity):
+    row = con.execute('SELECT * FROM model_providers WHERE id=?', (identity,)).fetchone()
+    if row is None:
+        raise ValueError('模型供应商不存在')
+    return dict(row)
+
+
+def public(row):
+    return dict(json.loads(row['config']), id=row['id'], has_api_key=bool(row['key_ref']), updated=row['updated'])
+
+
+def list_config(con):
+    providers = [public(r) for r in con.execute('SELECT * FROM model_providers ORDER BY updated,id')]
+    settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
+    return dict(providers=providers, settings=settings, presets=PRESETS, roles=ROLES)
+
+
+def secret_dir(data):
+    directory = data / 'credentials'
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory.chmod(0o700)
+    return directory
+
+
+def read_key(data, row):
+    try:
+        return (data / 'credentials' / row['key_ref']).read_text() if row['key_ref'] else ''
+    except OSError:
+        raise ValueError('密钥文件不可用，请重新配置密钥') from None
+
+
+def save(con, data, payload, identity=None):
+    config = validated(payload)
+    old = get_provider(con, identity) if identity else None
+    if old and payload.get('updated') != old['updated']:
+        raise ValueError('供应商配置已更新，请重新选择后编辑')
+    key = payload.get('api_key', '')
+    clear = payload.get('clear_api_key', False)
+    if not isinstance(key, str) or len(key) > 8192 or re.search(r'[\s\x00-\x1f\x7f]', key):
+        raise ValueError('API Key 不能包含空格或换行，最多 8192 字符')
+    if type(clear) is not bool or (clear and key):
+        raise ValueError('清除密钥与填写新密钥不能同时使用')
+    key_ref = old['key_ref'] if old else None
+    if key_ref and not key and not clear and config['base_url'] != json.loads(old['config'])['base_url']:
+        raise ValueError('修改接口地址时，请重新填写密钥或勾选清除密钥，避免将原密钥发送到新地址')
+    new_ref = None
+    if key:
+        new_ref = uuid.uuid4().hex + '.key'
+        directory = secret_dir(data)
+        with open(directory / new_ref, 'x', encoding='utf-8', opener=lambda p, flags: os.open(p, flags, 0o600)) as file:
+            file.write(key)
+        key_ref = new_ref
+    elif clear:
+        key_ref = None
+    identity = identity or uuid.uuid4().hex
+    try:
+        con.execute('INSERT INTO model_providers VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,key_ref=excluded.key_ref,updated=excluded.updated',
+                    (identity, json.dumps(config, ensure_ascii=False), key_ref, time.time()))
+        prune_settings(con)
+    except BaseException:
+        if new_ref:
+            (data / 'credentials' / new_ref).unlink(missing_ok=True)
+        raise
+    # Caller cleans orphan keys only after the surrounding transaction commits.
+    return identity
+
+
+def cleanup_keys(con, data):
+    referenced = {r[0] for r in con.execute('SELECT key_ref FROM model_providers WHERE key_ref IS NOT NULL')}
+    directory = data / 'credentials'
+    if directory.is_dir():
+        for path in directory.glob('*.key'):
+            if path.name not in referenced:
+                path.unlink(missing_ok=True)
+
+
+def valid_selection(con, choice):
+    if choice is None:
+        return None
+    if not isinstance(choice, dict) or set(choice) != {'provider_id', 'model_alias'}:
+        raise ValueError('模型选择格式无效')
+    if not all(isinstance(choice[k], str) for k in ('provider_id', 'model_alias')):
+        raise ValueError('模型选择格式无效')
+    row = get_provider(con, choice['provider_id'])
+    provider = json.loads(row['config'])
+    if not provider['enabled'] or choice['model_alias'] not in {m['alias'] for m in provider['models']}:
+        raise ValueError('请选择已启用供应商中的有效模型')
+    return dict(provider_id=choice['provider_id'], model_alias=choice['model_alias'])
+
+
+def save_settings(con, payload):
+    roles = payload.get('roles', {})
+    if not isinstance(roles, dict) or set(roles) - {r['id'] for r in ROLES}:
+        raise ValueError('Agent 角色无效')
+    config = {'default': valid_selection(con, payload.get('default')),
+              'roles': {role: valid_selection(con, roles.get(role)) for role in [r['id'] for r in ROLES]}}
+    con.execute('UPDATE agent_model_settings SET config=? WHERE id=1', (json.dumps(config),))
+
+
+def prune_settings(con):
+    config = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
+    def keep(choice):
+        try:
+            return valid_selection(con, choice)
+        except ValueError:
+            return None
+    config['default'] = keep(config.get('default'))
+    config['roles'] = {k: keep(v) for k, v in config.get('roles', {}).items()}
+    con.execute('UPDATE agent_model_settings SET config=? WHERE id=1', (json.dumps(config),))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def remote(data, row, suffix, payload=None):
+    config = json.loads(row['config'])
+    if not config['enabled']:
+        raise ValueError('请先启用供应商')
+    key = read_key(data, row)
+    headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
+    if key:
+        headers['Authorization'] = 'Bearer ' + key
+    request = urllib.request.Request(config['base_url'] + suffix,
+                                     data=json.dumps(payload).encode() if payload is not None else None,
+                                     headers=headers)
+    # Disable ambient proxy configuration for predictable localhost behavior. Use system proxy for external endpoints.
+    handlers = [NoRedirect()]
+    if urllib.parse.urlsplit(config['base_url']).hostname in ('localhost', '127.0.0.1', '::1'):
+        handlers.append(urllib.request.ProxyHandler({}))
+    try:
+        with urllib.request.build_opener(*handlers).open(request, timeout=20) as response:
+            raw = response.read(2_000_001)
+            if len(raw) > 2_000_000:
+                raise ValueError('供应商响应过大，请检查接口地址')
+            return json.loads(raw)
+    except urllib.error.HTTPError as exc:
+        # Never reflect remote bodies: they can contain API keys, prompts or upstream internals.
+        messages = {401: '密钥无效或未提供', 403: '无访问权限', 404: '接口或模型不存在',
+                    429: '额度不足或请求频率受限'}
+        raise ValueError(f'供应商返回 HTTP {exc.code}：{messages.get(exc.code, "请求失败，请检查接口配置")}') from None
+    except (OSError, TimeoutError):
+        raise ValueError('连接失败或超时，请检查接口地址、网络和本地服务') from None
+    except (json.JSONDecodeError, UnicodeError):
+        raise ValueError('供应商未返回有效 JSON，请检查接口地址是否包含正确的 API 路径') from None
+
+
+def discover(data, row):
+    response = remote(data, row, '/models')
+    entries = response.get('data') if isinstance(response, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError('模型列表格式无效；可直接手动填写模型名')
+    ids = sorted({entry['id'] for entry in entries if isinstance(entry, dict)
+                  and isinstance(entry.get('id'), str) and 0 < len(entry['id']) <= 256})
+    return {'models': ids[:1000]}
+
+
+def test_connection(data, row, alias):
+    config = json.loads(row['config'])
+    model = next((m for m in config['models'] if m['alias'] == alias), None)
+    if not model:
+        raise ValueError('请选择已保存的模型进行测试')
+    start = time.monotonic()
+    response = remote(data, row, '/chat/completions', {
+        'model': model['model_name'], 'messages': [{'role': 'user', 'content': 'Reply with OK.'}],
+        'stream': False, 'max_tokens': min(model['max_output_tokens'], 256),
+    })
+    choices = response.get('choices') if isinstance(response, dict) else None
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict) or not isinstance(choices[0].get('message'), dict):
+        raise ValueError('接口可达，但响应不符合 Chat Completions 格式')
+    message = choices[0]['message']
+    if not any(isinstance(message.get(k), str) and message[k] for k in ('content', 'reasoning_content')):
+        raise ValueError('接口响应为空，请检查模型名或输出 token 限额')
+    return dict(ok=True, model=model['model_name'], latency_ms=round((time.monotonic()-start)*1000),
+                message='模型调用成功')

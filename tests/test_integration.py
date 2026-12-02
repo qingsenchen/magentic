@@ -175,6 +175,88 @@ class StudioTest(unittest.TestCase):
             amplitude = max(abs(n) for n in samples)
             self.assertLess(amplitude, 20) if muted else self.assertGreater(amplitude, 500)
 
+    def test_06_model_provider_configuration_and_agent_bindings(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+        import sqlite3
+        seen = []
+        secret = 'test-private-key-no-reflection'
+        class Mock(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+            def reply(self, value, code=200):
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps(value).encode())
+            def do_GET(self):
+                seen.append((self.path, self.headers.get('Authorization')))
+                self.reply({'data': [{'id': 'mock/chat'}, {'id': 'mock/reasoner'}]})
+            def do_POST(self):
+                value = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                seen.append((self.path, self.headers.get('Authorization')))
+                if value['model'] == 'broken':
+                    return self.reply({'error': secret}, 401)
+                self.reply({'choices': [{'message': {'role': 'assistant', 'content': 'OK'}}]})
+        mock = ThreadingHTTPServer(('127.0.0.1', 0), Mock)
+        threading.Thread(target=mock.serve_forever, daemon=True).start()
+        try:
+            url = f'http://127.0.0.1:{mock.server_port}/v1'
+            payload = dict(name='本地供应商', preset='custom', base_url=url, api_key=secret,
+                           models=[dict(alias='chat', model_name='mock/chat', max_output_tokens=4096)])
+            code, data = self.request('POST', '/api/model-providers', payload)
+            self.assertEqual(code, 200, data)
+            provider = data['providers'][-1]
+            identity = provider['id']
+            self.assertTrue(provider['has_api_key'])
+            self.assertNotIn(secret, json.dumps(data))
+            with sqlite3.connect(self.data / 'studio.sqlite3') as con:
+                row = con.execute('SELECT config,key_ref FROM model_providers WHERE id=?', (identity,)).fetchone()
+                self.assertNotIn(secret, row[0])
+                key_file = self.data / 'credentials' / row[1]
+            self.assertEqual(key_file.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(key_file.parent.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(key_file.read_text(), secret)
+            code, result = self.request('POST', f'/api/model-providers/{identity}/models', {})
+            self.assertEqual(code, 200, result)
+            self.assertEqual(result['models'], ['mock/chat', 'mock/reasoner'])
+            code, result = self.request('POST', f'/api/model-providers/{identity}/test', {'model_alias': 'chat'})
+            self.assertEqual(code, 200, result)
+            self.assertTrue(result['ok'])
+            self.assertTrue(all(key == 'Bearer ' + secret for _, key in seen))
+            choice = dict(provider_id=identity, model_alias='chat')
+            code, bound = self.request('PUT', '/api/agent-models', {'default': choice, 'roles': {'planner': choice}})
+            self.assertEqual(code, 200, bound)
+            self.assertEqual(bound['settings']['roles']['planner'], choice)
+            # Leaving the key blank retains it; editing URL requires explicit replacement or removal.
+            update = dict(provider, api_key='', name='改名')
+            code, result = self.request('PUT', f'/api/model-providers/{identity}', update)
+            self.assertEqual(code, 200, result)
+            provider = next(p for p in result['providers'] if p['id'] == identity)
+            self.assertTrue(provider['has_api_key'])
+            code, result = self.request('PUT', f'/api/model-providers/{identity}', dict(provider, base_url=url+'/other'))
+            self.assertEqual(code, 400, result)
+            update = dict(provider, models=[dict(alias='chat', model_name='broken')])
+            code, result = self.request('PUT', f'/api/model-providers/{identity}', update)
+            self.assertEqual(code, 200, result)
+            provider = next(p for p in result['providers'] if p['id'] == identity)
+            code, result = self.request('POST', f'/api/model-providers/{identity}/test', {'model_alias': 'chat'})
+            self.assertEqual(code, 400, result)
+            self.assertNotIn(secret, json.dumps(result))
+            self.assertIn('401', result['error'])
+            # Disable provider clears references; clear key removes private credential file.
+            code, result = self.request('PUT', f'/api/model-providers/{identity}', dict(provider, enabled=False, clear_api_key=True))
+            self.assertEqual(code, 200, result)
+            self.assertIsNone(result['settings']['default'])
+            self.assertIsNone(result['settings']['roles']['planner'])
+            self.assertFalse(key_file.exists())
+            code, result = self.request('DELETE', f'/api/model-providers/{identity}', {})
+            self.assertEqual(code, 200, result)
+            self.assertFalse(any(p['id'] == identity for p in result['providers']))
+        finally:
+            mock.shutdown()
+            mock.server_close()
+
     def test_04_provider_does_not_use_shell(self):
         from studio.providers import generate_command
         path = self.data / 'adapter.sh'

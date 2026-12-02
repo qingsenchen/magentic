@@ -21,6 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from . import model_config
 from .providers import generate_command
 from .render import inspect
 
@@ -92,6 +93,7 @@ def initialize():
         CREATE UNIQUE INDEX IF NOT EXISTS active_export ON jobs(project_id)
             WHERE status IN ('queued','running') AND kind='export';
         ''')
+        model_config.initialize(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -369,6 +371,9 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
         if method == 'GET':
+            if path == '/api/model-providers':
+                with db() as con:
+                    return self.json_response(model_config.list_config(con))
             if path == '/api/state':
                 return self.json_response(state(query.get('project', [None])[0]))
             if path == '/api/health':
@@ -384,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -392,6 +397,33 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        if path == '/api/agent-models' and method == 'PUT':
+            with db() as con:
+                model_config.save_settings(con, body)
+                return self.json_response(model_config.list_config(con))
+        match = re.fullmatch(r'/api/model-providers(?:/([a-f0-9]{32})(/test|/models)?)?', path)
+        if match:
+            identity, action = match.groups()
+            if (method == 'POST' and identity is None) or (method == 'PUT' and identity and not action):
+                with db() as con:
+                    model_config.save(con, DATA, body, identity)
+                with db() as con:
+                    model_config.cleanup_keys(con, DATA)
+                    return self.json_response(model_config.list_config(con))
+            if method == 'DELETE' and identity and not action:
+                with db() as con:
+                    model_config.get_provider(con, identity)
+                    con.execute('DELETE FROM model_providers WHERE id=?', (identity,))
+                    model_config.prune_settings(con)
+                with db() as con:
+                    model_config.cleanup_keys(con, DATA)
+                    return self.json_response(model_config.list_config(con))
+            if method == 'POST' and identity and action in ('/test', '/models'):
+                # Network I/O stays outside the database transaction.
+                with db() as con:
+                    row = model_config.get_provider(con, identity)
+                result = model_config.discover(DATA, row) if action == '/models' else model_config.test_connection(DATA, row, body.get('model_alias'))
+                return self.json_response(result)
         if method == 'POST' and path == '/api/projects':
             name = str(body.get('name', '未命名项目')).strip()
             if not 1 <= len(name) <= 80:
@@ -526,6 +558,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         self.handle_request('PUT')
+
+    def do_DELETE(self):
+        self.handle_request('DELETE')
 
 
 def main():
