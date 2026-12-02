@@ -1,0 +1,215 @@
+/** Optional full production smoke test with mock LLM and synthetic media. */
+const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const root = path.resolve(__dirname, "../..");
+const http = require("node:http"),
+  fs = require("node:fs");
+(async () => {
+  const dir = fs.mkdtempSync("/tmp/production-ui-");
+  let browser, server;
+  const calls = [];
+  const plan = {
+    title: "面包的秘密",
+    summary: "10秒温暖故事：先制造误解，再让细节揭示善意。",
+    mode: "replace",
+    story: {
+      hook: "狐狸每天偷面包，它要做什么？",
+      setup: "第一镜里，狐狸小心把面包掰成小块。",
+      twist: "原来不是偷吃，而是照顾受伤的小鸟。",
+      payoff: "第二镜拉远揭示小鸟，回收碎面包的线索。",
+    },
+    shots: [
+      {
+        title: "误解",
+        prompt: "红狐狸在面包店门口拿走一块面包，再掰成碎屑，暖光电影写实。",
+        camera: "低机位跟拍，切面包碎屑特写。",
+        purpose: "让观众误以为狐狸贪吃，埋下碎面包伏笔。",
+        dialogue: "",
+      },
+      {
+        title: "真相",
+        prompt: "同一红狐狸把碎面包轻放在受伤的小鸟旁，雪林暖光。",
+        camera: "碎面包特写缓慢拉远，揭示小鸟。",
+        purpose: "回收第一镜伏笔，反转动机，以善意落幕。",
+        dialogue: "",
+      },
+    ],
+  };
+  const mock = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (x) => (raw += x));
+    req.on("end", () => {
+      const body = JSON.parse(raw);
+      calls.push(body);
+      const tools = body.messages.filter((m) => m.role === "tool");
+      let message;
+      if (!tools.length) {
+        const context = body.messages.find(
+          (m) =>
+            m.role === "system" && m.content.startsWith("当前项目与选中分镜"),
+        );
+        const p = JSON.parse(
+          context.content.split("：").slice(1).join("："),
+        ).project;
+        message = {
+          role: "assistant",
+          content: "我会先给你看故事结构与分镜方案。",
+          tool_calls: [
+            {
+              id: "plan",
+              type: "function",
+              function: {
+                name: "propose_production",
+                arguments: JSON.stringify({ ...plan, revision: p.revision }),
+              },
+            },
+          ],
+        };
+      } else
+        message = {
+          role: "assistant",
+          content: "方案已准备好，包含伏笔与温暖反转，请在卡片中确认。",
+        };
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          choices: [
+            { finish_reason: tools.length ? "stop" : "tool_calls", message },
+          ],
+        }),
+      );
+    });
+  });
+  await new Promise((r) => mock.listen(0, "127.0.0.1", r));
+  try {
+    server = spawn(
+      "python3",
+      [
+        "-m",
+        "studio.server",
+        "--port",
+        "8195",
+        "--provider",
+        "demo",
+        "--data-dir",
+        dir,
+      ],
+      { cwd: root, stdio: "ignore" },
+    );
+    for (let i = 0; i < 80; i++) {
+      try {
+        if ((await fetch("http://127.0.0.1:8195/api/health")).ok) break;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const api = async (path, body, method = "POST") =>
+      (
+        await fetch("http://127.0.0.1:8195" + path, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      ).json();
+    const cfg = await api("/api/model-providers", {
+      name: "测试导演模型",
+      preset: "custom",
+      base_url: `http://127.0.0.1:${mock.address().port}/v1`,
+      models: [{ alias: "director", model_name: "mock" }],
+    });
+    await api(
+      "/api/agent-models",
+      {
+        default: { provider_id: cfg.providers[0].id, model_alias: "director" },
+        roles: {},
+      },
+      "PUT",
+    );
+    browser = await chromium.launch({
+      ...(process.env.CHROME_PATH
+        ? { executablePath: process.env.CHROME_PATH }
+        : {}),
+      headless: true,
+      args: ["--no-sandbox"],
+    });
+    const page = await browser.newPage({
+      viewport: { width: 1700, height: 1100 },
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("http://127.0.0.1:8195");
+    await page.waitForSelector(".scene-item");
+    await page.click("#openIdea");
+    await page.fill("#filmIdea", "狐狸偷面包的温暖小故事");
+    await page.selectOption("#filmDuration", "15");
+    await page.click("#ideaForm button[type=submit]");
+    await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
+    await page.waitForFunction(
+      () => !document.getElementById("chatInput").disabled,
+    );
+    if ((await page.locator(".scene-item").count()) !== 3)
+      throw Error("project changed before approval");
+    await page.click("[data-approval-open]");
+    await page.waitForSelector(".story-structure");
+    await page
+      .locator(".plan-overview [data-plan-field=title]")
+      .fill("面包的秘密 · 用户确认");
+    await page.screenshot({
+      path: path.join(dir, "production-plan.png"),
+      fullPage: true,
+    });
+    await page.click("[data-plan-start]");
+    await page.waitForFunction(
+      () => document.querySelectorAll(".scene-item").length === 2,
+      { timeout: 15000 },
+    );
+    await page.waitForFunction(
+      () =>
+        document
+          .getElementById("productionStatus")
+          .textContent.includes("等待成片检查"),
+      null,
+      { timeout: 25000 },
+    );
+    if (await page.locator("#productionStatus a").count())
+      throw Error("exported without review");
+    await page.reload();
+    await page.waitForSelector("[data-approval-open]");
+    await page.click("[data-approval-open]");
+    await page.click("[data-action-approve]");
+    await page.waitForSelector("#productionStatus a", { timeout: 20000 });
+    const response = await page.request.get(
+      new URL(
+        await page.locator("#productionStatus a").getAttribute("href"),
+        "http://127.0.0.1:8195",
+      ).href,
+    );
+    if (response.status() !== 200 || (await response.body()).length < 1000)
+      throw Error("invalid export");
+    await page.screenshot({
+      path: path.join(dir, "production-complete.png"),
+      fullPage: true,
+    });
+    if (!calls[0].messages[0].content.includes("伏笔"))
+      throw Error("story guidance missing");
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      )
+    )
+      throw Error("mobile overflow");
+    if (errors.length) throw Error(errors.join("\n"));
+    console.log(
+      "idea → story/camera plan → editable review → approval → generation → reload → final approval → downloadable video passed",
+    );
+  } finally {
+    if (browser) await browser.close();
+    server?.kill();
+    await new Promise((r) => mock.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

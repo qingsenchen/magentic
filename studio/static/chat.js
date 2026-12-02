@@ -35,6 +35,8 @@
     update_dialogue: "修改对白",
     delete_dialogue: "删除对白",
     generate_dialogue: "生成对白",
+    propose_production: "准备制作方案",
+    get_production: "读取制作进度",
   };
   const drafts = new Map();
   const bridge = () => window.StudioAgentBridge;
@@ -46,6 +48,7 @@
   let seenPreviews = new Set();
   const references = window.StudioReferences.mount({
     getWorkspace: () => bridge().referenceContext(),
+    setDragging: (value) => bridge().referenceDrag(value),
     openChat: () => toggle(true),
     reportError: (message) => {
       element("chatStatus").textContent = message;
@@ -94,8 +97,9 @@
   }
 
   function lock(value) {
+    const changed = running !== value;
     running = value;
-    bridge()?.lock(value);
+    if (changed) bridge()?.lock(value);
     element("chatRole").disabled = value;
     element("chatInput").disabled = value;
     references.setLocked(value);
@@ -105,9 +109,10 @@
   function toolMarkup(event) {
     const { ok, name, result, error } = event.content;
     const output = JSON.stringify(ok ? result : { error }, null, 2);
+    const waiting = ok && result?.status === "awaiting_confirmation";
     return `<details class="chat-tool ${ok ? "success" : "failure"}">
       <summary><span>${ok ? "✓" : "!"} ${escape(toolNames[name] || name)}</span>
-      <span>${ok ? "已执行" : "未完成"}</span></summary><pre>${escape(output)}</pre></details>`;
+      <span>${waiting ? "待你确认" : ok ? "已执行" : "未完成"}</span></summary><pre>${escape(output)}</pre></details>`;
   }
 
   function turnMarkup(run) {
@@ -135,8 +140,8 @@
   }
 
   function welcomeMarkup() {
-    return `<div class="chat-welcome"><div class="ai-orbit">✦</div><h3>从想法，到下一幕</h3>
-      <p>我可以为你拆分故事、修改镜头描述，也能调整剪辑并提交生成。拖入分镜或音轨，再告诉我你想怎样修改。</p>
+    return `<div class="chat-welcome"><div class="ai-orbit">✦</div><h3>一个想法，开始一部短片</h3>
+      <p>告诉我一个想法，我会补全故事起伏、伏笔与镜头语言。先确认方案，再为你制作。也可以拖入片段，继续精修。</p>
       <button class="chat-example" data-message="先阅读当前项目，给我分镜改进建议，不要开始生成。">分析当前分镜 ↗</button>
       <button class="chat-example" data-message="新增一个5秒的收尾镜头，先只创建分镜，不生成视频。">添加一个收尾镜头 ↗</button>
       <div class="chat-plugin-note">插件驱动 · 项目工具已连接</div></div>`;
@@ -204,6 +209,15 @@
     element("toggleChat").setAttribute("aria-expanded", String(open));
     localStorage.setItem("shapemove-chat-open", open ? "1" : "0");
   }
+
+  window.addEventListener("production-idea", (event) => {
+    if (running) return;
+    toggle(true);
+    element("chatRole").value = "planner";
+    renderModelInfo();
+    element("chatInput").value = event.detail.message;
+    element("chatForm").requestSubmit();
+  });
 
   async function send(event) {
     event.preventDefault();

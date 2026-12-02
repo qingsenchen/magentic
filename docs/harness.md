@@ -84,6 +84,8 @@ JSON Profile 的 `plugins` 数组每项为 `{module, config?, enabled?}`。Pytho
 测试覆盖插件安装回滚、依赖卸载、参数验证，以及完整模拟模型工具调用、持久化、跨项目拒绝与视频队列。运行 `python3 -m unittest discover -s tests -v`。
 
 
-对白通过 `studio.plugins.dialogue` 独立插件接入，工具和数据约定见 [对白接入](dialogue.md)。默认组合包含会话、模型、视频、对白、提示词和循环六个插件。
+对白通过 `studio.plugins.dialogue` 独立插件接入，工具和数据约定见 [对白接入](dialogue.md)。默认组合包含会话、模型、视频、对白、制作流程、提示词和循环七个插件。
 
 视频插件提供 `references` 服务，其他领域插件可注册引用类型并通过 `ctx.defer` 清理。Agent循环在提交前统一解析当前项目的元素ID，引用快照与聊天一同持久化；见 [元素引用](references.md)。
+
+制作流程插件提供可编辑方案、故事与镜头设计指导、操作确认和持久化制作编排，见 [制作工作流](production.md)。

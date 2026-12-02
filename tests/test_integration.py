@@ -319,18 +319,24 @@ class StudioTest(unittest.TestCase):
             self.assertEqual(len(results),6)
             self.assertFalse(results[1]['ok'])
             self.assertTrue(results[-1]['ok'])
-            self.assertEqual(results[-1]['result']['status'],'queued')
-            self.wait_jobs(p['id'],results[-1]['result']['job_ids'])
+            self.assertEqual(results[-1]['result']['status'],'awaiting_confirmation')
+            _, review = self.request('GET', f'/api/projects/{p["id"]}/production')
+            card = review['approvals'][0]
+            _, current = self.request('GET', '/api/state?project='+p['id'])
+            code, decision = self.request('POST', f'/api/projects/{p["id"]}/approvals/{card["id"]}',
+                                          {'decision':'approve','revision':current['project']['revision']})
+            self.assertEqual(code,200,decision)
+            self.wait_jobs(p['id'],decision['result']['job_ids'])
             code,state=self.request('GET','/api/state?project='+p['id'])
             self.assertEqual(len(state['project']['scenes']),2)
             self.assertTrue(state['project']['scenes'][-1]['muted'])
             code,state=self.request('GET','/api/state?project='+other['id'])
             self.assertEqual(state['project']['scenes'][0]['title'],'新分镜')
             self.assertTrue(all('tools' in call for call in calls))
-            self.assertEqual(len(calls),7)
+            self.assertEqual(len(calls),6)
             code,plugins=self.request('GET','/api/agent/plugins')
             self.assertEqual(code,200)
-            self.assertEqual(len(plugins['plugins']),6)
+            self.assertEqual(len(plugins['plugins']),7)
         finally:
             mock.shutdown();mock.server_close()
 

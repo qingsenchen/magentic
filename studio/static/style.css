@@ -491,3 +491,25 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .dialogue-clip .audio-name{padding-right:24px}
 .preview-reference{position:absolute;top:12px;left:105px;z-index:3;background:#292431e6;color:#dac4f1;border:1px solid #625071;border-radius:4px;font-size:10px;padding:5px 8px;cursor:grab}
 .scene-item[draggable=true],#chatContext{cursor:grab}
+
+/* One idea, two deliberate checkpoints: story approval and final cut review. */
+.production-status{margin:10px 14px 0;padding:10px;border:1px solid #5a4670;background:#30283b;border-radius:5px;display:flex;gap:6px;flex-wrap:wrap;font-size:10px}
+.production-status strong{color:#dec7fc}.production-status span{width:100%;color:#b8acbf;line-height:1.6}.production-status a{color:#dec7fc;text-decoration:underline}
+.approval-cards{padding:0 14px;max-height:28vh;overflow:auto;flex-shrink:0}
+.approval-card{padding:12px;margin-top:10px;background:#302937;border:1px solid #6d5485;border-radius:5px;font-size:11px}
+.approval-card p{font-size:10px;line-height:1.7;color:#c2b6ce;margin:8px 0}
+.approval-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#c6a0f5;margin-right:7px}
+.approval-actions{display:flex;gap:7px;justify-content:flex-end}
+.idea-dialog{width:650px}.idea-dialog>p{line-height:1.8;color:#b8b2c3}.idea-dialog textarea{min-height:120px}
+.idea-dialog select,.plan-dialog select{width:100%;padding:10px;background:#202027;color:#e1dbe9;border:1px solid #504659;border-radius:4px}
+.idea-expectations{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 10px}.idea-expectations span{font-size:10px;color:#c7b2dc;background:#33293e;border-radius:3px;padding:7px}
+.plan-dialog{width:1000px;max-height:90vh;overflow:auto}.plan-dialog h3{font-size:15px;color:#d8c1ef;margin:25px 0 16px}
+.plan-overview{display:grid;grid-template-columns:1fr 2fr;gap:20px}.story-structure{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.plan-dialog .field label{display:block;line-height:1.8}.plan-dialog textarea,.plan-dialog input{display:block;width:100%;margin-top:6px}
+.plan-dialog textarea{resize:vertical;min-height:80px}.plan-dialog input{padding:11px;background:#1b1d22;border:1px solid #454b56;border-radius:4px;color:#e1dbe9}
+.plan-shot{border:1px solid #46404e;background:#25232a;padding:17px;margin:13px 0;border-radius:5px;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.plan-shot h4{grid-column:1/-1;color:#dcc1fa;margin:0 0 16px}.plan-shot h4 span{float:right;font-weight:400;color:#a696b5;font-size:11px}
+.plan-shot .field:first-of-type{grid-column:1/-1}.plan-confirmation{border-top:1px solid #4d405a;margin-top:25px}.plan-confirmation p{line-height:1.8;color:#bdb1c8;font-size:12px}
+.plan-decision-buttons{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:20px 0}.workflow-error{color:#f1adb8;font-size:12px;line-height:1.8}
+@media(max-width:700px){.plan-overview,.story-structure,.plan-shot{display:block}.plan-dialog{padding:18px}.idea-expectations{gap:5px}#openIdea{font-size:10px}}
+.plan-dialog textarea{height:92px}.plan-overview textarea{height:108px}.idea-dialog textarea{height:130px}

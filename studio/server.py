@@ -337,6 +337,8 @@ def worker():
             else:
                 WAKE.wait(2)
                 WAKE.clear()
+            if 'production' in HARNESS.services:
+                HARNESS.service('production').tick()
         except Exception as exc:
             print('worker:', exc, flush=True)
             time.sleep(2)
@@ -439,6 +441,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not row:
                     raise APIError(404, '对白音频不存在')
                 return self.serve_file(Path(row['path']), 'download' in query)
+            production_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/production', path)
+            if production_match:
+                return self.json_response(HARNESS.service('production').state(production_match[1]))
             if path == '/api/agent/plugins':
                 return self.json_response({'plugins': HARNESS.inventory()})
             if path == '/api/health':
@@ -454,7 +459,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -464,6 +469,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        approval_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/approvals/([a-f0-9]{32})', path)
+        if method == 'POST' and approval_match:
+            identity, approval_id = approval_match.groups()
+            result = HARNESS.service('production').decide(identity, approval_id, body)
+            return self.json_response({'result': result})
         audio_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/audio(/generate)?', path)
         if audio_match:
             identity, action = audio_match.groups()

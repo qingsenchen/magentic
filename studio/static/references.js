@@ -48,7 +48,12 @@ window.StudioReferences = (() => {
       <span class="reference-title">${escape(reference.title)}</span>${remove}</span>`;
   }
 
-  function mount({ getWorkspace, openChat, reportError }) {
+  function mount({
+    getWorkspace,
+    openChat,
+    reportError,
+    setDragging = () => {},
+  }) {
     const panel = document.getElementById("aiPanel");
     const chips = document.getElementById("chatReferences");
     const hint = document.getElementById("chatDropHint");
@@ -118,6 +123,7 @@ window.StudioReferences = (() => {
 
     function clearDrag() {
       dragDepth = 0;
+      setDragging(false);
       clearTimeout(openTimer);
       panel.classList.remove("reference-drop-over", "reference-drag-active");
     }
@@ -150,6 +156,7 @@ window.StudioReferences = (() => {
           `${types.get(reference.kind).label}：${reference.title}`,
         );
         event.dataTransfer.effectAllowed = "copyMove";
+        setDragging(true);
         panel.classList.add("reference-drag-active");
       },
       true,

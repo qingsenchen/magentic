@@ -94,6 +94,7 @@ def run(app, identity, run_id, row, model):
                     raise ValueError('模型返回了空回复，请检查模型配置')
                 sessions.finish(run_id, 'complete', transcript)
                 return
+            awaiting_confirmation = False
             for call in calls:
                 tool_count += 1
                 name, raw = call['function']['name'], call['function']['arguments']
@@ -102,6 +103,7 @@ def run(app, identity, run_id, row, model):
                     args = json.loads(raw)
                     result = harness.execute(name, args, {'project_id': identity, 'run_id': run_id})
                     output = {'ok': True, 'result': result}
+                    awaiting_confirmation |= isinstance(result, dict) and result.get('status') == 'awaiting_confirmation'
                 except (ValueError, TypeError, app.APIError) as exc:
                     output = {'ok': False, 'error': getattr(exc, 'message', str(exc))}
                 encoded = json.dumps(output, ensure_ascii=False)
@@ -111,6 +113,13 @@ def run(app, identity, run_id, row, model):
                 # Store full editable project results for audit; no credentials or local paths are returned.
                 event(app, run_id, 'tool_result', {'call_id': call['id'], 'name': name, **output})
             sessions.transcript(run_id, transcript)
+            if awaiting_confirmation:
+                # Finish complete tool groups, then yield to the user's review UI.
+                text = '已准备好待确认内容。请在上方卡片查看、修改或确认；确认前不会执行。'
+                transcript.append({'role': 'assistant', 'content': text})
+                event(app, run_id, 'assistant', {'text': text})
+                sessions.finish(run_id, 'complete', transcript)
+                return
         raise ValueError('已达到本轮最多 8 次模型请求，请检查执行记录后继续')
     except Exception as exc:
         error = getattr(exc, 'message', str(exc)) if isinstance(exc, (ValueError, app.APIError)) else 'AI 请求处理失败，请检查模型服务后重试；已完成的工具操作保留。'

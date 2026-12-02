@@ -6,6 +6,7 @@ let project = null, projects = [], jobs = [], selected = null, dirty = false;
 let savePromise = null, saveTimer = null, editVersion = 0, pollBusy = false;
 let lastServer = null, shownScene = null, shownMedia = null, toastTimer = null;
 let audioDragging = false;
+let referenceDragging = false;
 let agentLocked = false;
 let speech = null;
 const agentDisabledControls = new Map();
@@ -218,7 +219,7 @@ function moveScene(sid, target) {
 }
 
 async function refresh() {
-  if (pollBusy || savePromise || uploading || !project || dragging || audioDragging) return;
+  if (pollBusy || savePromise || uploading || !project || dragging || audioDragging || referenceDragging) return;
   pollBusy = true;
   try {
     const fresh = await api(`/api/state?project=${project.id}`);
@@ -379,6 +380,7 @@ function lockWorkspaceControls() {
   document.querySelectorAll('.timeline-clip').forEach(node=>node.draggable=false);
 }
 window.StudioAgentBridge={
+  referenceDrag(value){referenceDragging=value;},
   referenceContext(){return {projectId:project?.id,selected,project};},
   async prepare(){if(uploading)throw Error('请等待素材导入完成');await persist();if(!project)throw Error('项目尚未加载');return {project_id:project.id,revision:project.revision,selected_scene:selected};},
   lock(value){agentLocked=value;if(value){lockWorkspaceControls();}else{for(const [node,disabled] of agentDisabledControls)node.disabled=disabled;agentDisabledControls.clear();render();}},

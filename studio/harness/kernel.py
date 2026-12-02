@@ -126,6 +126,12 @@ class Harness:
         validate(args, parameters)
         payload = dict(name=name, arguments=args, context=context)
         self.emit('tools/pre-execute', payload)
+        # Workflow plugins may prepare a review card instead of executing a tool.
+        if 'production' in self.services:
+            pending = self.service('production').gate(name, args, context)
+            if pending is not None:
+                self.emit('tools/post-execute', dict(payload, result=pending))
+                return pending
         result = handler(context, **args)
         self.emit('tools/post-execute', dict(payload, result=result))
         return result
@@ -170,7 +176,7 @@ def validate(value, schema):
 
 
 DEFAULT_PLUGINS = ['studio.plugins.sessions', 'studio.plugins.models', 'studio.plugins.video',
-                   'studio.plugins.dialogue', 'studio.plugins.prompts', 'studio.plugins.loop']
+                   'studio.plugins.dialogue', 'studio.plugins.production', 'studio.plugins.prompts', 'studio.plugins.loop']
 
 
 def boot(host, profile=None):
