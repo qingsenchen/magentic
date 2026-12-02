@@ -1,9 +1,10 @@
 """IndexTTS dialogue editing and generation capabilities."""
 from .. import audio
+from ..references import ReferenceType, DIALOGUE_FIELDS
 from .video import function, TEXT, REV
 NAME = 'dialogue-workspace'
 DESCRIPTION = 'IndexTTS 2.5 对白、参考音色与独立音轨工具'
-REQUIRES = ()
+REQUIRES = ('references',)
 FIELDS = dict(title=TEXT, text=TEXT, voice_id=TEXT, language={'type':'string','enum':['ZH','EN','JA']},
               start={'type':'number'}, trim_start={'type':'number'}, trim_end={'type':'number'},
               volume={'type':'number'}, muted={'type':'boolean'})
@@ -37,6 +38,8 @@ def execute(app, identity, name, args):
         return app.project(con, identity)
 
 def setup(ctx):
+    registry = ctx.require('references')
+    ctx.defer(registry.register('dialogue', ReferenceType('audio_clips', DIALOGUE_FIELDS)))
     enabled = ctx.config.get('tools')
     if enabled is not None and (not isinstance(enabled, list) or set(enabled) - {t['function']['name'] for t in TOOLS}):
         raise ValueError('dialogue 插件 tools 需要已知工具名称数组')

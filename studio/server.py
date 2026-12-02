@@ -454,7 +454,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')

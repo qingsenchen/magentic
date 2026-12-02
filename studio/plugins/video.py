@@ -1,5 +1,6 @@
 """Video workspace tools: project edits, generation queue and preview effects."""
 import time
+from ..references import workspace_registry
 
 NAME = 'video-workspace'
 DESCRIPTION = '分镜编辑、生成、剪辑、队列和预览工具'
@@ -105,6 +106,7 @@ def execute(app, identity, name, args):
 
 def setup(ctx):
     host = ctx.host
+    ctx.provide('references', workspace_registry())
     # Filtering capabilities is a profile decision, not an LLM argument.
     enabled = ctx.config.get('tools')
     names = {t['function']['name'] for t in TOOLS}

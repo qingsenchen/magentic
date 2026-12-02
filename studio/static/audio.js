@@ -31,9 +31,9 @@
     let offset=0;
     $('sourceTrack').innerHTML=project.scenes.map(s=>{
       const left=offset*px;offset+=clipLength(s);
-      return `<button class="source-audio ${s.muted?'muted':''}" data-scene="${s.id}" title="${escapeHTML(s.title)} 原声${s.muted?'（静音）':''}"><span>${s.muted?'静音':s.media_id?'原声':'待生成'} · ${escapeHTML(s.title)}</span><i class="source-line"></i></button>`;
+      return `<button class="source-audio ${s.muted?'muted':''}" data-scene="${s.id}" draggable="true" title="${escapeHTML(s.title)} 原声${s.muted?'（静音）':''}"><span>${s.muted?'静音':s.media_id?'原声':'待生成'} · ${escapeHTML(s.title)}</span><i class="source-line"></i></button>`;
     }).join('');
-    $('dialogueTrack').innerHTML=clips.map((c,i)=>`<button class="dialogue-clip ${c.id===selectedAudio&&mode==='audio'?'active':''} ${c.muted?'muted':''}" data-audio="${c.id}" title="${escapeHTML(c.title)} · ${c.start.toFixed(2)}s"><span class="audio-name">${escapeHTML(c.title)} · ${active(c)?labels[active(c).status]:stale(c)?'待生成':clipLength(c).toFixed(2)+'s'}</span>${waveform(c)}</button>`).join('') || '<span class="empty-audio-track">＋ 添加角色对白或旁白</span>';
+    $('dialogueTrack').innerHTML=clips.map((c,i)=>`<button class="dialogue-clip ${c.id===selectedAudio&&mode==='audio'?'active':''} ${c.muted?'muted':''}" data-audio="${c.id}" title="${escapeHTML(c.title)} · ${c.start.toFixed(2)}s"><span class="audio-name">${escapeHTML(c.title)} · ${active(c)?labels[active(c).status]:stale(c)?'待生成':clipLength(c).toFixed(2)+'s'}</span><span class="reference-grip" data-reference-action draggable="true" data-reference-kind="dialogue" data-reference-id="${c.id}" role="button" tabindex="0" title="拖入 AI 对话框引用对白；点击添加引用" aria-label="引用对白 ${escapeHTML(c.title)}">↗</span>${waveform(c)}</button>`).join('') || '<span class="empty-audio-track">＋ 添加角色对白或旁白</span>';
     let sourceOffset=0;
     $('sourceTrack').querySelectorAll('[data-scene]').forEach((node,i)=>{
       node.style.left=`${sourceOffset*px}px`;node.style.width=`${clipLength(project.scenes[i])*px}px`;sourceOffset+=clipLength(project.scenes[i]);
@@ -108,6 +108,7 @@
   $('sceneList').addEventListener('click',()=>show('video'));
   $('timeline').addEventListener('click',()=>show('video'));
   $('dialogueTrack').addEventListener('pointerdown',e=>{
+    if(e.target.closest('.reference-grip'))return;
     const el=e.target.closest('[data-audio]');if(!el||e.button!==0)return;
     selectedAudio=el.dataset.audio;show('audio');
     if(agentLocked)return;

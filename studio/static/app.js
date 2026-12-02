@@ -118,7 +118,7 @@ function renderLists() {
   $('durationLabel').textContent = minute(project.scenes.reduce((sum,s)=>sum+clipLength(s),0));
   $('sceneList').innerHTML = project.scenes.length ? project.scenes.map((s,i) => {
     const st = status(s);
-    return `<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${clipLength(s).toFixed(2)}s</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
+    return `<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" title="拖入 AI 对话框引用此分镜" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${clipLength(s).toFixed(2)}s</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
   }).join('') : '<div class="no-scenes">时间线还是空的。<br>添加第一镜，开始你的故事。</div>';
   $('timeline').innerHTML = project.scenes.map((s,i) => {
     const st = status(s);
@@ -256,7 +256,7 @@ function renderJobs() {
 $('sceneList').addEventListener('click', e => { const el=e.target.closest('[data-scene]'); if (el) selectScene(el.dataset.scene); });
 $('timeline').addEventListener('click', e => { const el=e.target.closest('[data-scene]'); if (el) selectScene(el.dataset.scene); });
 let dragging = null;
-$('timeline').addEventListener('dragstart', e => { const el=e.target.closest('[data-scene]'); if (!el) return; dragging=el.dataset.scene; e.dataTransfer.setData('text/plain',dragging); e.dataTransfer.effectAllowed='move'; sequence=false; });
+$('timeline').addEventListener('dragstart', e => { const el=e.target.closest('[data-scene]'); if (!el || agentLocked) return; dragging=el.dataset.scene; e.dataTransfer.setData('text/plain',dragging); e.dataTransfer.effectAllowed='copyMove'; sequence=false; });
 $('timeline').addEventListener('dragover', e => { if (!dragging) return; e.preventDefault(); const el=e.target.closest('[data-scene]'); if (el) el.classList.add('drag-over'); });
 $('timeline').addEventListener('dragleave', e => e.target.closest('[data-scene]')?.classList.remove('drag-over'));
 $('timeline').addEventListener('drop', e => { e.preventDefault(); const el=e.target.closest('[data-scene]'); if (el && dragging) moveScene(dragging,project.scenes.findIndex(s=>s.id===el.dataset.scene)); dragging=null; });
@@ -379,6 +379,7 @@ function lockWorkspaceControls() {
   document.querySelectorAll('.timeline-clip').forEach(node=>node.draggable=false);
 }
 window.StudioAgentBridge={
+  referenceContext(){return {projectId:project?.id,selected,project};},
   async prepare(){if(uploading)throw Error('请等待素材导入完成');await persist();if(!project)throw Error('项目尚未加载');return {project_id:project.id,revision:project.revision,selected_scene:selected};},
   lock(value){agentLocked=value;if(value){lockWorkspaceControls();}else{for(const [node,disabled] of agentDisabledControls)node.disabled=disabled;agentDisabledControls.clear();render();}},
   async sync(identity,preview){if(project?.id!==identity)return;if(dirty)throw Error('本地有未保存的编辑，请保存后再同步 AI 操作');const data=await api(`/api/state?project=${identity}`);shownScene=null;accept(data,true);if(preview)selectScene(preview);},

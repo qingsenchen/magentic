@@ -49,7 +49,7 @@
   <main class="editor">
     <section class="preview-section">
       <div class="preview-heading"><div><span class="eyebrow">预览监视器</span><h1 id="previewTitle">选择一个分镜</h1></div><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
-      <div class="video-stage" id="videoStage">
+      <div class="video-stage" id="videoStage"><button id="referencePreview" data-reference-action class="preview-reference" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用">↗ 引用到 AI</button>
         <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> 预览</span></div>
         <video id="player" controls preload="metadata" playsinline></video>
         <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3>让这一幕动起来</h3><p>写下画面、运镜与声音，生成你的下一镜。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-spark"/></svg>生成此分镜</button></div>
@@ -93,7 +93,7 @@
     <div class="ai-selector"><label for="chatRole">Agent 角色</label><select id="chatRole"><option value="planner">策划 Agent</option><option value="storyboard">分镜 Agent</option><option value="editor">剪辑 Agent</option></select><button id="chatModelConfig" class="text-link">配置模型</button></div>
     <div class="ai-model-info" id="chatModelInfo">读取模型配置…</div>
     <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite"></div>
-    <div class="chat-composer"><div class="chat-context" id="chatContext">当前项目</div><form id="chatForm"><label class="sr-only" for="chatInput">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或让我编辑、生成分镜…" rows="3"></textarea><div class="chat-send-row"><span>Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit">发送 ↑</button></div></form><p id="chatStatus">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
+    <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目">当前项目</div><div id="chatDropHint" class="chat-drop-hint">拖入分镜、原声或对白，指定 AI 操作对象</div><form id="chatForm"><div id="chatReferences" class="chat-references" aria-label="引用的元素"></div><label class="sr-only" for="chatInput">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或让我编辑、生成分镜…" rows="3"></textarea><div class="chat-send-row"><span>Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit">发送 ↑</button></div></form><p id="chatStatus">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
   </aside>
 </div>
 <footer class="statusbar"><span><i class="green-dot"></i>本机工作区</span><span>文本 → 分镜 → 成片</span><span>项目自动保存 · 素材存储在本机</span></footer>
@@ -124,5 +124,7 @@
 <script src="/app.js" defer></script>
 <script src="/audio.js" defer></script>
 <script src="/models.js" defer></script>
+<script src="/references.js" defer></script>
+<script src="/workspace-references.js" defer></script>
 <script src="/chat.js" defer></script>
 </body></html>

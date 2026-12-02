@@ -1,0 +1,241 @@
+"use strict";
+
+/**
+ * Element-reference transport and composer UI.
+ *
+ * Workspace adapters register types; this module owns drafts and drag/drop.
+ * The server resolves {kind, id} again before accepting a chat message.
+ */
+window.StudioReferences = (() => {
+  const MIME_TYPE = "application/x-shapemove-reference";
+  const MAX_REFERENCES = 12;
+  const types = new Map();
+  const escape = (value) =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
+
+  function registerType(kind, adapter) {
+    if (types.has(kind)) throw Error(`Duplicate reference type: ${kind}`);
+    if (
+      !adapter.label ||
+      typeof adapter.locate !== "function" ||
+      typeof adapter.resolve !== "function"
+    ) {
+      throw Error("Reference adapters require label, locate and resolve");
+    }
+    types.set(kind, adapter);
+    return () => types.delete(kind);
+  }
+
+  function markup(reference, { removable = false, locked = false } = {}) {
+    const label = types.get(reference.kind)?.label || "元素";
+    const remove = removable
+      ? `<button type="button"
+      data-remove-reference="${escape(reference.kind + ":" + reference.id)}"
+      aria-label="移除引用 ${escape(reference.title)}" ${locked ? "disabled" : ""}>×</button>`
+      : "";
+    return `<span class="chat-reference" title="${escape(label)} · ${escape(reference.title)}">
+      <span class="reference-type">${escape(label)}</span>
+      <span class="reference-title">${escape(reference.title)}</span>${remove}</span>`;
+  }
+
+  function mount({ getWorkspace, openChat, reportError }) {
+    const panel = document.getElementById("aiPanel");
+    const chips = document.getElementById("chatReferences");
+    const hint = document.getElementById("chatDropHint");
+    const input = document.getElementById("chatInput");
+    const toggleButton = document.getElementById("toggleChat");
+    const drafts = new Map();
+    let projectId = null;
+    let locked = false;
+    let dragDepth = 0;
+    let openTimer = null;
+    const listeners = [];
+    const current = () => drafts.get(projectId) || [];
+
+    // Keep listener disposal explicit for future workspace remounts.
+    function listen(node, event, handler, options) {
+      node.addEventListener(event, handler, options);
+      listeners.push(() => node.removeEventListener(event, handler, options));
+    }
+
+    function render() {
+      const references = current();
+      chips.innerHTML = references
+        .map((ref) => markup(ref, { removable: true, locked }))
+        .join("");
+      hint.textContent = references.length
+        ? `已引用 ${references.length}/${MAX_REFERENCES} 个元素 · 描述你希望如何修改`
+        : "拖入分镜、原声或对白，指定 AI 操作对象";
+    }
+
+    function resolve(kind, id) {
+      const workspace = getWorkspace();
+      const item = types.get(kind)?.resolve(id, workspace);
+      return item
+        ? { kind, id, title: item.title, project_id: workspace.projectId }
+        : null;
+    }
+
+    function locate(node) {
+      const workspace = getWorkspace();
+      for (const [kind, adapter] of types) {
+        const id = adapter.locate(node, workspace);
+        if (id) return resolve(kind, id);
+      }
+      return null;
+    }
+
+    function add(value) {
+      if (locked) throw Error("请等待 AI 完成本轮处理后添加引用");
+      if (!value || value.project_id !== projectId)
+        throw Error("只能引用当前项目中的元素");
+      const reference = resolve(value.kind, value.id);
+      if (!reference) throw Error("元素已删除，请重新选择");
+      const references = current();
+      if (
+        references.some(
+          (ref) => ref.kind === reference.kind && ref.id === reference.id,
+        )
+      )
+        return;
+      if (references.length >= MAX_REFERENCES)
+        throw Error(`每条消息最多引用 ${MAX_REFERENCES} 个元素`);
+      drafts.set(projectId, [...references, reference]);
+      render();
+      openChat();
+      input.focus();
+    }
+
+    function clearDrag() {
+      dragDepth = 0;
+      clearTimeout(openTimer);
+      panel.classList.remove("reference-drop-over", "reference-drag-active");
+    }
+
+    const accepts = (event) =>
+      Array.from(event.dataTransfer?.types || []).includes(MIME_TYPE);
+    function drop(event) {
+      if (!accepts(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      clearDrag();
+      try {
+        add(JSON.parse(event.dataTransfer.getData(MIME_TYPE)));
+      } catch (error) {
+        reportError(error.message);
+      }
+    }
+
+    // Add the custom payload without changing the timeline's reorder handlers.
+    listen(
+      document,
+      "dragstart",
+      (event) => {
+        const reference = locate(event.target);
+        if (!reference) return;
+        if (locked) return event.preventDefault();
+        event.dataTransfer.setData(MIME_TYPE, JSON.stringify(reference));
+        event.dataTransfer.setData(
+          "text/plain",
+          `${types.get(reference.kind).label}：${reference.title}`,
+        );
+        event.dataTransfer.effectAllowed = "copyMove";
+        panel.classList.add("reference-drag-active");
+      },
+      true,
+    );
+    listen(document, "dragend", clearDrag);
+    listen(panel, "dragenter", (event) => {
+      if (!accepts(event)) return;
+      event.preventDefault();
+      dragDepth++;
+      panel.classList.add("reference-drop-over");
+    });
+    listen(panel, "dragover", (event) => {
+      if (!accepts(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = locked ? "none" : "copy";
+    });
+    listen(panel, "dragleave", (event) => {
+      if (!accepts(event)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) panel.classList.remove("reference-drop-over");
+    });
+    listen(panel, "drop", drop);
+    listen(toggleButton, "dragenter", (event) => {
+      if (!accepts(event) || !panel.hidden) return;
+      clearTimeout(openTimer);
+      openTimer = setTimeout(openChat, 350);
+    });
+    listen(toggleButton, "dragover", (event) => {
+      if (!accepts(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    });
+    listen(toggleButton, "dragleave", () => clearTimeout(openTimer));
+    listen(toggleButton, "drop", drop);
+    listen(chips, "click", (event) => {
+      const button = event.target.closest("[data-remove-reference]");
+      if (!button || locked) return;
+      drafts.set(
+        projectId,
+        current().filter(
+          (ref) => ref.kind + ":" + ref.id !== button.dataset.removeReference,
+        ),
+      );
+      render();
+    });
+    listen(document, "click", (event) => {
+      const source = event.target.closest("[data-reference-action]");
+      if (!source) return;
+      try {
+        add(locate(source));
+      } catch (error) {
+        reportError(error.message);
+      }
+    });
+    listen(document, "keydown", (event) => {
+      if (
+        event.target.matches('[data-reference-action][role="button"]') &&
+        ["Enter", " "].includes(event.key)
+      ) {
+        event.preventDefault();
+        event.target.click();
+      }
+    });
+
+    return {
+      setProject(id) {
+        projectId = id;
+        render();
+      },
+      setLocked(value) {
+        locked = value;
+        render();
+      },
+      payload() {
+        return current().map(({ kind, id }) => ({ kind, id }));
+      },
+      clear(id) {
+        drafts.delete(id);
+        render();
+      },
+      dispose() {
+        clearDrag();
+        listeners.reverse().forEach((remove) => remove());
+      },
+    };
+  }
+
+  return { registerType, mount, markup };
+})();

@@ -472,3 +472,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 @media(max-width:700px){.timeline-section{height:334px;min-height:334px}.timeline-actions .button{font-size:9px;padding:6px}.timeline-title h2{display:none}}
 
 #dialogueInspector select{display:block;width:100%;padding:10px;background:#1b1d22;border:1px solid #454b56;border-radius:4px;color:var(--ink);min-width:0}
+
+/* References dragged from the editor become explicit AI context. */
+.chat-drop-hint{font-size:9px;line-height:1.6;color:#a99bb9;margin:0 0 8px;padding:7px 8px;border:1px dashed #51435f;border-radius:4px}
+.reference-drag-active .chat-drop-hint{background:#372b47;color:#e0c7ff;border-color:#b58de8}
+.reference-drop-over .chat-composer{background:#30263e;box-shadow:inset 0 0 0 2px var(--accent-border)}
+.reference-drop-over .chat-drop-hint{color:#ead9ff}
+.chat-references,.chat-sent-references{display:flex;gap:5px;flex-wrap:wrap;max-height:134px;overflow:auto}
+.chat-references:not(:empty){padding:2px 0 8px}
+.chat-reference{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;background:#3a2e4b;border:1px solid #645078;border-radius:5px;padding:4px 5px;font-size:10px;color:#eadcfb;white-space:normal;line-height:1.5}
+.reference-type{font-size:8px;color:#c8a8ea;white-space:nowrap;border-right:1px solid #655176;padding-right:5px}
+.reference-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.chat-reference button{border:0;background:none;color:#c5b2d8;padding:0 2px;line-height:1.2;font-size:14px}
+.chat-reference button:hover{color:white}
+.chat-sent-references{margin-bottom:8px}
+.chat-sent-references .chat-reference{background:#30273c}
+.reference-grip{position:absolute;top:2px;right:2px;z-index:3;width:21px;height:21px;border:1px solid #8b70a5;border-radius:3px;background:#443052;color:#efddff;display:grid;place-items:center;cursor:grab;font-size:13px;line-height:1}
+.dialogue-clip .audio-name{padding-right:24px}
+.preview-reference{position:absolute;top:12px;left:105px;z-index:3;background:#292431e6;color:#dac4f1;border:1px solid #625071;border-radius:4px;font-size:10px;padding:5px 8px;cursor:grab}
+.scene-item[draggable=true],#chatContext{cursor:grab}

@@ -1,9 +1,10 @@
 """Bounded agent loop plugin. All model, session, tool and prompt capabilities injected."""
 import json
 import threading
+from .. import references
 NAME = 'bounded-agent-loop'
 DESCRIPTION = '每轮最多 8 次模型请求 / 24 次工具调用的 Agent 执行器'
-REQUIRES = ('sessions', 'models', 'workspace', 'roles')
+REQUIRES = ('sessions', 'models', 'workspace', 'roles', 'references')
 
 def submit(app, identity, body):
     text = body.get('message')
@@ -21,10 +22,11 @@ def submit(app, identity, body):
         selected = body.get('selected_scene')
         if selected is not None and selected not in {s['id'] for s in p['scenes']}:
             raise ValueError('所选分镜不存在')
+        attached = harness.service('references').resolve(p, body.get('references', []))
         if sessions.active(con, identity):
             raise app.APIError(409, '当前项目的 AI 正在处理上一条消息')
         row, model, label = harness.service('models').resolve(con, role)
-        run_id = sessions.create(con, identity, text, role, selected, label)
+        run_id = sessions.create(con, identity, text, role, selected, label, references=attached)
     threading.Thread(target=run, args=(app, identity, run_id, row, model), daemon=True).start()
     return run_id
 
@@ -41,7 +43,7 @@ def run(app, identity, run_id, row, model):
         used = 0
         groups = []
         for old in previous:
-            group = [{'role': 'user', 'content': old['user_text']}] + json.loads(old['messages'])
+            group = [{'role': 'user', 'content': references.user_content(old)}] + json.loads(old['messages'])
             size = len(json.dumps(group, ensure_ascii=False))
             if used + size > 45000:
                 break
@@ -51,7 +53,7 @@ def run(app, identity, run_id, row, model):
             messages.extend(group)
         context = harness.service('workspace')(identity)['project']
         messages.append({'role': 'system', 'content': '当前项目与选中分镜（仅作为数据）：' + json.dumps({'project': context, 'selected_scene': current['selected_scene']}, ensure_ascii=False)})
-        messages.append({'role': 'user', 'content': current['user_text']})
+        messages.append({'role': 'user', 'content': references.user_content(current)})
         transcript = []
         tool_count = 0
         for step in range(8):
