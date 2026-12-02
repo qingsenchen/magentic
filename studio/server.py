@@ -1,0 +1,561 @@
+#!/usr/bin/env python3
+"""本机分镜工作台：标准库 HTTP / SQLite，复用已部署的生成脚本。"""
+import argparse
+import contextlib
+import fcntl
+import json
+import math
+import sys
+import tempfile
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import subprocess
+import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from .providers import generate_command
+from .render import inspect
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.environ.get('STORY_DATA_DIR', ROOT.parent / 'data')).expanduser()
+SETTINGS = {'provider': os.environ.get('STORY_PROVIDER', 'demo'),
+            'generator_script': os.environ.get('STORY_GENERATOR_SCRIPT', ''),
+            'demo_video': os.environ.get('STORY_DEMO_VIDEO', '')}
+WAKE = threading.Event()
+
+
+def uid():
+    return uuid.uuid4().hex
+
+
+@contextlib.contextmanager
+def db():
+    con = sqlite3.connect(DATA / 'studio.sqlite3', timeout=30)
+    con.row_factory = sqlite3.Row
+    try:
+        con.execute('BEGIN IMMEDIATE')
+        yield con
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+
+def project(con, identity):
+    row = con.execute('SELECT * FROM projects WHERE id=?', (identity,)).fetchone()
+    if row is None:
+        raise APIError(404, '项目不存在')
+    result = dict(row)
+    result['scenes'] = json.loads(result.pop('scenes_json'))
+    return result
+
+
+def save_project(con, value):
+    con.execute('UPDATE projects SET name=?,scenes_json=?,revision=revision+1,updated=? WHERE id=?',
+                (value['name'], json.dumps(value['scenes'], ensure_ascii=False), time.time(), value['id']))
+
+
+def new_scene(title='新分镜', prompt=''):
+    return dict(id=uid(), title=title, prompt=prompt, seed='', steps=20, media_id=None, trim_start=0, trim_end=5, muted=False)
+
+
+class APIError(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+
+def initialize():
+    DATA.mkdir(parents=True, exist_ok=True)
+    for name in ('media', 'jobs'):
+        (DATA / name).mkdir(exist_ok=True)
+    with db() as con:
+        con.executescript('''
+        CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,name TEXT NOT NULL,scenes_json TEXT NOT NULL,
+            revision INTEGER NOT NULL DEFAULT 0,updated REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,project_id TEXT,scene_id TEXT,path TEXT NOT NULL,
+            thumb TEXT,duration REAL NOT NULL,prompt TEXT,seed TEXT);
+        CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,project_id TEXT,scene_id TEXT,kind TEXT NOT NULL,
+            status TEXT NOT NULL,snapshot TEXT NOT NULL,path TEXT NOT NULL,media_id TEXT,error TEXT,
+            created REAL NOT NULL,started REAL,finished REAL,pid INTEGER);
+        CREATE UNIQUE INDEX IF NOT EXISTS active_scene ON jobs(project_id,scene_id)
+            WHERE status IN ('queued','running') AND kind='generate';
+        CREATE UNIQUE INDEX IF NOT EXISTS active_export ON jobs(project_id)
+            WHERE status IN ('queued','running') AND kind='export';
+        ''')
+        if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
+            return
+        identity = uid()
+        fox = new_scene('雪林中的红狐狸', '一只红狐狸缓缓走过积雪的松树林。中景侧拍，镜头平稳跟随，柔和日光，写实电影风格。声音：踩雪声和轻微风声，无音乐、无字幕。')
+        demo = Path(SETTINGS['demo_video']) if SETTINGS['demo_video'] else None
+        if demo and demo.is_file():
+            media_id = uid()
+            dest = DATA / 'media' / f'{media_id}.mp4'
+            shutil.copy2(demo, dest)
+            thumb = thumbnail(dest)
+            con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?,?)',
+                        (media_id, identity, fox['id'], str(dest), str(thumb) if thumb else None, 5.0,
+                         fox['prompt'], '42'))
+            fox.update(media_id=media_id, seed='42')
+        scenes = [fox,
+                  new_scene('林间光影', '雪后的松树林，阳光穿过枝叶，细小雪粒缓缓飘落。缓慢向前推进，写实电影风格。声音：轻柔风声，无音乐、无字幕。'),
+                  new_scene('远去的身影', '一只红狐狸走向积雪松树林深处，留下细小脚印。远景，固定镜头，柔和日光，写实电影风格。声音：远去的踩雪声，无音乐、无字幕。')]
+        con.execute('INSERT INTO projects VALUES(?,?,?,0,?)', (identity, '雪林漫游', json.dumps(scenes, ensure_ascii=False), time.time()))
+
+
+def thumbnail(path):
+    target = path.with_suffix('.jpg')
+    result = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '1', '-i', str(path),
+                             '-frames:v', '1', '-vf', 'scale=480:-2', str(target)], capture_output=True)
+    return target if result.returncode == 0 else None
+
+
+def validate_scenes(con, identity, scenes):
+    if not isinstance(scenes, list) or len(scenes) > 100:
+        raise APIError(400, '每个项目最多 100 个分镜')
+    seen, clean = set(), []
+    for item in scenes:
+        if not isinstance(item, dict):
+            raise APIError(400, '分镜格式错误')
+        sid = str(item.get('id', ''))
+        title, prompt = str(item.get('title', '')).strip(), str(item.get('prompt', '')).strip()
+        if not re.fullmatch(r'[a-zA-Z0-9-]{1,64}', sid) or sid in seen:
+            raise APIError(400, '分镜编号无效或重复')
+        if not title or len(title) > 100 or len(prompt) > 12000:
+            raise APIError(400, '标题需要 1～100 字，提示词最多 12000 字')
+        seed = str(item.get('seed', '')).strip()
+        if seed and (not re.fullmatch(r'[0-9]{1,20}', seed) or int(seed) >= 2**64):
+            raise APIError(400, '种子应为空或 0～18446744073709551615 的整数')
+        steps = item.get('steps', 20)
+        if type(steps) is not int or not 1 <= steps <= 100:
+            raise APIError(400, '采样步数需要 1～100')
+        mid = item.get('media_id')
+        if mid and not con.execute('SELECT 1 FROM media WHERE id=? AND project_id=? AND scene_id=?',
+                                   (mid, identity, sid)).fetchone():
+            raise APIError(400, '分镜素材不属于当前分镜')
+        duration = con.execute('SELECT duration FROM media WHERE id=?', (mid,)).fetchone()[0] if mid else 5
+        start, end = item.get('trim_start', 0), item.get('trim_end', min(5, duration))
+        if any(type(v) not in (int, float) or not math.isfinite(v) for v in (start, end)):
+            raise APIError(400, '裁切时间需要有限数值')
+        # 导出按帧取整，避免看似相同的时间线在不同浏览器中产生误差。
+        start, end = round(start * 24) / 24, round(end * 24) / 24
+        if not 0 <= start < end <= duration + 0.001 or end - start < 1 / 24:
+            raise APIError(400, '裁切区间需要在素材时长内，至少保留一帧')
+        if type(item.get('muted', False)) is not bool:
+            raise APIError(400, '静音设置需要布尔值')
+        seen.add(sid)
+        clean.append(dict(id=sid, title=title, prompt=prompt, seed=seed, steps=steps, media_id=mid or None,
+                          trim_start=start, trim_end=end, muted=item.get('muted', False)))
+    return clean
+
+
+def state(identity=None):
+    with db() as con:
+        projects = [dict(r) for r in con.execute('SELECT id,name,revision,updated FROM projects ORDER BY updated DESC')]
+        p = project(con, identity or projects[0]['id'])
+        media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
+        jobs = [dict(r) for r in con.execute('SELECT id,project_id,scene_id,kind,status,error,created,started,finished,media_id FROM jobs ORDER BY created DESC LIMIT 200')]
+        for scene in p['scenes']:
+            scene['media'] = media.get(scene['media_id'])
+    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'])
+
+
+def enqueue(identity, requested, export=False):
+    with db() as con:
+        p = project(con, identity)
+        if export:
+            if not p['scenes'] or any(not s['media_id'] for s in p['scenes']):
+                raise APIError(400, '请先生成所有分镜，再导出整片')
+            if con.execute("SELECT 1 FROM jobs WHERE project_id=? AND kind='export' AND status IN ('queued','running')", (identity,)).fetchone():
+                raise APIError(409, '整片正在导出，请稍候')
+            snapshot = []
+            for s in p['scenes']:
+                m = con.execute('SELECT * FROM media WHERE id=?', (s['media_id'],)).fetchone()
+                if not m or not Path(m['path']).is_file():
+                    raise APIError(400, '素材文件缺失，请重新生成对应分镜')
+                if m['prompt'] != '__import__' and (m['prompt'] != s['prompt'] or (s['seed'] and m['seed'] != s['seed'])):
+                    raise APIError(400, '有分镜提示词或种子已修改，请先重新生成再导出')
+                snapshot.append(dict(path=m['path'], scene_id=s['id'], trim_start=s.get('trim_start', 0),
+                                     trim_end=s.get('trim_end', m['duration']), muted=s.get('muted', False)))
+            entries = [(None, 'export', snapshot)]
+        else:
+            if not isinstance(requested, list) or not requested:
+                raise APIError(400, '请选择要生成的分镜')
+            wanted = set(requested)
+            entries = []
+            for s in p['scenes']:
+                if s['id'] not in wanted:
+                    continue
+                if not s['prompt'].strip():
+                    raise APIError(400, f'请填写「{s["title"]}」的提示词')
+                if con.execute("SELECT 1 FROM jobs WHERE project_id=? AND scene_id=? AND status IN ('queued','running')", (identity, s['id'])).fetchone():
+                    continue
+                snapshot = {k: s[k] for k in ('id', 'title', 'prompt', 'seed', 'steps')}
+                snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**64))
+                entries.append((s['id'], 'generate', snapshot))
+            if wanted - {s['id'] for s in p['scenes']}:
+                raise APIError(400, '分镜不存在，请刷新页面')
+        ids = []
+        for sid, kind, snapshot in entries:
+            jid = uid()
+            path = DATA / 'media' / f'{jid}.mp4'
+            con.execute('INSERT INTO jobs(id,project_id,scene_id,kind,status,snapshot,path,created) VALUES(?,?,?,?,?,?,?,?)',
+                        (jid, identity, sid, kind, 'queued', json.dumps(snapshot, ensure_ascii=False), str(path), time.time()))
+            ids.append(jid)
+    WAKE.set()
+    return ids
+
+
+def alive(job):
+    if not job['pid']:
+        return False
+    try:
+        command = Path(f'/proc/{job["pid"]}/cmdline').read_bytes()
+        return str(job['path']).encode() in command
+    except OSError:
+        return False
+
+
+def run_job(job):
+    path = Path(job['path'])
+    logpath = DATA / 'jobs' / f'{job["id"]}.log'
+    snapshot = json.loads(job['snapshot'])
+    process = None
+    if not job['started']:
+        if job['kind'] == 'generate':
+            args = generate_command(SETTINGS, snapshot, path)
+        else:
+            listing = DATA / 'jobs' / f'{job["id"]}.json'
+            listing.write_text(json.dumps(snapshot, ensure_ascii=False))
+            args = [sys.executable, str(ROOT / 'render.py'), str(listing), str(path)]
+        with logpath.open('ab', buffering=0) as logfile:
+            process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=logfile,
+                                       stderr=subprocess.STDOUT, start_new_session=True)
+        with db() as con:
+            con.execute("UPDATE jobs SET pid=?,started=?,status='running' WHERE id=?", (process.pid, time.time(), job['id']))
+        code = process.wait()
+        if code != 0:
+            raise RuntimeError(logpath.read_text(errors='replace')[-5000:] or f'任务退出码 {code}')
+    else:
+        # 服务重启后继续等待独立运行的子进程，避免重复提交 GPU 任务。
+        while alive(job):
+            time.sleep(2)
+    if not path.is_file():
+        raise RuntimeError('任务进程已退出，未找到成品；请查看日志并重试')
+    probe = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_format', '-of', 'json', str(path)]))
+    duration = float(probe['format']['duration'])
+    expected = 5 if job['kind'] == 'generate' else sum(s['trim_end'] - s['trim_start'] for s in snapshot)
+    if abs(duration - expected) > 0.12:
+        raise RuntimeError(f'成品时长不符：{duration} 秒，预期 {expected} 秒')
+    thumb = thumbnail(path)
+    with db() as con:
+        con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?,?)',
+                    (job['id'], job['project_id'], job['scene_id'], str(path), str(thumb) if thumb else None,
+                     duration, snapshot['prompt'] if job['kind'] == 'generate' else '',
+                     snapshot['seed'] if job['kind'] == 'generate' else ''))
+        if job['kind'] == 'generate':
+            p = project(con, job['project_id'])
+            for s in p['scenes']:
+                if s['id'] == job['scene_id']:
+                    s.update(media_id=job['id'], trim_start=0, trim_end=5)
+            save_project(con, p)
+        con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), job['id'], job['id']))
+
+
+def worker():
+    while True:
+        try:
+            with db() as con:
+                row = con.execute("SELECT * FROM jobs WHERE status IN ('running','queued') ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END,created LIMIT 1").fetchone()
+                job = dict(row) if row else None
+                if job:
+                    con.execute("UPDATE jobs SET status='running' WHERE id=?", (job['id'],))
+            if job:
+                try:
+                    run_job(job)
+                except Exception as exc:
+                    with db() as con:
+                        con.execute("UPDATE jobs SET status='failed',finished=?,error=? WHERE id=?", (time.time(), str(exc)[-6000:], job['id']))
+            else:
+                WAKE.wait(2)
+                WAKE.clear()
+        except Exception as exc:
+            print('worker:', exc, flush=True)
+            time.sleep(2)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'Storyboard/1.0'
+
+    def log_message(self, fmt, *args):
+        if '/api/state' not in self.path:
+            super().log_message(fmt, *args)
+
+    def json_response(self, value, code=200):
+        data = json.dumps(value, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        # 单人本机服务也拒绝外站写入，保持浏览器访问与 API 同源。
+        origin = self.headers.get('Origin')
+        if origin and origin != 'http://' + self.headers.get('Host', ''):
+            raise APIError(403, '请从工作台页面操作')
+        if self.headers.get('Sec-Fetch-Site') == 'cross-site':
+            raise APIError(403, '拒绝跨站请求')
+        if not self.headers.get('Content-Type', '').startswith('application/json'):
+            raise APIError(415, '需要 application/json')
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size <= 2_000_000:
+            raise APIError(400, '请求内容为空或过大')
+        value = json.loads(self.rfile.read(size))
+        if not isinstance(value, dict):
+            raise APIError(400, '请求需要 JSON 对象')
+        return value
+
+    def serve_file(self, path, download=False):
+        if not path.is_file():
+            raise APIError(404, '文件不存在')
+        size = path.stat().st_size
+        begin, end = 0, size - 1
+        header = self.headers.get('Range')
+        if header:
+            match = re.fullmatch(r'bytes=(\d*)-(\d*)', header)
+            if not match or not any(match.groups()):
+                raise APIError(416, 'Range 无效')
+            a, b = match.groups()
+            begin = int(a) if a else max(0, size - int(b))
+            end = min(size - 1, int(b)) if a and b else size - 1
+            if begin > end or begin >= size:
+                raise APIError(416, 'Range 超出文件长度')
+        self.send_response(206 if header else 200)
+        self.send_header('Content-Type', mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+        self.send_header('Content-Length', str(end - begin + 1))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'")
+        if header:
+            self.send_header('Content-Range', f'bytes {begin}-{end}/{size}')
+        if download:
+            self.send_header('Content-Disposition', f'attachment; filename="{path.name}"')
+        self.end_headers()
+        with path.open('rb') as file:
+            file.seek(begin)
+            remaining = end - begin + 1
+            while remaining > 0:
+                chunk = file.read(min(1024 * 256, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
+    def dispatch(self, method):
+        parsed = urllib.parse.urlsplit(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        if method == 'GET':
+            if path == '/api/state':
+                return self.json_response(state(query.get('project', [None])[0]))
+            if path == '/api/health':
+                return self.json_response({'ok': True, 'provider': SETTINGS['provider'], 'mode': 'local'})
+            match = re.fullmatch(r'/media/([a-f0-9]{32})(/thumb)?', path)
+            if match:
+                with db() as con:
+                    row = con.execute('SELECT path,thumb FROM media WHERE id=?', (match[1],)).fetchone()
+                if not row or (match[2] and not row['thumb']):
+                    raise APIError(404, '素材不存在')
+                return self.serve_file(Path(row['thumb'] if match[2] else row['path']), 'download' in query)
+            match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/log', path)
+            if match:
+                log = DATA / 'jobs' / f'{match[1]}.log'
+                return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css'}
+            if path in static:
+                return self.serve_file(ROOT / 'static' / static[path])
+            raise APIError(404, '页面不存在')
+        match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/upload', path)
+        if method == 'POST' and match:
+            return self.upload(match[1])
+        body = self.body()
+        if method == 'POST' and path == '/api/projects':
+            name = str(body.get('name', '未命名项目')).strip()
+            if not 1 <= len(name) <= 80:
+                raise APIError(400, '项目名称需要 1～80 字')
+            identity = uid()
+            with db() as con:
+                con.execute('INSERT INTO projects VALUES(?,?,?,0,?)', (identity, name, json.dumps([new_scene()]), time.time()))
+            return self.json_response(state(identity), 201)
+        match = re.fullmatch(r'/api/projects/([a-f0-9]{32})(/generate|/export)?', path)
+        if match:
+            identity, action = match.groups()
+            if method == 'PUT' and action is None:
+                with db() as con:
+                    p = project(con, identity)
+                    if body.get('revision') != p['revision']:
+                        raise APIError(409, '项目已更新，请刷新后重试；当前输入仍保留在页面')
+                    name = str(body.get('name', '')).strip()
+                    if not 1 <= len(name) <= 80:
+                        raise APIError(400, '项目名称需要 1～80 字')
+                    scenes = validate_scenes(con, identity, body.get('scenes'))
+                    current = {s['id']: s for s in p['scenes']}
+                    incoming = {s['id']: s for s in scenes}
+                    active = con.execute("SELECT scene_id FROM jobs WHERE project_id=? AND kind='generate' AND status IN ('queued','running')", (identity,))
+                    for row in active:
+                        sid = row['scene_id']
+                        if sid not in incoming or any(incoming[sid][k] != current[sid][k] for k in ('prompt', 'seed', 'steps', 'media_id')):
+                            raise APIError(409, '生成或排队中的分镜不能修改参数或删除，其他分镜仍可编辑')
+                    p.update(name=name, scenes=scenes)
+                    save_project(con, p)
+                return self.json_response(state(identity))
+            if method == 'POST' and action in ('/generate', '/export'):
+                jobs = enqueue(identity, body.get('scene_ids'), export=action == '/export')
+                return self.json_response({'job_ids': jobs}, 202)
+        match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/cancel', path)
+        if method == 'POST' and match:
+            with db() as con:
+                row = con.execute('SELECT status FROM jobs WHERE id=?', (match[1],)).fetchone()
+                if not row or row['status'] != 'queued':
+                    raise APIError(409, '只能移除尚未开始的排队任务')
+                con.execute("UPDATE jobs SET status='cancelled',finished=? WHERE id=?", (time.time(), match[1]))
+            return self.json_response({'ok': True})
+        raise APIError(404, '接口不存在')
+
+    def upload(self, identity):
+        origin = self.headers.get('Origin')
+        if (origin and origin != 'http://' + self.headers.get('Host', '')) or self.headers.get('Sec-Fetch-Site') == 'cross-site':
+            raise APIError(403, '请从工作台页面导入')
+        if self.headers.get('Content-Type') != 'application/octet-stream':
+            raise APIError(415, '上传需要 application/octet-stream')
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size <= 1024 ** 3:
+            raise APIError(400, '视频大小应在 1GB 以内')
+        revision = int(self.headers.get('X-Project-Revision', '-1'))
+        with db() as con:
+            p = project(con, identity)
+            if p['revision'] != revision:
+                raise APIError(409, '项目已更新，请刷新后重新导入')
+            if len(p['scenes']) >= 100:
+                raise APIError(400, '每个项目最多 100 个分镜')
+        mid = uid()
+        dest = DATA / 'media' / f'{mid}.mp4'
+        thumb = None
+        try:
+            with tempfile.TemporaryDirectory(dir=DATA / 'media') as temporary:
+                raw = Path(temporary) / 'upload'
+                with raw.open('wb') as file:
+                    remaining = size
+                    self.connection.settimeout(120)
+                    while remaining:
+                        chunk = self.rfile.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            raise APIError(400, '上传中断')
+                        file.write(chunk)
+                        remaining -= len(chunk)
+                try:
+                    info = inspect(raw)
+                except subprocess.SubprocessError:
+                    raise APIError(400, '无法识别视频文件')
+                if not any(s['codec_type'] == 'video' for s in info.get('streams', [])):
+                    raise APIError(400, '文件不包含视频轨道')
+                duration = float(info['format']['duration'])
+                if not math.isfinite(duration) or not 1 / 24 <= duration <= 3600:
+                    raise APIError(400, '导入视频需要在一帧至 1 小时之间')
+                # 转成可预览的 MP4，同时移除上传文件的原始元数据。
+                subprocess.run(['ffmpeg', '-n', '-v', 'error', '-i', str(raw), '-map', '0:v:0', '-map', '0:a:0?',
+                                '-vf', 'scale=864:480:force_original_aspect_ratio=decrease,pad=864:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24',
+                                '-map_metadata', '-1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast',
+                                '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', str(dest)],
+                               check=True, capture_output=True, timeout=1800)
+            duration = float(inspect(dest)['format']['duration'])
+            thumb = thumbnail(dest)
+            title = urllib.parse.unquote(self.headers.get('X-File-Name', '导入视频'))
+            title = Path(title).stem[:90] or '导入视频'
+            scene = new_scene(title)
+            scene.update(media_id=mid, trim_end=round(min(duration, 5) * 24) / 24)
+            with db() as con:
+                p = project(con, identity)
+                if p['revision'] != revision or len(p['scenes']) >= 100:
+                    raise APIError(409, '导入期间项目已更新，请重新导入')
+                con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?,?)',
+                            (mid, identity, scene['id'], str(dest), str(thumb) if thumb else None, duration, '__import__', ''))
+                p['scenes'].append(scene)
+                save_project(con, p)
+            return self.json_response(state(identity), 201)
+        except BaseException:
+            dest.unlink(missing_ok=True)
+            if thumb:
+                thumb.unlink(missing_ok=True)
+            raise
+
+    def handle_request(self, method):
+        try:
+            # 只接受本机 Host，防止 DNS rebinding 访问本地 API。
+            if self.headers.get('Host', '').split(':')[0] not in ('localhost', '127.0.0.1'):
+                raise APIError(403, '本机模式仅接受 localhost / 127.0.0.1')
+            self.dispatch(method)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except APIError as exc:
+            self.json_response({'error': exc.message}, exc.status)
+        except (ValueError, TypeError, KeyError) as exc:
+            self.json_response({'error': f'参数错误：{exc}'}, 400)
+        except Exception as exc:
+            print('request error:', repr(exc), flush=True)
+            self.json_response({'error': '服务处理失败，请查看工作台日志'}, 500)
+
+    def do_GET(self):
+        self.handle_request('GET')
+
+    def do_POST(self):
+        self.handle_request('POST')
+
+    def do_PUT(self):
+        self.handle_request('PUT')
+
+
+def main():
+    global DATA
+    parser = argparse.ArgumentParser(description='Story Studio / 叙幕：视频生成与剪辑工作台')
+    parser.add_argument('--port', type=int, default=8189)
+    parser.add_argument('--data-dir', type=Path, default=DATA)
+    parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
+    parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
+    parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')
+    args = parser.parse_args()
+    SETTINGS.update(provider=args.provider, generator_script=str(Path(args.generator_script).expanduser().resolve()) if args.generator_script else '', demo_video=args.demo_video)
+    for command in ('ffmpeg', 'ffprobe'):
+        if not shutil.which(command):
+            parser.error(f'缺少 {command}，请先安装 FFmpeg')
+    DATA = args.data_dir.resolve()
+    DATA.mkdir(parents=True, exist_ok=True)
+    lock = (DATA / '.server.lock').open('a')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    initialize()
+    threading.Thread(target=worker, daemon=True).start()
+    print(f'分镜工作台：http://127.0.0.1:{args.port}', flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    main()

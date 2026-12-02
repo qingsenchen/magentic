@@ -1,0 +1,44 @@
+# 架构与 API
+
+```mermaid
+flowchart LR
+    UI[浏览器工作台] --> HTTP[Python HTTP API]
+    HTTP --> DB[(SQLite 项目与队列)]
+    DB --> Worker[串行 worker]
+    Worker --> Provider[demo / command 适配器]
+    Provider --> Model[本机生成后端]
+    Worker --> FFmpeg[FFmpeg 裁切与整片导出]
+    Model --> Media[本机素材目录]
+    FFmpeg --> Media
+    Media --> UI
+```
+
+- `studio/server.py`：HTTP 路由、输入校验、乐观版本控制、持久化队列、任务接管、媒体 Range 读取。
+- `studio/providers.py`：生成后端命令适配。
+- `studio/demo.py`：演示模式媒体。
+- `studio/render.py`：归一化分辨率与帧率、裁切、音轨静音或补齐、拼接。
+- `studio/static/`：原生 HTML / CSS / JavaScript 工作台，无构建步骤。
+
+SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本，避免网页覆盖刚生成的结果。生成中镜头锁定提示词、种子和原片引用，其他镜头仍可编辑；导出在提交时保存媒体与裁切快照，之后编辑时间线不会改变已提交导出的内容。
+
+## 接口
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/api/health` | 存活与后端类型 |
+| GET | `/api/state?project=<id>` | 项目、镜头、队列 |
+| POST | `/api/projects` | 新建项目，JSON `{name}` |
+| PUT | `/api/projects/<id>` | 保存 `{name,revision,scenes}` |
+| POST | `/api/projects/<id>/generate` | 入队 `{scene_ids:[...]}` |
+| POST | `/api/projects/<id>/export` | 快照并导出 `{}` |
+| POST | `/api/projects/<id>/upload` | 原始视频流，见下文 |
+| POST | `/api/jobs/<id>/cancel` | 只移除 queued 任务 |
+| GET | `/api/jobs/<id>/log` | 读取日志末尾 |
+| GET | `/media/<id>` | 原始视频，支持 Range |
+| GET | `/media/<id>/thumb` | 缩略图 |
+
+写接口通常使用 `application/json`。上传例外：`application/octet-stream`、`X-Project-Revision`、`X-File-Name`（文件名用 encodeURIComponent 编码）。上传结束时再次校验 revision，冲突返回 409，已转换文件会清理。
+
+## MVP 的取舍
+
+单进程线程 HTTP 服务适合本机单人环境，不具备生产公网部署所需的鉴权与隔离。队列同一时刻只执行一个任务，包括导出；生成脚本可使用自己的持久化任务管理。未来拆分 API 和 worker 时应引入任务租约、心跳与可恢复的后端任务 ID，替换当前 Linux PID 接管。

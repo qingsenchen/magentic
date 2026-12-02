@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>叙幕 · 分镜工作台</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 2v4m-2-2h4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v.1"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="i-script" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/></symbol>
+</defs></svg>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="叙幕首页"><span class="brand-mark"><svg><use href="#i-film"/></svg></span><strong>叙幕<span>STORY STUDIO</span></strong></a>
+  <span class="header-divider"></span>
+  <select id="projectSelect" aria-label="切换项目"></select>
+  <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
+  <span class="save-state" id="saveState">已保存到本机</span>
+  <div class="top-actions"><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+</header>
+<div class="workspace">
+  <nav class="rail" aria-label="工作区导航">
+    <button class="rail-button active" id="navScenes" title="分镜" aria-label="分镜"><svg><use href="#i-grid"/></svg><span>分镜</span></button>
+    <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录"><svg><use href="#i-list"/></svg><span>任务</span></button>
+    <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南"><svg><use href="#i-help"/></svg><span>帮助</span></button>
+  </nav>
+  <aside class="library">
+    <div class="panel-title"><h2>分镜列表 <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
+    <div class="project-caption"><span class="tiny-label">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80"></div>
+    <div class="library-tabs"><span class="selected">全部分镜</span><span id="readyCount">0 已完成</span></div>
+    <div id="sceneList" class="scene-list"></div>
+    <div class="library-bottom"><button id="importScript" class="button subtle"><svg><use href="#i-script"/></svg>从文本添加分镜</button><button id="uploadVideo" class="button subtle">导入视频素材</button><input id="uploadInput" type="file" accept="video/*" hidden></div>
+  </aside>
+  <main class="editor">
+    <section class="preview-section">
+      <div class="preview-heading"><div><span class="eyebrow">预览监视器</span><h1 id="previewTitle">选择一个分镜</h1></div><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
+      <div class="video-stage" id="videoStage">
+        <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> 预览</span></div>
+        <video id="player" controls preload="metadata" playsinline></video>
+        <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3>让这一幕动起来</h3><p>写下画面、运镜与声音，生成你的下一镜。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-spark"/></svg>生成此分镜</button></div>
+      </div>
+      <div class="preview-footer"><span class="scene-caption" id="previewCaption">每个故事，从一个画面开始。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg>下载此镜</a></div>
+    </section>
+    <section class="timeline-section">
+      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2>故事时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><span>拖拽调整顺序</span><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg>顺序预览</button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg>生成待完成分镜</button></div></div>
+      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span>画面 / 声音</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div></div>
+      <div class="timeline-foot"><span><i class="green-dot"></i>本机渲染 · 单任务队列</span><span id="queueSummary">准备就绪</span></div>
+    </section>
+  </main>
+  <aside class="inspector">
+    <div class="panel-title"><h2>分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
+    <div class="inspector-body" id="inspectorBody">
+      <div class="field"><label for="sceneTitle">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名"></div>
+      <div class="field prompt-field"><div class="label-row"><label for="scenePrompt">画面与声音描述</label><span id="promptCount">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
+      <div class="trim-settings"><div class="label-row"><label>片段裁切</label><span id="sourceDuration">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> 静音此片段</label></div><div class="settings-row"><div class="fixed-setting"><span>镜头时长</span><strong id="clipDuration">5 <small>秒</small></strong></div><div class="fixed-setting"><span>画面比例</span><strong>16:9 <small>近似</small></strong></div></div>
+      <details class="advanced"><summary>高级设置 <svg><use href="#i-arrow"/></svg></summary><div class="advanced-fields"><div class="field"><label for="sceneSeed">随机种子 <span>留空则随机</span></label><input id="sceneSeed" inputmode="numeric" placeholder="随机"></div><div class="field"><label for="sceneSteps">采样步数</label><input id="sceneSteps" type="number" min="1" max="100" value="20"></div></div></details>
+      <div class="shot-tools"><button id="moveLeft" class="icon-button" title="前移" aria-label="分镜前移"><svg><use href="#i-left"/></svg></button><button id="moveRight" class="icon-button" title="后移" aria-label="分镜后移"><svg><use href="#i-right"/></svg></button><button id="duplicateScene" class="tool-button"><svg><use href="#i-copy"/></svg>复制</button><button id="deleteScene" class="icon-button danger" title="删除分镜" aria-label="删除分镜"><svg><use href="#i-trash"/></svg></button></div>
+    </div>
+    <div class="generation-footer"><div class="generation-note"><span id="sceneStatus">等待创作</span><span>约 5 分钟 / 镜</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-spark"/></svg><span>生成此分镜</span></button><p><span id="generationProvider">生成后端</span></p></div>
+  </aside>
+</div>
+<footer class="statusbar"><span><i class="green-dot"></i>本机工作区</span><span>文本 → 分镜 → 成片</span><span>项目自动保存 · 素材存储在本机</span></footer>
+<dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2>从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><p>用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel">取消</button><button id="confirmImport" class="button primary" type="button">添加到时间线</button></div></form></dialog>
+<dialog id="jobsDialog"><div class="dialog-heading"><h2>任务记录</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><p>生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
+<dialog id="helpDialog"><div class="dialog-heading"><h2>从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><ol class="help-list"><li><strong>添加分镜</strong><p>点击左上角「+」，或从文本按段落添加。</p></li><li><strong>描述这一幕</strong><p>填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong>生成与预览</strong><p>生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong>排出你的故事</strong><p>拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。整片按时间线直接拼接，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</div></dialog>
+<dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2>新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div class="field"><label for="newProjectName">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate>取消</button><button id="confirmNewProject" type="button" class="button primary">创建项目</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/app.js" defer></script>
+</body></html>

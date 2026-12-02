@@ -1,0 +1,14 @@
+/data/
+/.local/
+/.env
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+node_modules/
+/test-results/
+*.log
+*.pid
+*.safetensors
+*.ckpt
+*.pt

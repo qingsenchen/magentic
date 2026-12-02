@@ -1,0 +1,17 @@
+"""Generation adapters. Command execution always uses argv, never a shell."""
+import os
+import sys
+from pathlib import Path
+
+
+def generate_command(settings, snapshot, output):
+    if settings['provider'] == 'demo':
+        return [sys.executable, str(Path(__file__).with_name('demo.py')),
+                '--output', str(output), '--seed', snapshot['seed']]
+    script = settings.get('generator_script')
+    if not script or not Path(script).is_file():
+        raise RuntimeError('未配置生成脚本，请设置 STORY_GENERATOR_SCRIPT，或使用 --provider demo 体验')
+    if not os.access(script, os.X_OK):
+        raise RuntimeError('生成脚本没有执行权限')
+    return [script, '--prompt', snapshot['prompt'], '--seed', snapshot['seed'],
+            '--steps', str(snapshot['steps']), '-o', str(output)]
