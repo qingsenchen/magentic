@@ -1,4 +1,4 @@
-# Story Studio · 叙幕
+# ShapeMove · 叙幕
 
 在浏览器里管理视频生成，用分镜时间线剪出成片。
 
@@ -34,7 +34,7 @@ sudo apt install python3 ffmpeg
 
 ```bash
 python3 -m pip install .
-story-studio --provider demo --data-dir ~/.local/share/story-studio
+shapemove --provider demo --data-dir ~/.local/share/shapemove
 ```
 
 ## 接入实际生成后端

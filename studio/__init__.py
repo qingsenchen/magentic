@@ -1,1 +1,1 @@
-"""Story Studio — local video generation and editing."""
+"""ShapeMove — local video generation and editing."""

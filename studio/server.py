@@ -565,7 +565,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global DATA
-    parser = argparse.ArgumentParser(description='Story Studio / 叙幕：视频生成与剪辑工作台')
+    parser = argparse.ArgumentParser(description='ShapeMove / 叙幕：视频生成与剪辑工作台')
     parser.add_argument('--port', type=int, default=8189)
     parser.add_argument('--data-dir', type=Path, default=DATA)
     parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
