@@ -11,7 +11,7 @@ from pathlib import Path
 import secrets
 import threading
 
-PREFERENCE_KEYS = {'shapemove.locale', 'shapemove-workspace-layout-v1', 'shapemove-workspaces-v2', 'story-project'}
+PREFERENCE_KEYS = {'magentic.locale', 'magentic-workspace-layout-v1', 'magentic-workspaces-v2', 'story-project'}
 
 
 class Session:
@@ -23,7 +23,7 @@ class Session:
     def authenticated(self, handler):
         try:
             cookie = SimpleCookie(handler.headers.get('Cookie', ''))
-            return 'shapemove_desktop' in cookie and hmac.compare_digest(cookie['shapemove_desktop'].value, self.token)
+            return 'magentic_desktop' in cookie and hmac.compare_digest(cookie['magentic_desktop'].value, self.token)
         except Exception:
             return False
 

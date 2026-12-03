@@ -1,11 +1,11 @@
 /** Responsive agent workspace smoke test; no real model requests. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 (async () => {
-  const temp = fs.mkdtempSync("/tmp/shapemove-layout-");
+  const temp = fs.mkdtempSync("/tmp/magentic-layout-");
   const server = spawn(
     "python3",
     [
@@ -96,13 +96,13 @@ const root = path.resolve(__dirname, "../..");
     // Present a realistic readable transcript without invoking a model.
     await page.evaluate(() => {
       document.getElementById("chatMessages").innerHTML =
-        '<section class="chat-turn"><div class="chat-user"><span>一只狐狸每天偷走面包，帮我拍成一个温暖的小故事。</span></div><div class="chat-model-label">策划与制作 · 示例排版</div><div class="chat-assistant"><span class="chat-author">✦ SHAPEMOVE</span><div class="chat-prose">' +
+        '<section class="chat-turn"><div class="chat-user"><span>一只狐狸每天偷走面包，帮我拍成一个温暖的小故事。</span></div><div class="chat-model-label">策划与制作 · 示例排版</div><div class="chat-assistant"><span class="chat-author">✦ MAGENTIC</span><div class="chat-prose">' +
         window.StudioChatFormat.render(
           "## 让真相在最后一镜出现\n\n我会把故事拆成四镜，先让观众误解狐狸的动机，再用一个细节揭开真相。\n\n- **开场**：狐狸叼走面包，面包师追到门口。\n- **伏笔**：它小心把面包掰成很小的碎屑。\n- **转折**：镜头拉远，树下是一只受伤的小鸟。\n- **回收**：面包师放下第二块面包，悄悄离开。\n\n每一镜都安排了明确的视觉重点，方案确认后再开始生成。",
         ) +
         '</div></div><details class="chat-tool success"><summary><span>✓ 准备制作方案</span><span>待你确认</span></summary><pre>具体方案与镜头参数</pre></details></section>';
     });
-    const artifactDir = process.env.SHAPEMOVE_SCREENSHOTS || temp;
+    const artifactDir = process.env.MAGENTIC_SCREENSHOTS || temp;
     fs.mkdirSync(artifactDir, { recursive: true });
     await page.screenshot({
       path: path.join(artifactDir, "chat-workspace.png"),

@@ -1,6 +1,6 @@
 # 桌面与 Web 使用说明
 
-ShapeMove 有两个启动入口，使用相同的前端和 Python 核心。
+magentic 有两个启动入口，使用相同的前端和 Python 核心。
 
 | 形式 | 工作区存放位置 | 服务生命周期 |
 | --- | --- | --- |
@@ -42,12 +42,12 @@ cd desktop
 npm run dev
 ```
 
-调试时也可设置 `SHAPEMOVE_DESKTOP_PYTHON` 为虚拟环境 Python 的绝对路径，直接运行源码后端；仅 debug 构建识别它。发布包始终使用随包可执行文件。
+调试时也可设置 `MAGENTIC_DESKTOP_PYTHON` 为虚拟环境 Python 的绝对路径，直接运行源码后端；仅 debug 构建识别它。发布包始终使用随包可执行文件。
 
 分发构建需提供已审查许可的 FFmpeg / ffprobe 目录：
 
 ```bash
-export SHAPEMOVE_FFMPEG_DIR=/absolute/path/to/ffmpeg-bin
+export MAGENTIC_FFMPEG_DIR=/absolute/path/to/ffmpeg-bin
 python scripts/build-desktop-backend.py --require-ffmpeg
 cd desktop
 npm run build -- --bundles deb             # Linux
@@ -56,7 +56,7 @@ npm run build -- --bundles deb             # Linux
 # npm run build -- --bundles dmg            # macOS Apple Silicon
 ```
 
-PowerShell 使用 `$env:SHAPEMOVE_FFMPEG_DIR = 'C:\path\to\bin'`。产物位于 `desktop/src-tauri/target/release/bundle/`。工作流 `.github/workflows/desktop.yml` 提供 Linux x86_64、Windows x64、macOS ARM64 原生构建及冻结后端测试，可手动触发或推送 `desktop-v*` 标签触发。当前未配置代码签名、公证和自动更新，产物属于测试版。
+PowerShell 使用 `$env:MAGENTIC_FFMPEG_DIR = 'C:\path\to\bin'`。产物位于 `desktop/src-tauri/target/release/bundle/`。工作流 `.github/workflows/desktop.yml` 提供 Linux x86_64、Windows x64、macOS ARM64 原生构建及冻结后端测试，可手动触发或推送 `desktop-v*` 标签触发。当前未配置代码签名、公证和自动更新，产物属于测试版。
 
 `resources/backend/build-manifest.json` 记录实际 Python、依赖和 FFmpeg 配置。FFmpeg 的 libx264 构建通常包含 GPL 组件；分发者需按实际构建审查许可、完整依赖和对应源码要求，`THIRD-PARTY.txt` 仅提供索引。项目 MIT 许可不覆盖模型或第三方媒体程序。
 
@@ -64,11 +64,11 @@ PowerShell 使用 `$env:SHAPEMOVE_FFMPEG_DIR = 'C:\path\to\bin'`。产物位于 
 
 默认使用 Tauri `app_local_data_dir`：
 
-- Linux：`${XDG_DATA_HOME:-~/.local/share}/io.shapemove.desktop`
-- Windows：`%LOCALAPPDATA%\io.shapemove.desktop`
-- macOS：`~/Library/Application Support/io.shapemove.desktop`
+- Linux：`${XDG_DATA_HOME:-~/.local/share}/io.magentic.desktop`
+- Windows：`%LOCALAPPDATA%\io.magentic.desktop`
+- macOS：`~/Library/Application Support/io.magentic.desktop`
 
-需要复用已有安装时，启动前设置 `SHAPEMOVE_DESKTOP_DATA_DIR` 为绝对路径。同一数据目录不能同时由 Web 和桌面进程打开。客户端不自动迁移 Web 数据；现有数据库素材路径是绝对路径，不应直接复制到其他机器。
+需要复用已有安装时，启动前设置 `MAGENTIC_DESKTOP_DATA_DIR` 为绝对路径。同一数据目录不能同时由 Web 和桌面进程打开。客户端不自动迁移 Web 数据；现有数据库素材路径是绝对路径，不应直接复制到其他机器。
 
 项目、素材、任务及模型配置保存在此目录；`desktop-backend.log` 是启动诊断日志。语言、布局和当前项目单独保存在 `desktop-preferences.json`，即使启动端口变化也会恢复。该偏好文件不收集模型密钥或输入草稿。模型清单可放在该目录的 `local-models.json`，也可通过 `STORY_LOCAL_MODELS` 指定。
 
@@ -79,10 +79,10 @@ PowerShell 使用 `$env:SHAPEMOVE_FFMPEG_DIR = 'C:\path\to\bin'`。产物位于 
 ```bash
 docker compose -f deploy/compose.yaml up -d --build
 # 默认仅本机访问 http://127.0.0.1:8189
-# 可信局域网：SHAPEMOVE_BIND=0.0.0.0 docker compose -f deploy/compose.yaml up -d
+# 可信局域网：MAGENTIC_BIND=0.0.0.0 docker compose -f deploy/compose.yaml up -d
 ```
 
-命名卷 `shapemove-data` 保存工作区；备份时停止容器并保存整个卷。CPU 镜像包含 FFmpeg 和应用，不包含 GPU 模型栈，适合 API 模型、demo 与剪辑。已有 H3/IndexTTS 环境优先使用宿主机源码部署。
+命名卷 `magentic-data` 保存工作区；备份时停止容器并保存整个卷。CPU 镜像包含 FFmpeg 和应用，不包含 GPU 模型栈，适合 API 模型、demo 与剪辑。已有 H3/IndexTTS 环境优先使用宿主机源码部署。
 
 反向代理必须将页面、API、上传和媒体转发到同一 origin。配置 `STORY_PUBLIC_ORIGIN=https://video.example.com`，并在代理层设置 HTTPS、认证和上传限制。例如在现有 Caddy 配置中：
 
@@ -105,7 +105,7 @@ video.example.com {
 
 ```bash
 ./scripts/check.sh
-SHAPEMOVE_BACKEND="$PWD/desktop/src-tauri/resources/backend/shapemove-backend" \
+MAGENTIC_BACKEND="$PWD/desktop/src-tauri/resources/backend/magentic-backend" \
   python -m unittest discover -s tests -p test_desktop.py -v
 cd desktop && npm run check
 ```

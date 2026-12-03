@@ -1,11 +1,11 @@
 /** Workspace docking and persistence across browser pages and server restarts. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs"),
   path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 (async () => {
-  const temp = fs.mkdtempSync("/tmp/shapemove-workspace-");
+  const temp = fs.mkdtempSync("/tmp/magentic-workspace-");
   let server, browser;
   async function start() {
     server = spawn(
@@ -81,7 +81,7 @@ const root = path.resolve(__dirname, "../..");
     await page.locator("#layoutDialog .close-dialog").last().click();
     await resize("#inspectorResizer", -40, 0);
     const saved = await page.evaluate(() =>
-      localStorage.getItem("shapemove-workspaces-v2"),
+      localStorage.getItem("magentic-workspaces-v2"),
     );
     await page.reload();
     await page.waitForSelector(".scene-item", { state: "attached" });
@@ -104,7 +104,7 @@ const root = path.resolve(__dirname, "../..");
     if (
       saved !==
       (await page.evaluate(() =>
-        localStorage.getItem("shapemove-workspaces-v2"),
+        localStorage.getItem("magentic-workspaces-v2"),
       ))
     )
       throw Error("restore mutated preferences");
@@ -170,10 +170,10 @@ const root = path.resolve(__dirname, "../..");
     if (await page.locator(".inspector").isVisible())
       throw Error("reset visibility failed");
     if (errors.length) throw Error(errors.join("\n"));
-    if (process.env.SHAPEMOVE_SCREENSHOTS)
+    if (process.env.MAGENTIC_SCREENSHOTS)
       await page.screenshot({
         path: path.join(
-          process.env.SHAPEMOVE_SCREENSHOTS,
+          process.env.MAGENTIC_SCREENSHOTS,
           "workspace-layout.png",
         ),
         fullPage: true,

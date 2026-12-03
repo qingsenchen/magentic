@@ -33,10 +33,10 @@ cd desktop
 npm run dev
 ```
 
-For debug builds, `SHAPEMOVE_DESKTOP_PYTHON` can point to an absolute Python executable to run the source backend. Release builds always use the bundled executable. Distribution builds require a reviewed FFmpeg pair:
+For debug builds, `MAGENTIC_DESKTOP_PYTHON` can point to an absolute Python executable to run the source backend. Release builds always use the bundled executable. Distribution builds require a reviewed FFmpeg pair:
 
 ```bash
-export SHAPEMOVE_FFMPEG_DIR=/absolute/path/to/ffmpeg-bin
+export MAGENTIC_FFMPEG_DIR=/absolute/path/to/ffmpeg-bin
 python scripts/build-desktop-backend.py --require-ffmpeg
 cd desktop
 npm run build -- --bundles deb       # Linux; appimage is also configured
@@ -44,13 +44,13 @@ npm run build -- --bundles deb       # Linux; appimage is also configured
 # npm run build -- --bundles dmg      # macOS ARM64
 ```
 
-PowerShell: `$env:SHAPEMOVE_FFMPEG_DIR = 'C:\path\to\bin'`. Artifacts appear in `desktop/src-tauri/target/release/bundle/`. The desktop GitHub workflow builds Ubuntu x86_64, Windows x64 and macOS ARM64 on manual dispatch or `desktop-v*` tags, and tests the frozen Python backend. Signing, notarization and automatic updates are not configured; these are test builds.
+PowerShell: `$env:MAGENTIC_FFMPEG_DIR = 'C:\path\to\bin'`. Artifacts appear in `desktop/src-tauri/target/release/bundle/`. The desktop GitHub workflow builds Ubuntu x86_64, Windows x64 and macOS ARM64 on manual dispatch or `desktop-v*` tags, and tests the frozen Python backend. Signing, notarization and automatic updates are not configured; these are test builds.
 
 The bundle excludes weights, CUDA, PyTorch and inference environments. `build-manifest.json` records dependencies and actual FFmpeg configuration. libx264-enabled FFmpeg builds commonly include GPL components. Distributors must review all dependencies and provide required corresponding source; `THIRD-PARTY.txt` is an index, not a complete license audit. The MIT application license does not cover third-party binaries or models.
 
 ## Local data and lifecycle
 
-Tauri uses its per-user application data directory, identified by `io.shapemove.desktop` (Linux XDG data, Windows LocalAppData, macOS Application Support). Set `SHAPEMOVE_DESKTOP_DATA_DIR` before launch to explicitly reuse another directory. Only one process can open that workspace at a time. Existing media paths are absolute; copying a database is not a portable migration.
+Tauri uses its per-user application data directory, identified by `io.magentic.desktop` (Linux XDG data, Windows LocalAppData, macOS Application Support). Set `MAGENTIC_DESKTOP_DATA_DIR` before launch to explicitly reuse another directory. Only one process can open that workspace at a time. Existing media paths are absolute; copying a database is not a portable migration.
 
 Projects, media, credentials, jobs and `desktop-backend.log` live there. `desktop-preferences.json` stores allowlisted language/layout/project preferences across random startup ports. Model manifests can be placed at `local-models.json` or selected through `STORY_LOCAL_MODELS`.
 
@@ -61,7 +61,7 @@ The desktop host starts a private loopback backend, authenticates it with an Htt
 ```bash
 docker compose -f deploy/compose.yaml up -d --build
 # localhost:8189 by default; trusted LAN:
-# SHAPEMOVE_BIND=0.0.0.0 docker compose -f deploy/compose.yaml up -d
+# MAGENTIC_BIND=0.0.0.0 docker compose -f deploy/compose.yaml up -d
 ```
 
 The named volume retains `/data`. Stop the service before backing up the full volume. This CPU image includes the application and FFmpeg. Use a host installation to reuse existing GPU/model environments.
@@ -76,7 +76,7 @@ Verified on Ubuntu 24.04 x86_64 on 2026-12-03: 36 Python tests, 7 Node contracts
 
 ```bash
 ./scripts/check.sh
-SHAPEMOVE_BACKEND="$PWD/desktop/src-tauri/resources/backend/shapemove-backend" \
+MAGENTIC_BACKEND="$PWD/desktop/src-tauri/resources/backend/magentic-backend" \
   python -m unittest discover -s tests -p test_desktop.py -v
 cd desktop && npm run check
 ```

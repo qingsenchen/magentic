@@ -1,7 +1,7 @@
 """OS boundaries shared by the service and isolated model workers.
 
 File locks use only the standard library, so an existing model environment does
-not need ShapeMove's desktop dependencies. Process inspection imports psutil
+not need magentic's desktop dependencies. Process inspection imports psutil
 only in the supervising application, never inside model inference.
 """
 import os
@@ -155,6 +155,7 @@ def external_environment():
         bundle = str(getattr(sys, '_MEIPASS', ''))
         env['PATH'] = os.pathsep.join(p for p in env.get('PATH', '').split(os.pathsep) if not bundle or not p.startswith(bundle))
         # Preserve an explicitly provided FFmpeg directory for external workers.
-        if env.get('SHAPEMOVE_FFMPEG_DIR'):
-            env['PATH'] = env['SHAPEMOVE_FFMPEG_DIR'] + os.pathsep + env['PATH']
+        media = env.get('MAGENTIC_FFMPEG_DIR')
+        if media:
+            env['PATH'] = media + os.pathsep + env['PATH']
     return env

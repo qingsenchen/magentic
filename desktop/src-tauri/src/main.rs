@@ -54,7 +54,7 @@ impl Backend {
         let address = SocketAddr::from(([127, 0, 0, 1], self.port));
         let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2)).ok()?;
         stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-        let request = format!("GET /api/desktop/status HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nCookie: shapemove_desktop={}\r\n\r\n", self.port, self.session);
+        let request = format!("GET /api/desktop/status HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nCookie: magentic_desktop={}\r\n\r\n", self.port, self.session);
         stream.write_all(request.as_bytes()).ok()?;
         let mut response = String::new();
         stream.take(65536).read_to_string(&mut response).ok()?;
@@ -75,7 +75,7 @@ impl Drop for Backend {
 fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
     // Explicit operator override enables existing installations without copying
     // or silently taking ownership of a running Web workspace.
-    if let Some(value) = std::env::var_os("SHAPEMOVE_DESKTOP_DATA_DIR") {
+    if let Some(value) = std::env::var_os("MAGENTIC_DESKTOP_DATA_DIR") {
         return Ok(PathBuf::from(value));
     }
     Ok(app.path().app_local_data_dir()?)
@@ -88,15 +88,15 @@ fn start_backend(app: &tauri::App, data: &Path) -> Result<Backend, Box<dyn std::
         .append(true)
         .open(data.join("desktop-backend.log"))?;
     let mut command;
-    if cfg!(debug_assertions) && std::env::var_os("SHAPEMOVE_DESKTOP_PYTHON").is_some() {
-        command = Command::new(std::env::var_os("SHAPEMOVE_DESKTOP_PYTHON").unwrap());
+    if cfg!(debug_assertions) && std::env::var_os("MAGENTIC_DESKTOP_PYTHON").is_some() {
+        command = Command::new(std::env::var_os("MAGENTIC_DESKTOP_PYTHON").unwrap());
         command.args(["-m", "studio.entrypoint"]);
         command.current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     } else {
         let executable = if cfg!(windows) {
-            "shapemove-backend.exe"
+            "magentic-backend.exe"
         } else {
-            "shapemove-backend"
+            "magentic-backend"
         };
         let path = app.path().resource_dir()?.join("backend").join(executable);
         command = Command::new(path);
@@ -185,7 +185,7 @@ fn request_exit(app: tauri::AppHandle) {
             let exit_app = app.clone();
             app.dialog()
                 .message(text)
-                .title("ShapeMove")
+                .title("magentic")
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancel)
                 .show(move |confirmed| {
@@ -220,7 +220,7 @@ fn main() {
             // the authenticated workspace. The cookie never enters JavaScript.
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("ShapeMove")
+                    .title("magentic")
                     .inner_size(1500.0, 960.0)
                     .min_inner_size(800.0, 600.0)
                     .on_navigation(move |url| {
@@ -241,8 +241,8 @@ fn main() {
                         // Opt-in native WebView acceptance check. Release builds
                         // never read this variable or expose a test bridge.
                         #[cfg(debug_assertions)]
-                        if let Some(result) = std::env::var_os("SHAPEMOVE_DESKTOP_SMOKE_RESULT") {
-                            if let Some(report) = title.strip_prefix("SHAPEMOVE_SMOKE:") {
+                        if let Some(result) = std::env::var_os("MAGENTIC_DESKTOP_SMOKE_RESULT") {
+                            if let Some(report) = title.strip_prefix("MAGENTIC_SMOKE:") {
                                 let _ = fs::write(result, report);
                                 window.app_handle().exit(if report.starts_with("PASS") {
                                     0
@@ -255,7 +255,7 @@ fn main() {
                     })
                     .build()?;
             window.set_cookie(
-                tauri::webview::Cookie::build(("shapemove_desktop", backend.session.clone()))
+                tauri::webview::Cookie::build(("magentic_desktop", backend.session.clone()))
                     .domain("127.0.0.1")
                     .path("/")
                     .http_only(true)
@@ -265,7 +265,7 @@ fn main() {
             app.manage(backend);
             window.navigate(origin.parse()?)?;
             #[cfg(debug_assertions)]
-            if std::env::var_os("SHAPEMOVE_DESKTOP_SMOKE_RESULT").is_some() {
+            if std::env::var_os("MAGENTIC_DESKTOP_SMOKE_RESULT").is_some() {
                 let test_window = window.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(3));
@@ -285,7 +285,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("Could not initialize ShapeMove desktop");
+        .expect("Could not initialize magentic desktop");
     app.run(|handle, event| {
         if let tauri::RunEvent::ExitRequested { ref api, .. } = event {
             if !handle.state::<Backend>().exiting.load(Ordering::SeqCst) {

@@ -133,7 +133,7 @@
       .filter((event) => ["assistant", "tool_result"].includes(event.kind))
       .map((event) =>
         event.kind === "assistant"
-          ? `<div class="chat-assistant"><span class="chat-author">✦ SHAPEMOVE</span>
+          ? `<div class="chat-assistant"><span class="chat-author">✦ MAGENTIC</span>
            <div class="chat-prose">${window.StudioChatFormat.render(event.content.text)}</div></div>`
           : toolMarkup(event),
       )

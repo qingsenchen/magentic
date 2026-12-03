@@ -2,7 +2,7 @@
 
 /** UI-only localization. Project text, model output and plugin data stay verbatim. */
 window.StudioI18n = (() => {
-  const storageKey = "shapemove.locale";
+  const storageKey = "magentic.locale";
   const normalize = (value) =>
     /^zh(?:-|$)/i.test(value || "") ? "zh-CN" : "en";
   let locale;

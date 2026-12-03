@@ -1,6 +1,6 @@
 # IndexTTS 2.5 对白接入
 
-ShapeMove 默认选择 IndexTTS 2.5。应用仅包含调用适配器，运行环境和权重需单独安装；旧版 IndexTTS 2 环境不能直接当作 2.5 使用。
+magentic 默认选择 IndexTTS 2.5。应用仅包含调用适配器，运行环境和权重需单独安装；旧版 IndexTTS 2 环境不能直接当作 2.5 使用。
 
 官方源码：https://github.com/index-tts/index-tts
 

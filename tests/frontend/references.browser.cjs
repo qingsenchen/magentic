@@ -1,5 +1,5 @@
 /** Optional browser smoke test. Uses a mock model and disposable project data. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const http = require("node:http"),
   fs = require("node:fs"),

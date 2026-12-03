@@ -6,4 +6,4 @@
 
 图标通过本地 `studio/static/provider-icons.svg` SVG sprite 提供，运行时没有外部图标请求。DeepSeek、OpenRouter、硅基流动、火山方舟标识来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，分别使用 `deepseek`、`openrouter`、`siliconcloud`、`volcengine`，遵循其 [MIT 许可证](licenses/lobe-icons-MIT.txt)。Moark 图标取自 [官方标识](https://ai-assets.moark.com/docs/img/logo/logo-moark-full.svg) 的图形部分，适配为单色；本地和自定义图标由本项目绘制。
 
-各品牌标识用于识别对应供应商，不表示合作、认可或背书，商标权归各自所有者。ShapeMove 的 MIT 许可证不授予品牌商标使用权。
+各品牌标识用于识别对应供应商，不表示合作、认可或背书，商标权归各自所有者。magentic 的 MIT 许可证不授予品牌商标使用权。

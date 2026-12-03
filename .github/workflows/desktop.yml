@@ -34,7 +34,7 @@ jobs:
         run: |
           choco install ffmpeg --no-progress -y
           $ff = Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
-          "SHAPEMOVE_FFMPEG_DIR=$($ff.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MAGENTIC_FFMPEG_DIR=$($ff.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: macOS FFmpeg
         if: runner.os == 'macOS'
         run: brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
@@ -48,21 +48,21 @@ jobs:
           else
             # Resolve shared-library dependencies through PyInstaller. The build
             # manifest records the actual FFmpeg version/configuration.
-            export SHAPEMOVE_FFMPEG_DIR="$(dirname "$(command -v ffmpeg)")"
+            export MAGENTIC_FFMPEG_DIR="$(dirname "$(command -v ffmpeg)")"
             python scripts/build-desktop-backend.py --require-ffmpeg
           fi
       - name: Frozen backend smoke check
         shell: bash
         run: |
-          export SHAPEMOVE_BACKEND="$PWD/desktop/src-tauri/resources/backend/shapemove-backend"
-          if [ "$RUNNER_OS" = Windows ]; then export SHAPEMOVE_BACKEND="$SHAPEMOVE_BACKEND.exe"; fi
+          export MAGENTIC_BACKEND="$PWD/desktop/src-tauri/resources/backend/magentic-backend"
+          if [ "$RUNNER_OS" = Windows ]; then export MAGENTIC_BACKEND="$MAGENTIC_BACKEND.exe"; fi
           python -m unittest discover -s tests -p test_desktop.py -v
       - name: Build desktop
         working-directory: desktop
         run: npm run build -- --bundles ${{ matrix.bundles }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ShapeMove-${{ matrix.os }}
+          name: magentic-${{ matrix.os }}
           path: |
             desktop/src-tauri/target/release/bundle/**/*.deb
             desktop/src-tauri/target/release/bundle/**/*.AppImage

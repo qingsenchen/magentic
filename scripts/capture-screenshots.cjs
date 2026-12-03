@@ -1,5 +1,5 @@
 /** Reproducible README screenshots. Only temporary demo data and a local mock LLM. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn, execFileSync } = require("node:child_process");
 const http = require("node:http");
 const fs = require("node:fs");
@@ -10,7 +10,7 @@ const output = path.join(root, "docs/screenshots");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 (async () => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "shapemove-screenshots-"));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "magentic-screenshots-"));
   let server, browser;
   // Bind an ephemeral port; the app and mock never touch the running workspace.
   const probe = http.createServer();

@@ -3,7 +3,7 @@
 Uses the operator-installed comfy model library for quantized checkpoint loading,
 H3 architecture, sampling and dynamic offload. Does not import nodes, execution,
 server, or comfy_extras. The GPL-3.0 upstream library is a separate dependency;
-no upstream source is vendored here. ShapeMove owns orchestration and encoding.
+no upstream source is vendored here. magentic owns orchestration and encoding.
 """
 import logging
 from pathlib import Path

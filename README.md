@@ -1,6 +1,6 @@
 <div align="center">
 
-# ShapeMove · 叙幕
+# magentic
 
 **An open-source workspace for agent-assisted video creation.**
 
@@ -12,13 +12,13 @@ Develop a story, generate multiple takes, choose the right footage, and assemble
 
 </div>
 
-![ShapeMove editing workspace: media library, preview, video and audio tracks, and AI conversation](docs/screenshots/edit.png)
+![magentic editing workspace: media library, preview, video and audio tracks, and AI conversation](docs/screenshots/edit.png)
 
 > Actual application screenshots using an isolated demo project. Videos are FFmpeg-generated geometric test clips, audio is a test tone, and the conversation comes from a local mock model. These are interface examples, not AI generation quality samples. The interface supports English and Simplified Chinese. Choose a language in the top bar; it is remembered in your browser. The screenshots below show the Chinese interface.
 
-## What is ShapeMove?
+## What is magentic?
 
-ShapeMove brings story planning, video generation, take selection, and basic editing into one local workspace. Its agent can help develop a simple idea into a reviewable production plan, operate project tools, and prepare generation and export actions for your confirmation.
+magentic brings story planning, video generation, take selection, and basic editing into one local workspace. Its agent can help develop a simple idea into a reviewable production plan, operate project tools, and prepare generation and export actions for your confirmation.
 
 The workflow keeps three things distinct:
 
@@ -26,7 +26,7 @@ The workflow keeps three things distinct:
 
 A shot can have many generated takes. Comparing them does not change your edit. The first successful take is adopted automatically; later takes stay in the candidate library until you choose one. The cut has its own order, so you can rearrange or exclude shots while keeping the story and its footage.
 
-**Status:** v0.1.0, local single-user MVP. ShapeMove is a shot-level editor with fixed video/source-audio/dialogue tracks. It is still under active development.
+**Status:** v0.1.0, local single-user MVP. magentic is a shot-level editor with fixed video/source-audio/dialogue tracks. It is still under active development.
 
 ## Four workspaces, one project
 
@@ -85,8 +85,8 @@ Source installations require **Python 3.10+, FFmpeg** (including `ffprobe` and `
 # Ubuntu / Debian
 sudo apt install python3 python3-venv ffmpeg
 
-git clone https://github.com/qingsenchen/shapemove.git
-cd shapemove
+git clone https://github.com/qingsenchen/magentic.git
+cd magentic
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -99,20 +99,20 @@ The same installation also provides a CLI:
 
 ```bash
 python3 -m pip install .
-shapemove --provider demo --data-dir ~/.local/share/shapemove
+magentic --provider demo --data-dir ~/.local/share/magentic
 ```
 
 For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, then open `http://<server-lan-ip>:8189` from another device. LAN clients share the same projects and model settings. There is no authentication or user isolation; the current server is not intended for public internet hosting.
 
 ## Connect your models
 
-ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, H3 / Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
+magentic is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, H3 / Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
 
 Text, images, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
 
 ### Direct local inference
 
-ShapeMove can own inference subprocesses and import model libraries directly, without starting ComfyUI, Ollama, or an IndexTTS web server. Register local Python environments and complete weights in [a model manifest](examples/local-models.json):
+magentic can own inference subprocesses and import model libraries directly, without starting ComfyUI, Ollama, or an IndexTTS web server. Register local Python environments and complete weights in [a model manifest](examples/local-models.json):
 
 ```bash
 ./run.sh --provider demo --local-models /absolute/path/to/local-models.json
@@ -139,13 +139,13 @@ Connect a blocking executable adapter to your deployed generator, such as a Mini
   --generator-script /absolute/path/to/generate-video.sh
 ```
 
-ShapeMove invokes it with this argument contract:
+magentic invokes it with this argument contract:
 
 ```text
 generate-video.sh --prompt "A cinematic scene…" --seed 42 --steps 20 -o /absolute/output.mp4
 ```
 
-The adapter must wait for completion, write a five-second video, and return exit code 0. It owns model loading, offload, and inference settings. ShapeMove owns the queue, output validation, candidate library, and logs. Model weights are not bundled or downloaded automatically. See the [adapter example](examples/command-adapter.sh) and [backend contract](docs/providers.md).
+The adapter must wait for completion, write a five-second video, and return exit code 0. It owns model loading, offload, and inference settings. magentic owns the queue, output validation, candidate library, and logs. Model weights are not bundled or downloaded automatically. See the [adapter example](examples/command-adapter.sh) and [backend contract](docs/providers.md).
 
 ### Dialogue / speech
 
@@ -192,8 +192,8 @@ Plugins are trusted server-side Python modules configured by the operator. See [
 Development checks require Node.js in addition to Python and FFmpeg. Tests use temporary data, mock text models, and synthetic media; they do not download weights or call a GPU. Optional browser checks require Playwright and Chromium:
 
 ```bash
-npm install --prefix /tmp/shapemove-browser playwright
-SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
+npm install --prefix /tmp/magentic-browser playwright
+MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/workspaces.browser.cjs
 ```

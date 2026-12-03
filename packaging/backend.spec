@@ -12,7 +12,7 @@ hidden += ['studio.demo', 'studio.render', 'studio.speech_worker']
 data = [(str(root / 'studio/static'), 'studio/static')]
 for file in (root / 'studio').rglob('*.py'):
     data.append((str(file), str(file.parent.relative_to(root))))
-media = Path(os.environ.get('SHAPEMOVE_FFMPEG_DIR', root / 'packaging/ffmpeg'))
+media = Path(os.environ.get('MAGENTIC_FFMPEG_DIR') or root / 'packaging/ffmpeg')
 binaries = []
 for name in ('ffmpeg', 'ffprobe'):
     executable = media / (name + ('.exe' if sys.platform == 'win32' else ''))
@@ -24,6 +24,6 @@ a = Analysis([str(root / 'studio/entrypoint.py')], pathex=[str(root)],
              excludes=['torch', 'numpy', 'PIL', 'transformers', 'diffusers', 'comfy'],
              noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='shapemove-backend',
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='magentic-backend',
           console=True, strip=False, upx=False)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='shapemove-backend')
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='magentic-backend')

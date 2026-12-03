@@ -40,9 +40,9 @@ test("layout persistence validates order, dimensions, visibility and legacy migr
     "library",
   );
   const legacy = {
-    "shapemove-chat-width": "550",
-    "shapemove-chat-open": "0",
-    "shapemove-chat-focus": "1",
+    "magentic-chat-width": "550",
+    "magentic-chat-open": "0",
+    "magentic-chat-focus": "1",
   };
   const migrated = model.load({ getItem: (key) => legacy[key] || null });
   assert.equal(migrated.widths.chat, 550);

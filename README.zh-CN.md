@@ -1,6 +1,6 @@
 <div align="center">
 
-# ShapeMove · 叙幕
+# magentic
 
 **开源的 Agent 视频创作工作台。**
 
@@ -12,13 +12,13 @@
 
 </div>
 
-![ShapeMove 剪辑工作区：素材库、预览、视频与音频轨道，以及 AI 对话](docs/screenshots/edit.png)
+![magentic 剪辑工作区：素材库、预览、视频与音频轨道，以及 AI 对话](docs/screenshots/edit.png)
 
 > 截图来自实际应用中的独立演示项目：视频为 FFmpeg 生成的几何测试画面，音频为测试音，对话来自本地模拟模型。截图用于展示界面与流程，不代表 AI 视频或语音的生成质量。界面支持简体中文和 English，可在顶栏切换，语言偏好自动保存在当前浏览器。下方截图展示中文界面。
 
-## ShapeMove 是什么？
+## magentic 是什么？
 
-ShapeMove 将故事策划、视频生成、候选选片和基础剪辑放在同一个本机工作台中。用户可以从一个简单想法开始，让 Agent 协助组织故事、补充镜头语言、准备可审阅的制作方案，再通过工具完成编辑，并在确认后生成和导出。
+magentic 将故事策划、视频生成、候选选片和基础剪辑放在同一个本机工作台中。用户可以从一个简单想法开始，让 Agent 协助组织故事、补充镜头语言、准备可审阅的制作方案，再通过工具完成编辑，并在确认后生成和导出。
 
 创作流程区分三个对象：
 
@@ -85,8 +85,8 @@ ShapeMove 将故事策划、视频生成、候选选片和基础剪辑放在同�
 # Ubuntu / Debian
 sudo apt install python3 python3-venv ffmpeg
 
-git clone https://github.com/qingsenchen/shapemove.git
-cd shapemove
+git clone https://github.com/qingsenchen/magentic.git
+cd magentic
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -99,20 +99,20 @@ python -m pip install .
 
 ```bash
 python3 -m pip install .
-shapemove --provider demo --data-dir ~/.local/share/shapemove
+magentic --provider demo --data-dir ~/.local/share/magentic
 ```
 
 在可信局域网内访问，可使用 `./run.sh --provider demo --host 0.0.0.0`，然后从其他设备打开 `http://<服务器局域网IP>:8189`。设备共享项目和模型配置。当前没有登录和用户隔离，不适合直接作为公网服务部署。
 
 ## 接入模型
 
-ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模型，共用素材和剪辑流程，也允许按能力组合使用。当前已接入文本 API，以及 GGUF 文本、Diffusers 图片、H3 / Wan 视频和 IndexTTS 的本机直接推理适配器；图片、视频和语音的内置远程 API 适配尚待实现。参见 [两种工作方式与支持情况](docs/backend-modes.md)。
+magentic 按两种模型使用方式设计：纯 API 调用与本机部署模型，共用素材和剪辑流程，也允许按能力组合使用。当前已接入文本 API，以及 GGUF 文本、Diffusers 图片、H3 / Wan 视频和 IndexTTS 的本机直接推理适配器；图片、视频和语音的内置远程 API 适配尚待实现。参见 [两种工作方式与支持情况](docs/backend-modes.md)。
 
 文本、图片、视频和语音分别配置。添加文本模型供应商不会自动安装或切换视频模型。
 
 ### 本机直接推理
 
-由 ShapeMove 管理独立进程，直接导入推理库，不需要启动 ComfyUI、Ollama 或 IndexTTS 网页服务。按 [模型清单示例](examples/local-models.json) 注册本地 Python 环境与完整权重：
+由 magentic 管理独立进程，直接导入推理库，不需要启动 ComfyUI、Ollama 或 IndexTTS 网页服务。按 [模型清单示例](examples/local-models.json) 注册本地 Python 环境与完整权重：
 
 ```bash
 ./run.sh --provider demo --local-models /absolute/path/to/local-models.json
@@ -145,7 +145,7 @@ ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模�
 generate-video.sh --prompt "描述画面与声音…" --seed 42 --steps 20 -o /absolute/output.mp4
 ```
 
-脚本需要等待生成完成、写出五秒视频，并返回退出码 0。模型加载、offload 和推理设置由适配脚本负责；ShapeMove 负责队列、结果校验、候选库和日志。项目不附带权重，也不自动下载权重。参见 [适配示例](examples/command-adapter.sh) 与 [后端协议](docs/providers.md)。
+脚本需要等待生成完成、写出五秒视频，并返回退出码 0。模型加载、offload 和推理设置由适配脚本负责；magentic 负责队列、结果校验、候选库和日志。项目不附带权重，也不自动下载权重。参见 [适配示例](examples/command-adapter.sh) 与 [后端协议](docs/providers.md)。
 
 ### 对白 / 语音
 
@@ -192,8 +192,8 @@ Harness 是参考 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-har
 开发检查需要在 Python、FFmpeg 之外安装 Node.js。测试使用临时数据、模拟文本模型和合成素材，不下载权重、不调用 GPU。可选浏览器回归需要 Playwright 与 Chromium：
 
 ```bash
-npm install --prefix /tmp/shapemove-browser playwright
-SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
+npm install --prefix /tmp/magentic-browser playwright
+MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/workspaces.browser.cjs
 ```

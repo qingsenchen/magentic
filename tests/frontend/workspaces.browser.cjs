@@ -1,5 +1,5 @@
 /** Four task views, independent preferences, separate story/cut and source preview. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const fs = require("node:fs"),
@@ -7,7 +7,7 @@ const fs = require("node:fs"),
 const root = path.resolve(__dirname, "../.."),
   base = "http://127.0.0.1:8195";
 (async () => {
-  const temp = fs.mkdtempSync("/tmp/shapemove-taskviews-");
+  const temp = fs.mkdtempSync("/tmp/magentic-taskviews-");
   let browser, server;
   async function start() {
     server = spawn(
@@ -237,10 +237,10 @@ const root = path.resolve(__dirname, "../.."),
           throw Error("overflow " + mode + " " + width);
       }
       await page.setViewportSize({ width: 1600, height: 1100 });
-      if (process.env.SHAPEMOVE_SCREENSHOTS)
+      if (process.env.MAGENTIC_SCREENSHOTS)
         await page.screenshot({
           path: path.join(
-            process.env.SHAPEMOVE_SCREENSHOTS,
+            process.env.MAGENTIC_SCREENSHOTS,
             `professional-${mode}.png`,
           ),
         });

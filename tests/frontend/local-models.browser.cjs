@@ -1,5 +1,5 @@
 /** Managed local inference UI with explicit synthetic library fixtures, no GPU. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -8,7 +8,7 @@ const fs = require("node:fs"),
 const root = path.resolve(__dirname, "../..");
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
-  const temp = fs.mkdtempSync("/tmp/shapemove-local-ui-");
+  const temp = fs.mkdtempSync("/tmp/magentic-local-ui-");
   let server, browser;
   const probe = http.createServer();
   await new Promise((r) => probe.listen(0, "127.0.0.1", r));

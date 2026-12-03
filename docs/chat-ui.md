@@ -11,7 +11,7 @@
 
 「展开对话」隐藏其他创作面板，将对话居中显示，最大正文宽度约 800px。「返回剪辑」或 Esc 回到分屏；有模态对话框时 Esc 优先交给对话框处理。对白选择通过事件自动显示设置面板。
 
-四个工作区的布局分别保存在 `shapemove-workspaces-v2`，旧版布局自动迁入剪辑工作区，包含面板顺序、宽度、可见性、时间线高度与位置、对话专注状态。同一浏览器、同一来源地址下，刷新、重新打开页面及重启服务后恢复。localhost 和局域网 IP 属于不同来源，不共享布局；清除站点数据会清除布局。布局偏好不写入项目数据库，不随项目切换，也不与其他设备同步。浏览器禁用存储或存储失败时，布局仍可调整，设置窗口会提示无法保存。
+四个工作区的布局分别保存在 `magentic-workspaces-v2`，旧版布局自动迁入剪辑工作区，包含面板顺序、宽度、可见性、时间线高度与位置、对话专注状态。同一浏览器、同一来源地址下，刷新、重新打开页面及重启服务后恢复。localhost 和局域网 IP 属于不同来源，不共享布局；清除站点数据会清除布局。布局偏好不写入项目数据库，不随项目切换，也不与其他设备同步。浏览器禁用存储或存储失败时，布局仍可调整，设置窗口会提示无法保存。
 
 窗口缩小时临时压缩面板；760px 及以下改为上下排列。适配不会覆盖保存的尺寸与显隐偏好，回到大屏恢复。对话消息独立滚动，输入框自动增高到 240px 后内部滚动。
 
@@ -41,13 +41,13 @@
 `./scripts/check.sh` 包含布局状态校验、迁移及排版转义测试。浏览器回归：
 
 ```bash
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/workspace-layout.browser.cjs
 
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/chat-layout.browser.cjs
 ```
 
-覆盖全部分隔线、面板排序与显隐、时间线上下位置、刷新记忆、服务重启后新页面恢复、重置、键盘缩放、Esc、专注模式、检查器切换、输入框高度和 390～1920px 窗口。可设置 `SHAPEMOVE_SCREENSHOTS` 保存截图；测试使用独立临时数据，不调用真实模型。
+覆盖全部分隔线、面板排序与显隐、时间线上下位置、刷新记忆、服务重启后新页面恢复、重置、键盘缩放、Esc、专注模式、检查器切换、输入框高度和 390～1920px 窗口。可设置 `MAGENTIC_SCREENSHOTS` 保存截图；测试使用独立临时数据，不调用真实模型。

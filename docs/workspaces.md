@@ -25,7 +25,7 @@
 
 「布局」设置只作用于当前工作区，重置也只重置当前工作区。创作和生成默认收起时间线，仍可按需显示。手机保持相同面板顺序，上下排列。
 
-浏览器存储使用 `shapemove-workspaces-v2`，包含 `active` 与四份 `layouts`。旧 `shapemove-workspace-layout-v1` 自动迁入剪辑工作区，保留原来的面板顺序、尺寸与显隐；其他工作区使用默认值。同一浏览器及来源地址下，刷新、重新打开和重启服务恢复，localhost 与局域网 IP 各自保存。
+浏览器存储使用 `magentic-workspaces-v2`，包含 `active` 与四份 `layouts`。旧 `magentic-workspace-layout-v1` 自动迁入剪辑工作区，保留原来的面板顺序、尺寸与显隐；其他工作区使用默认值。同一浏览器及来源地址下，刷新、重新打开和重启服务恢复，localhost 与局域网 IP 各自保存。
 
 ## 开发边界
 
@@ -45,7 +45,7 @@ Agent 视频插件提供 `update_story` 与 `set_timeline`，`update_scene` 支�
 `./scripts/check.sh` 包含旧项目默认值、故事与剪辑保存、ID 校验、独立剪辑导出及布局迁移测试。浏览器测试：
 
 ```bash
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/workspaces.browser.cjs
 ```

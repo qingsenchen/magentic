@@ -10,7 +10,7 @@ function load({
   saved = null,
   storageThrows = false,
 } = {}) {
-  const store = new Map(saved ? [["shapemove.locale", saved]] : []),
+  const store = new Map(saved ? [["magentic.locale", saved]] : []),
     events = [];
   const context = {
     window: { dispatchEvent: (e) => events.push(e) },
@@ -81,7 +81,7 @@ test("language detection, saved preferences and unavailable storage", () => {
   const c = load({ saved: "zh-CN" });
   assert.equal(c.i18n.t("生成"), "生成");
   c.i18n.setLocale("en");
-  assert.equal(c.store.get("shapemove.locale"), "en");
+  assert.equal(c.store.get("magentic.locale"), "en");
   assert.equal(c.document.documentElement.lang, "en");
   assert.equal(c.events.length, 1);
   assert.equal(load({ storageThrows: true }).i18n.t("生成"), "Generate");

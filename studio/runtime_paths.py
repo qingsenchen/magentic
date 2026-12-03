@@ -14,7 +14,7 @@ def helper_command(name):
 
 def configure_media():
     """Prefer the operator override, then the packaged FFmpeg pair, then PATH."""
-    directory = os.environ.get('SHAPEMOVE_FFMPEG_DIR')
+    directory = os.environ.get('MAGENTIC_FFMPEG_DIR')
     bundled = Path(getattr(sys, '_MEIPASS', Path(__file__).parent.parent)) / 'bin'
     if not directory and bundled.is_dir():
         directory = str(bundled)
@@ -29,4 +29,4 @@ def default_desktop_data():
         base = Path.home() / 'Library/Application Support'
     else:
         base = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
-    return base / 'ShapeMove'
+    return base / 'magentic'

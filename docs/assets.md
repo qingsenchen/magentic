@@ -70,6 +70,6 @@ Agent 插件提供 `list_assets`、`get_asset`、`create_asset`、`bind_shot_ass
 浏览器回归：
 
 ```bash
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium node tests/frontend/assets.browser.cjs
 ```

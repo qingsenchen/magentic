@@ -1,5 +1,5 @@
 /** Real browser locale switches, draft preservation, persistence and overflow. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -7,7 +7,7 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
 (async () => {
-  const dir = fs.mkdtempSync("/tmp/shapemove-i18n-"),
+  const dir = fs.mkdtempSync("/tmp/magentic-i18n-"),
     probe = http.createServer();
   await new Promise((r) => probe.listen(0, "127.0.0.1", r));
   const port = probe.address().port;

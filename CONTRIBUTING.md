@@ -30,8 +30,8 @@ Issue 请附版本、系统、FFmpeg 版本、复现步骤和脱敏错误日志�
 
 ```bash
 # 安装在独立目录，避免给应用引入运行时依赖
-npm install --prefix /tmp/shapemove-browser playwright
-SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
+npm install --prefix /tmp/magentic-browser playwright
+MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/references.browser.cjs
 ```

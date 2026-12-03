@@ -1,4 +1,4 @@
-# ShapeMove Harness 插件架构
+# magentic Harness 插件架构
 
 参考官方 [DeepSeek Harness 架构](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md) 的 Everything-is-a-Plugin 设计。借鉴点是服务注入、按顺序装配、插件作用域内的注册与释放、Agent / 工具 / 会话事件的分层。这里是 Python 侧独立实现，未引入 Cordis，也不直接加载官方 TypeScript 插件。当前 API 是 0.1 版，尚无跨进程插件协议。
 

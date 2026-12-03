@@ -21,7 +21,7 @@
 `./scripts/check.sh` 覆盖多次真实演示生成、采用版本和裁切保持、旧版本导出快照、版本冲突与跨项目拒绝。浏览器回归：
 
 ```bash
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/candidates.browser.cjs
 ```

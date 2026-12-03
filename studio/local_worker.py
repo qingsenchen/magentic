@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 import sys
 
-# Also runnable by an isolated Python that does not have ShapeMove installed.
+# Also runnable by an isolated Python that does not have magentic installed.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from studio.local_engines import ENGINES
 from studio.platform_support import FileLock

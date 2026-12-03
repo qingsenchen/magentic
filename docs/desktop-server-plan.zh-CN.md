@@ -1,4 +1,4 @@
-# ShapeMove 桌面版与 Web 版部署方案
+# magentic 桌面版与 Web 版部署方案
 
 更新日期：2026-12-03。采用 Tauri 2。本文按用户确认的范围收敛：**客户端只提供本机工作区；Web 版提供部署机器上的工作区。** 首版代码已实现，构建与运行方式见 [使用说明](desktop.zh-CN.md)。Windows/macOS 尚待 CI 构建与真机验收。
 
@@ -6,8 +6,8 @@
 
 | 交付形式 | 打开方式 | 项目、素材、任务和模型环境的位置 |
 | --- | --- | --- |
-| 桌面版 | 安装后双击 ShapeMove | 用户当前电脑 |
-| Web 版 | 启动 ShapeMove 服务，浏览器访问 | 部署该服务的机器 |
+| 桌面版 | 安装后双击 magentic | 用户当前电脑 |
+| Web 版 | 启动 magentic 服务，浏览器访问 | 部署该服务的机器 |
 
 客户端不提供服务器连接、远程工作区选择、跨机器同步或远程 GPU 调度。Web 用户访问的就是部署机器上的工作区。
 
@@ -73,7 +73,7 @@ Tauri 使用系统 WebView。Windows、macOS、Linux 分别验收 H.264/AAC、�
 保留当前命令行部署方式，并提供 Dockerfile / Compose 示例：
 
 ```text
-浏览器 → ShapeMove 服务 → 部署机器上的 SQLite、素材、模型和 FFmpeg
+浏览器 → magentic 服务 → 部署机器上的 SQLite、素材、模型和 FFmpeg
 ```
 
 - 持久化数据目录，现有项目和任务结构继续使用。

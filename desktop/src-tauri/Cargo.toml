@@ -1,8 +1,8 @@
 [package]
-name = "shapemove-desktop"
+name = "magentic-desktop"
 version = "0.1.0"
-description = "ShapeMove local video workspace"
-authors = ["ShapeMove contributors"]
+description = "magentic local video workspace"
+authors = ["magentic contributors"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.85"

@@ -64,7 +64,7 @@ ctx.defer(service.register_action('your_tool_name', describe, execute))
 `./scripts/check.sh`覆盖方案字段、无副作用准备、缺少音色回滚、版本冲突、双击、项目隔离、生成到检查再导出的完整生命周期。可选真实浏览器回归使用模拟LLM与演示媒体：
 
 ```bash
-SHAPEMOVE_PLAYWRIGHT=/path/to/node_modules/playwright \
+MAGENTIC_PLAYWRIGHT=/path/to/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
   node tests/frontend/production.browser.cjs
 ```

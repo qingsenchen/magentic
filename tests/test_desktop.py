@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class DesktopServiceTest(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix='shapemove 桌面 ')
+        self.temp = tempfile.TemporaryDirectory(prefix='magentic 桌面 ')
         self.data = Path(self.temp.name)
         self.process = None
         self.start()
@@ -26,7 +26,7 @@ class DesktopServiceTest(unittest.TestCase):
         self.temp.cleanup()
 
     def start(self):
-        executable = os.environ.get('SHAPEMOVE_BACKEND')
+        executable = os.environ.get('MAGENTIC_BACKEND')
         args = [executable] if executable else [sys.executable, '-m', 'studio.entrypoint']
         self.log = open(self.data / 'backend-test.log', 'ab')
         self.process = subprocess.Popen(args + ['--desktop', '--port', '0', '--data-dir', str(self.data), '--provider', 'demo',
@@ -38,7 +38,7 @@ class DesktopServiceTest(unittest.TestCase):
         self.ready = json.loads(line)
         self.assertEqual(self.ready['protocol'], 1)
         self.base = 'http://127.0.0.1:' + str(self.ready['port'])
-        self.cookie = 'shapemove_desktop=' + self.ready['session']
+        self.cookie = 'magentic_desktop=' + self.ready['session']
 
     def stop(self):
         if self.process:
@@ -76,7 +76,7 @@ class DesktopServiceTest(unittest.TestCase):
         self.assertEqual(self.request('/api/state', headers={'Host': 'workspace.example'})[0], 200)
         self.assertEqual(self.request('/api/projects', {'name': 'attack'}, headers={'Origin': 'http://evil.example'})[0], 403)
         self.assertEqual(self.request('/api/projects', {'name': 'proxy origin'}, headers={'Origin': 'https://workspace.example'})[0], 201)
-        values = {'shapemove.locale': 'en', 'shapemove-workspaces-v2': '{"version":2}'}
+        values = {'magentic.locale': 'en', 'magentic-workspaces-v2': '{"version":2}'}
         self.assertEqual(self.request('/api/desktop/preferences', values, 'PUT')[0], 200)
         self.assertEqual(self.request('/api/desktop/preferences', {'api_key': 'never-store'}, 'PUT')[0], 400)
         self.assertIn(b'window.StudioDesktopPreferences=', self.request('/desktop-preferences.js')[1])

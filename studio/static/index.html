@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title data-i18n="ShapeMove · 分镜工作台">ShapeMove · 分镜工作台</title><link rel="stylesheet" href="/style.css">
+  <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -25,7 +25,7 @@
   <symbol id="i-script" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/></symbol>
 </defs></svg>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="叙幕首页" data-i18n-aria-label="叙幕首页"><span class="brand-mark"><svg><use href="#i-film"/></svg></span><strong><span class="brand-name" data-i18n="叙幕">叙幕</span><span>SHAPEMOVE</span></strong></a>
+  <a class="brand" href="/" aria-label="magentic 首页" data-i18n-aria-label="magentic 首页"><span class="brand-mark"><svg><use href="#i-film"/></svg></span><strong><span class="brand-name" data-i18n="magentic">magentic</span></strong></a>
   <span class="header-divider"></span>
   <select id="projectSelect" aria-label="切换项目" data-i18n-aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目" data-i18n-title="新建项目" data-i18n-aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
@@ -260,7 +260,7 @@
   <p id="assetError" class="asset-error" role="alert"></p>
 </dialog>
 <dialog id="bindingDialog" class="binding-dialog"><div class="dialog-heading"><h2 id="bindingTitle" data-i18n="镜头素材">镜头素材</h2><button id="closeBinding" class="icon-button" aria-label="关闭镜头素材" data-i18n-aria-label="关闭镜头素材">×</button></div><form id="bindingForm"></form><p id="bindingError" class="asset-error" role="alert"></p></dialog>
-<dialog id="localModelsDialog" class="local-models-dialog"><div class="dialog-heading"><div><h2 data-i18n="本机模型">本机模型</h2><p class="field-hint" data-i18n="由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。">由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。</p></div><button id="closeLocalModels" class="icon-button" aria-label="关闭本机模型" data-i18n-aria-label="关闭本机模型">×</button></div>
+<dialog id="localModelsDialog" class="local-models-dialog"><div class="dialog-heading"><div><h2 data-i18n="本机模型">本机模型</h2><p class="field-hint" data-i18n="由 magentic 启动独立进程，直接加载本机权重，不启动第三方服务。">由 magentic 启动独立进程，直接加载本机权重，不启动第三方服务。</p></div><button id="closeLocalModels" class="icon-button" aria-label="关闭本机模型" data-i18n-aria-label="关闭本机模型">×</button></div>
 <div id="localModelList"></div><section class="local-model-runs"><h3 data-i18n="运行记录">运行记录</h3><p class="field-hint" data-i18n="每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。">每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。</p><div id="localModelRuns"></div><pre id="localModelLog" hidden></pre></section><p id="localModelMessage" role="status"></p></dialog>
 <dialog id="localImageDialog" class="binding-dialog"><div class="dialog-heading"><h2 data-i18n="生成镜头定帧">生成镜头定帧</h2><button id="closeLocalImage" class="icon-button" aria-label="关闭定帧生成" data-i18n-aria-label="关闭定帧生成">×</button></div><form id="localImageForm"><label><span data-i18n="画面描述">画面描述</span><textarea id="localImagePrompt" required maxlength="12000" rows="6"></textarea></label><div class="local-image-parameters"><label><span data-i18n="种子">种子</span><input id="localImageSeed" value="42" inputmode="numeric"></label><label><span data-i18n="步数">步数</span><input id="localImageSteps" type="number" min="1" max="100" value="20"></label></div><p class="field-hint" data-i18n="本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。">本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。</p><button type="submit" class="button primary" data-i18n="加入生成队列">加入生成队列</button><p id="localImageError" role="alert"></p></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>

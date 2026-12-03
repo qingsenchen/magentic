@@ -10,7 +10,7 @@
   try {
     if (!document.querySelector('#projectSelect')?.options.length) throw Error('Workspace did not load');
     if (window.StudioDesktopPreferences == null) throw Error('Preferences bootstrap missing');
-    localStorage.setItem('shapemove.locale', 'en');
+    localStorage.setItem('magentic.locale', 'en');
     const {project} = await api('/api/state');
     const {job_ids: [id]} = await api(`/api/projects/${project.id}/generate`, {
       revision: project.revision, scene_ids: [project.scenes[0].id]
@@ -35,8 +35,8 @@
       }),
       new Promise((_, reject) => setTimeout(() => reject(Error('Native playback timeout')), 15000))
     ]);
-    document.title = `SHAPEMOVE_SMOKE:PASS ${video.videoWidth}x${video.videoHeight} H.264 playback`;
+    document.title = `MAGENTIC_SMOKE:PASS ${video.videoWidth}x${video.videoHeight} H.264 playback`;
   } catch (error) {
-    document.title = 'SHAPEMOVE_SMOKE:FAIL ' + error.message;
+    document.title = 'MAGENTIC_SMOKE:FAIL ' + error.message;
   }
 })();

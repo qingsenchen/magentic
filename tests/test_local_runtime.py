@@ -44,7 +44,7 @@ class ManifestTest(unittest.TestCase):
 class DirectRuntimeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory(prefix='shapemove-direct-test-')
+        cls.temp = tempfile.TemporaryDirectory(prefix='magentic-direct-test-')
         cls.root = Path(cls.temp.name)
         cls.data = cls.root / 'data'
         cls.fixture = cls.root / 'libraries'

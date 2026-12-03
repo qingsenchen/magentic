@@ -1,6 +1,6 @@
 # 本机直接推理
 
-ShapeMove 自己启动独立 Python 进程、导入推理库并读取本机权重。这个模式不需要启动 ComfyUI、Ollama 或 IndexTTS HTTP 服务。推理仍使用 llama.cpp、Diffusers、PyTorch、IndexTTS 等外部开源库；它们与第三方在线服务是不同的依赖。
+magentic 自己启动独立 Python 进程、导入推理库并读取本机权重。这个模式不需要启动 ComfyUI、Ollama 或 IndexTTS HTTP 服务。推理仍使用 llama.cpp、Diffusers、PyTorch、IndexTTS 等外部开源库；它们与第三方在线服务是不同的依赖。
 
 这是第一版运行时与适配器。尚未提供模型商店、自动下载、环境安装、常驻模型缓存或通用权重转换。自动化测试使用合成推理库验证真实进程、Agent 工具和媒体归档链路，各引擎的真实硬件验证情况分别记录；H3 配置与验证见 [H3 直接推理](h3-local.md)，其他引擎仍只有合成测试覆盖。
 
@@ -51,7 +51,7 @@ cp examples/local-models.json .local/local-models.json
     "id": "my-agent",
     "name": "本机 Agent",
     "engine": "llama_cpp",
-    "python": "/opt/shapemove/text-env/bin/python",
+    "python": "/opt/magentic/text-env/bin/python",
     "model_path": "/data/models/agent.gguf",
     "timeout": 600,
     "options": {"context_size": 8192, "gpu_layers": 0, "max_tokens": 2048}
@@ -77,7 +77,7 @@ IndexTTS 使用 `repo_path` 将其源码加入导入路径，并在源码目录�
 
 ## 离线与检查
 
-推理 worker 设置 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`，Diffusers 加载使用 `local_files_only=True`。不发起 ShapeMove 内置的模型 API 请求，也不自动下载缺失权重。这不是操作系统网络沙箱：第三方库、模型自带行为和 IndexTTS 的其他下载器仍需管理员审查；严格离线部署应预先准备全部缓存并在系统层禁网。
+推理 worker 设置 `HF_HUB_OFFLINE=1`、`TRANSFORMERS_OFFLINE=1`，Diffusers 加载使用 `local_files_only=True`。不发起 magentic 内置的模型 API 请求，也不自动下载缺失权重。这不是操作系统网络沙箱：第三方库、模型自带行为和 IndexTTS 的其他下载器仍需管理员审查；严格离线部署应预先准备全部缓存并在系统层禁网。
 
 「已配置」只检查 Python、路径和基本模型格式。「检查环境」在指定解释器中检查依赖模块入口，不加载完整权重、不验证 CUDA、算子兼容或模型输出。首次真实生成才能验证完整环境。失败后查看本机模型运行日志与对应任务日志，不要把依赖检查通过当作部署成功。
 

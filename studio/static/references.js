@@ -7,7 +7,7 @@
  * The server resolves {kind, id} again before accepting a chat message.
  */
 window.StudioReferences = (() => {
-  const MIME_TYPE = "application/x-shapemove-reference";
+  const MIME_TYPE = "application/x-magentic-reference";
   const MAX_REFERENCES = 12;
   const types = new Map();
   const escape = (value) =>

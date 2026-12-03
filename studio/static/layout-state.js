@@ -2,8 +2,8 @@
 
 /** Versioned, validated layout preferences. Independent of DOM and project data. */
 window.StudioLayoutState = (() => {
-  const KEY = "shapemove-workspace-layout-v1";
-  const WORKSPACES_KEY = "shapemove-workspaces-v2";
+  const KEY = "magentic-workspace-layout-v1";
+  const WORKSPACES_KEY = "magentic-workspaces-v2";
   const MODES = ["create", "generate", "edit", "sound"];
   const panels = ["library", "editor", "inspector", "chat"];
   const defaults = () => ({
@@ -64,10 +64,10 @@ window.StudioLayoutState = (() => {
       const saved = storage.getItem(KEY);
       if (saved) return normalize(JSON.parse(saved));
       const state = defaults();
-      const width = Number(storage.getItem("shapemove-chat-width"));
+      const width = Number(storage.getItem("magentic-chat-width"));
       if (width > 0) state.widths.chat = width;
-      state.visible.chat = storage.getItem("shapemove-chat-open") !== "0";
-      state.focused = storage.getItem("shapemove-chat-focus") === "1";
+      state.visible.chat = storage.getItem("magentic-chat-open") !== "0";
+      state.focused = storage.getItem("magentic-chat-focus") === "1";
       return normalize(state);
     } catch {
       return defaults();
@@ -98,7 +98,7 @@ window.StudioLayoutState = (() => {
             result.layouts[mode] = normalize(saved.layouts[mode]);
       } else if (
         storage.getItem(KEY) ||
-        storage.getItem("shapemove-chat-width")
+        storage.getItem("magentic-chat-width")
       ) {
         result.layouts.edit = load(storage);
         result.layouts.edit.docked = false;

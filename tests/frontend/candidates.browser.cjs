@@ -1,12 +1,12 @@
 /** Real demo generation -> compare without edits -> adopt -> reload. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const base = "http://127.0.0.1:8198";
 (async () => {
-  const temp = fs.mkdtempSync("/tmp/shapemove-candidates-");
+  const temp = fs.mkdtempSync("/tmp/magentic-candidates-");
   const server = spawn(
     "python3",
     [
@@ -138,11 +138,11 @@ const base = "http://127.0.0.1:8198";
         throw Error("content overflow " + width);
     }
     if (errors.length) throw Error(errors.join("\n"));
-    if (process.env.SHAPEMOVE_SCREENSHOTS) {
+    if (process.env.MAGENTIC_SCREENSHOTS) {
       await page.setViewportSize({ width: 1600, height: 1050 });
       await page.screenshot({
         path: path.join(
-          process.env.SHAPEMOVE_SCREENSHOTS,
+          process.env.MAGENTIC_SCREENSHOTS,
           "shot-candidates.png",
         ),
       });

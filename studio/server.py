@@ -509,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
                 active = con.execute("SELECT count(*) FROM jobs WHERE status IN ('running','queued')").fetchone()[0]
                 active += con.execute("SELECT count(*) FROM chat_runs WHERE status='running'").fetchone()[0]
                 active += con.execute("SELECT count(*) FROM local_runs WHERE status IN ('starting','running','stopping')").fetchone()[0]
-            return self.json_response({'busy': bool(active), 'active': active, 'locale': DESKTOP.preferences().get('shapemove.locale', 'zh-CN')})
+            return self.json_response({'busy': bool(active), 'active': active, 'locale': DESKTOP.preferences().get('magentic.locale', 'zh-CN')})
         if method == 'GET' and local_runtime.dispatch(self, sys.modules[__name__], method, path):
             return
         if method == 'GET' or (method == 'POST' and path.endswith('/asset-upload')):
@@ -762,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     global DATA, LOCAL_MODELS, DESKTOP, PUBLIC_ORIGIN
-    parser = argparse.ArgumentParser(description='ShapeMove / 叙幕：视频生成与剪辑工作台')
+    parser = argparse.ArgumentParser(description='magentic：视频生成与剪辑工作台')
     parser.add_argument('--host', default='127.0.0.1', help='监听地址；局域网使用 0.0.0.0 或本机局域网 IP')
     parser.add_argument('--port', type=int, default=8189)
     parser.add_argument('--data-dir', type=Path, default=DATA)

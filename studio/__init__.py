@@ -1,1 +1,1 @@
-"""ShapeMove — local video generation and editing."""
+"""magentic — local video generation and editing."""

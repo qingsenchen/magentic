@@ -1,5 +1,5 @@
 /** Optional full production smoke test with mock LLM and synthetic media. */
-const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
+const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../..");

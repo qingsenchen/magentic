@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ShapeMove",
+  "productName": "magentic",
   "version": "0.1.0",
-  "identifier": "io.shapemove.desktop",
+  "identifier": "io.magentic.desktop",
   "build": { "frontendDist": "../ui" },
   "app": {
     "windows": [],

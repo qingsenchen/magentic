@@ -413,7 +413,7 @@ window.StudioWorkspaceLayout = (() => {
       s.docked = el("layoutDocked").checked;
     });
   // Panel drag MIME is distinct from media/reference drags.
-  const PANEL_MIME = "application/x-shapemove-panel";
+  const PANEL_MIME = "application/x-magentic-panel";
   for (const [id, node] of Object.entries(nodes)) {
     const heading =
       node.querySelector(".panel-title") ||
