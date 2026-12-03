@@ -21,17 +21,18 @@ Actual application screenshots at 1680 × 1050, captured in an isolated temporar
 | [production-plan.png](production-plan.png) | Editable story proposal / 故事与逐镜制作方案 |
 | [production-confirm.png](production-confirm.png) | Apply or confirm production / 应用方案与开始制作确认 |
 | [models.png](models.png) | Model providers and aliases / 模型供应商与模型别名 |
+| [usage.png](usage.png) | Request ledger and model usage / 调用明细与模型用量 |
 | [desktop-linux.png](desktop-linux.png) | Native Tauri window on Linux / Linux 桌面客户端 |
 
 ## Media and demo content / 素材说明
 
 The fox footage was previously generated locally with MiniMax H3 during deployment checks. The gallery replays two existing clips through a temporary command adapter to populate takes; it does not rerun inference. The images used as references are frames extracted from that footage. No raw video or model weights are committed.
 
-The “Bread's Secret” story is a staged planning example. The repeated fox clips illustrate the editor and candidate controls; they do not depict the complete bread-and-bird story or demonstrate character-consistent generation. Assistant responses and production plans use a local mock model. Voice references and dialogue audio are test tones, not IndexTTS speech. The model configuration screenshot uses a temporary mock endpoint and no API key.
+The “Bread's Secret” story is a staged planning example. The repeated fox clips illustrate the editor and candidate controls; they do not depict the complete bread-and-bird story or demonstrate character-consistent generation. Assistant responses, production plans, and token usage use a local mock model. Voice references and dialogue audio are test tones, not IndexTTS speech. The model configuration screenshot uses a temporary mock endpoint and no API key.
 
 狐狸视频来自此前本机 MiniMax H3 部署验证的真实输出，本次通过临时适配器回放两个已有片段，填充候选以展示界面，没有重新运行推理。参考图从视频抽帧取得。仓库仅保存界面截图，不提交原始视频或模型权重。
 
-「面包的秘密」为演示用故事策划。不同镜头中重复使用狐狸片段，用于展示操作，不代表完整剧情已生成，也不用于证明角色一致性。助手回复和制作方案使用本地模拟模型，音色与对白为测试音，不代表 IndexTTS 语音效果。模型配置为临时模拟地址，不含真实密钥。
+「面包的秘密」为演示用故事策划。不同镜头中重复使用狐狸片段，用于展示操作，不代表完整剧情已生成，也不用于证明角色一致性。助手回复、制作方案和 token 用量使用本地模拟模型，音色与对白为测试音，不代表 IndexTTS 语音效果。模型配置为临时模拟地址，不含真实密钥。
 
 ## Reproduce / 重新截图
 
@@ -44,6 +45,6 @@ MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   node scripts/capture-screenshots.cjs /path/to/fox-take-a.mp4 /path/to/fox-take-b.mp4
 ```
 
-Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 15 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
+Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 16 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
 
 Without video arguments it uses FFmpeg test patterns and skips the reference-binding screenshot, which requires extracted image references. The native desktop image is captured separately. README images are displayed directly; click an image to inspect it at full size.

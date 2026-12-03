@@ -108,6 +108,10 @@ Markdown 文稿、逐镜描述与镜头语言都可以修改，由用户决定�
 
 ![模型供应商与模型别名配置](docs/screenshots/models.png)
 
+在「更多操作 → 调用统计」查看每次模型请求、输入输出 token、缓存命中和音视频生成时长。API 与本机推理分别记录，支持按项目、时间、来源和状态筛选，记录随工作区保存。供应商未返回的用量显示为「未提供」。详见 [调用统计说明](docs/usage.md)。
+
+![逐请求调用记录与模型用量汇总](docs/screenshots/usage.png)
+
 [查看全部截图与复现方式](docs/screenshots/README.md)
 
 
@@ -174,6 +178,7 @@ python -m pip install -e .
 | [素材](docs/assets.md) | 角色、参考图、版本引用和定帧确认 |
 | [候选](docs/candidates.md) | 生成记录和选片 |
 | [模型](docs/agent-models.md) | 供应商和角色绑定 |
+| [调用统计](docs/usage.md) | 逐请求 token、缓存命中、音视频时长与统计接口 |
 | [创作智能体](docs/creative-team.md) | 自动分工、风格顾问和扩展方式 |
 | [制作流程](docs/production.md) | 方案、确认、生成和导出 |
 | [插件](docs/harness.md) | 服务、工具和生命周期 |

@@ -17,6 +17,7 @@ flowchart LR
 - `studio/local_runtime.py` / `local_worker.py`：管理员清单、默认绑定、私有 JSON IPC、进程组、资源锁、停止及重启恢复。
 - `studio/local_engines/`：GGUF、Diffusers 图片、H3 / Wan 视频与 IndexTTS 的固定注册适配器；只在 worker 内导入大型推理依赖。详见 [本机推理](local-runtime.md)。
 - `studio/providers.py`：生成后端命令适配。
+- `studio/usage.py`：逐请求用量台账、token 与缓存计数归一化、媒体时长和统计查询，见 [调用统计](usage.md)。
 - `studio/demo.py`：演示模式媒体。
 - `studio/audio.py` / `studio/speech_worker.py`：对白校验、参考音色、波形、IndexTTS 2.5 独立推理进程。
 - `studio/render.py`：归一化分辨率与帧率、裁切、音轨静音或补齐、拼接，以及对白延迟 / 增益 / 混音。
@@ -39,6 +40,7 @@ SQLite 中每个项目保存故事镜头、Markdown 文稿、独立剪辑顺序�
 | POST | `/api/local-models/runs/<id>/stop` | 停止受管理进程组 |
 | POST | `/api/projects/<id>/images/generate` | 本机图片入队 `{revision,prompt,seed,steps,scene_id?}` |
 | GET | `/api/health` | 存活与后端类型 |
+| GET | `/api/usage` | 调用汇总、供应商与模型分组、筛选分页明细 |
 | GET | `/api/state?project=<id>` | 项目、镜头、队列 |
 | POST | `/api/projects` | 新建项目，JSON `{name}` |
 | PUT | `/api/projects/<id>` | 保存 `{name,revision,scenes,story,timeline_order}` |

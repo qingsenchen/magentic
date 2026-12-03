@@ -15,7 +15,7 @@ import time
 import uuid
 
 from .local_engines import ENGINES, H3_COMPONENTS
-from . import platform_support
+from . import platform_support, usage
 
 WORKER = Path(__file__).with_name('local_worker.py')
 OPTION_KEYS = {'dtype', 'offload', 'device', 'width', 'height', 'guidance_scale', 'context_size', 'gpu_layers', 'chat_format', 'max_tokens', 'temperature'}
@@ -350,8 +350,16 @@ def check(app, identity):
 
 
 def request_text(app, profile, messages, tools, max_tokens):
-    identity, process = start(app, profile, {'messages': messages, 'tools': tools, 'max_tokens': max_tokens})
-    return wait(app, identity, process, profile['timeout'])
+    record = usage.begin(app.DATA, source='local', kind='text', provider_name=profile['name'],
+                         model=profile['id'], operation='chat_completion')
+    try:
+        identity, process = start(app, profile, {'messages': messages, 'tools': tools, 'max_tokens': max_tokens})
+        result = wait(app, identity, process, profile['timeout'])
+    except BaseException:
+        usage.finish(app.DATA, record, 'failed', error_code='local_inference_error')
+        raise
+    usage.finish(app.DATA, record, 'complete', response=result)
+    return result
 
 
 def dispatch(handler, app, method, path, body=None):

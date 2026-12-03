@@ -20,7 +20,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets, local_runtime
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage
 from .providers import generate_command
 from .render import inspect
 from . import platform_support
@@ -146,6 +146,8 @@ def initialize():
         editorial.initialize(con)
         assets.initialize(con)
         local_runtime.initialize(con)
+        usage.initialize(con)
+        usage.recover(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -398,11 +400,15 @@ def worker():
                 if job:
                     con.execute("UPDATE jobs SET status='running' WHERE id=?", (job['id'],))
             if job:
+                usage_id = None
                 try:
+                    usage_id = usage.begin_job(sys.modules[__name__], job)
                     run_job(job)
                 except Exception as exc:
                     with db() as con:
                         con.execute("UPDATE jobs SET status='failed',finished=?,error=? WHERE id=? AND status!='cancelled'", (time.time(), str(exc)[-6000:], job['id']))
+                finally:
+                    usage.finish_job(sys.modules[__name__], usage_id, job['id'])
             else:
                 WAKE.wait(2)
                 WAKE.clear()
@@ -542,6 +548,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(HARNESS.service('production').state(production_match[1]))
             if path == '/api/agent/plugins':
                 return self.json_response({'plugins': HARNESS.inventory()})
+            if path == '/api/usage':
+                with db() as con:
+                    return self.json_response(usage.report(con, query))
             if path == '/api/agent/catalog':
                 if 'creative_team' in HARNESS.services:
                     return self.json_response(HARNESS.service('creative_team').catalog())
@@ -563,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')

@@ -1,7 +1,7 @@
 """Bounded agent loop plugin. All model, session, tool and prompt capabilities injected."""
 import json
 import threading
-from .. import references
+from .. import references, usage
 NAME = 'bounded-agent-loop'
 DESCRIPTION = '每轮最多 8 次模型请求 / 24 次工具调用的 Agent 执行器'
 REQUIRES = ('sessions', 'models', 'workspace', 'roles', 'references')
@@ -81,7 +81,8 @@ def run(app, identity, run_id, row, model):
         for step in range(8):
             event(app, run_id, 'status', {'text': '正在思考…' if step == 0 else '正在处理工具结果…'})
             harness.emit('agent/pre-step', dict(run_id=run_id, step=step, project_id=identity))
-            response = harness.service('models').request(row, model, messages, harness.schemas())
+            with usage.scope(project_id=identity, run_id=run_id, agent_id=active_agent):
+                response = harness.service('models').request(row, model, messages, harness.schemas())
             try:
                 choice = response['choices'][0]
                 message = choice['message']

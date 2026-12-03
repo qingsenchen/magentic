@@ -67,6 +67,7 @@ const footage = process.argv.slice(2).map((file) => {
       res.setHeader("Content-Type", "application/json");
       res.end(
         JSON.stringify({
+          usage: { prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 60 } },
           choices: [
             { finish_reason: message.tool_calls ? "tool_calls" : "stop", message },
           ],
@@ -407,6 +408,11 @@ const footage = process.argv.slice(2).map((file) => {
     await page.waitForSelector("#providerName");
     await capture("models");
     await page.locator("#modelsDialog .close-dialog").click();
+    await page.click("#headerMore > summary");
+    await page.click("#openUsage");
+    await page.waitForSelector("#usageRecords details");
+    await capture("usage");
+    await page.locator("#usageDialog .close-dialog").click();
     // Request a proposal through the actual chat/tool loop, leaving it unapproved.
     project = (await api("/api/state?project=" + project.id)).project;
     await api(`/api/projects/${project.id}/chat`, {

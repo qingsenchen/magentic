@@ -49,6 +49,14 @@ class DialogueTest(test_integration.StudioTest):
         changed = json.loads(json.dumps(p));changed['audio_clips'][0]['text']='改写'
         self.assertEqual(self.request('PUT',f'/api/projects/{p["id"]}',changed)[0],409)
         ready = self.wait_jobs(p['id'],queued['job_ids']);p=ready['project'];c=p['audio_clips'][0]
+        import time
+        for _ in range(50):
+            stats = self.request('GET','/api/usage?kind=audio&project_id='+p['id'])[1]
+            if stats['records'] and stats['records'][0]['status']=='complete': break
+            time.sleep(.05)
+        self.assertEqual(stats['summary']['requests'], 1)
+        self.assertAlmostEqual(stats['summary']['output_audio_seconds'], c['asset']['duration'], places=3)
+        self.assertAlmostEqual(stats['records'][0]['input_audio_seconds'], voice['duration'], places=3)
         self.assertTrue(c['asset']['waveform']);self.assertEqual(c['asset']['language'],'ZH')
         code, part = self.request('GET','/audio/'+c['asset_id'],headers={'Range':'bytes=0-99'})
         self.assertEqual(code,206);self.assertEqual(len(part),100)

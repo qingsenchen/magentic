@@ -108,6 +108,10 @@ Edit the Markdown script, shot descriptions, and camera notes before applying a 
 
 ![Model provider configuration and model aliases](docs/screenshots/models.png)
 
+Track each model request, input/output tokens, cache hits, and generated audio/video duration from **More → Usage**. API and local inference records are stored in the workspace and can be filtered by project, time, source, and status. Missing provider counters remain unknown. See [usage metrics](docs/usage.md).
+
+![Per-request usage and model summaries](docs/screenshots/usage.png)
+
 The gallery also shows the default Chinese interface. [All screenshots and capture instructions](docs/screenshots/README.md).
 
 
@@ -174,6 +178,7 @@ Checks require Node.js and FFmpeg. Tests use temporary workspaces, mock models, 
 | [Assets](docs/assets.md) | Characters, reference images, version pins, and frame review |
 | [Takes](docs/candidates.md) | Generation history and selection |
 | [Models](docs/agent-models.md) | Providers and role bindings |
+| [Usage](docs/usage.md) | Per-request tokens, cache hits, media duration, and reporting API |
 | [Creative agents](docs/creative-team.md) | Automatic delegation, style advisors, and extensions |
 | [Production](docs/production.md) | Story plans, approvals, generation, and export |
 | [Plugins](docs/harness.md) | Services, tools, and plugin lifecycle |

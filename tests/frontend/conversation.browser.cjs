@@ -17,7 +17,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
         ? {role:'assistant', content:null, tool_calls:[{id:'open-script',type:'function',function:{name:'open_workspace',arguments:JSON.stringify({workspace:'create'})}}]}
         : {role:'assistant',content:'已打开文稿，可以直接编辑。'};
       res.setHeader('Content-Type','application/json');
-      res.end(JSON.stringify({choices:[{message,finish_reason:message.tool_calls?'tool_calls':'stop'}]}));
+      res.end(JSON.stringify({choices:[{message,finish_reason:message.tool_calls?'tool_calls':'stop'}],usage:{prompt_tokens:100,completion_tokens:20,prompt_tokens_details:{cached_tokens:60}}}));
     });
   });
   await new Promise(resolve => mock.listen(0,'127.0.0.1',resolve));
@@ -95,6 +95,24 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.reload();
     await page.waitForSelector('.timeline-section');
     if(await page.evaluate(()=>window.StudioWorkspaceLayout.isHome()))throw Error('workspace choice not saved');
+    await page.click('#headerMore > summary');
+    await page.click('#openUsage');
+    await page.waitForSelector('#usageRecords tr time');
+    const stats = await api('/api/usage?source=api');
+    if(stats.summary.requests!==3 || stats.summary.input_tokens!==300 || stats.summary.cached_tokens!==180)throw Error('usage counters incorrect');
+    if(!await page.locator('#usageSummary').textContent().then(text=>text.includes('300')&&text.includes('180')&&text.includes('60.0%')))throw Error('usage summary not rendered');
+    await page.selectOption('#usageKind','audio');
+    await page.waitForFunction(()=>document.getElementById('usageGroups').textContent.includes('暂无调用记录'));
+    await page.selectOption('#usageKind','');
+    await page.waitForSelector('#usageRecords tr time');
+    await page.evaluate(()=>window.StudioI18n.setLocale('en'));
+    if(!await page.locator('#usageDialog h2').textContent().then(text=>text==='Usage'))throw Error('usage i18n missing');
+    for(const width of [390,1440]) {
+      await page.setViewportSize({width,height:1000});
+      if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('usage overflows');
+    }
+    await page.screenshot({path:path.join(root,'.local/usage.png')});
+    await page.locator('#usageDialog .close-dialog').click();
     if(errors.length)throw Error(errors.join('\n'));
     console.log('conversation entry, model setup, LLM workspace request, no replay, manual opening, persistence, @mention keyboard/pointer/style routing and mobile passed');
   } finally {

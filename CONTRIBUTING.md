@@ -24,6 +24,7 @@ python -m pip install -e .
 - 前端模块通过现有 bridge 访问工作区。布局偏好使用统一状态模块；新增文案同步更新 `locales.js`。
 - 注释说明约束和取舍。公共接口写清参数、返回值和错误条件。
 - 持久化字段变更需说明旧数据的处理方式。行为变更同步更新文档，测试覆盖实际结果和失败路径。
+- 新增模型调用接入 `studio/usage.py` 的逐请求记录；缺失用量保留为空，错误日志不得保存密钥或远程响应正文，见 [调用统计](docs/usage.md)。
 
 不要提交权重、数据库、生成视频、日志、凭据或个人路径。模型执行路径由管理员配置，网页和 Agent 不能指定任意 shell 命令。
 
@@ -46,6 +47,7 @@ MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
 | `references.browser.cjs` | 拖入引用、去重和操作对象 |
 | `production.browser.cjs` | 方案与操作确认、生成和导出 |
 | `i18n.browser.cjs` | 语言切换、偏好与表单保留 |
+| `conversation.browser.cjs` | 对话入口、@ 智能体、模型配置、调用统计和窄屏 |
 
 页面改动检查桌面和窄屏宽度。媒体改动检查输出时长、音轨和播放；新增消耗资源或删除数据的 Agent 操作应经过现有确认机制。
 

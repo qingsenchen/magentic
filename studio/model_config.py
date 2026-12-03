@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from .agents import ROLES
+from . import usage
 
 DEFAULT_PRESET = 'moark'
 # Curated order for common usage, independent of the new-provider default.
@@ -208,6 +209,23 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def remote(data, row, suffix, payload=None, timeout=20):
     config = json.loads(row['config'])
+    identity = usage.begin(data, source='api', kind='text' if suffix == '/chat/completions' else 'request',
+                           provider_id=row['id'], provider_name=config['name'],
+                           model=payload.get('model') if isinstance(payload, dict) else None,
+                           operation='model_list' if suffix == '/models' else 'chat_completion')
+    telemetry = {}
+    try:
+        response = _remote(data, row, suffix, payload, timeout, telemetry)
+    except BaseException as exc:
+        usage.finish(data, identity, 'failed', http_status=telemetry.get('status'),
+                     error_code='http_error' if telemetry.get('status', 0) >= 400 else type(exc).__name__)
+        raise
+    usage.finish(data, identity, 'complete', response=response, http_status=telemetry.get('status'))
+    return response
+
+
+def _remote(data, row, suffix, payload, timeout, telemetry):
+    config = json.loads(row['config'])
     if not config['enabled']:
         raise ValueError('请先启用供应商')
     key = read_key(data, row)
@@ -223,11 +241,14 @@ def remote(data, row, suffix, payload=None, timeout=20):
         handlers.append(urllib.request.ProxyHandler({}))
     try:
         with urllib.request.build_opener(*handlers).open(request, timeout=timeout) as response:
+            telemetry['status'] = response.status
             raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise ValueError('供应商响应过大，请检查接口地址')
             return json.loads(raw)
     except urllib.error.HTTPError as exc:
+        telemetry['status'] = exc.code
+        exc.close()
         # Never reflect remote bodies: they can contain API keys, prompts or upstream internals.
         messages = {401: '密钥无效或未提供', 403: '无访问权限', 404: '接口或模型不存在',
                     429: '额度不足或请求频率受限'}

@@ -100,13 +100,13 @@ def enqueue(app, con, identity, revision, clip_ids):
             continue
         if not clip['text'] or not clip['voice_id']:
             raise ValueError('请先填写对白文本并选择参考音色')
-        voice = con.execute('SELECT path FROM voices WHERE id=?', (clip['voice_id'],)).fetchone()
+        voice = con.execute('SELECT path,duration FROM voices WHERE id=?', (clip['voice_id'],)).fetchone()
         if not voice or not Path(voice['path']).is_file():
             raise ValueError('参考音色文件缺失')
         if con.execute("SELECT 1 FROM jobs WHERE project_id=? AND scene_id=? AND kind='speech' AND status IN ('queued','running')", (identity, clip['id'])).fetchone():
             continue
         jid = app.uid()
-        snapshot = dict(clip, voice_path=voice['path'])
+        snapshot = dict(clip, voice_path=voice['path'], voice_duration=voice['duration'])
         from . import local_runtime
         profile = local_runtime.snapshot(app, con, 'speech')
         if profile:
