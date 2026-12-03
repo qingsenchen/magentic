@@ -120,8 +120,8 @@
       .filter((event) => ["assistant", "tool_result"].includes(event.kind))
       .map((event) =>
         event.kind === "assistant"
-          ? `<div class="chat-assistant"><span class="chat-author">SHAPEMOVE</span>
-           <div>${escape(event.content.text)}</div></div>`
+          ? `<div class="chat-assistant"><span class="chat-author">✦ SHAPEMOVE</span>
+           <div class="chat-prose">${window.StudioChatFormat.render(event.content.text)}</div></div>`
           : toolMarkup(event),
       )
       .join("");
@@ -161,6 +161,8 @@
         messages.scrollTop = messages.scrollHeight;
     }
     lock(data.runs.some((run) => run.status === "running"));
+    element("chatActivity").textContent = running ? "正在工作…" : "准备就绪";
+    element("chatActivity").classList.toggle("busy", running);
     element("chatStatus").textContent = running
       ? "AI 正在处理，项目编辑暂时锁定，可继续预览。"
       : "AI 可直接编辑项目；生成和导出会加入任务队列。";
@@ -204,10 +206,13 @@
   }
 
   function toggle(open) {
-    element("aiPanel").hidden = !open;
-    document.querySelector(".workspace").classList.toggle("chat-hidden", !open);
-    element("toggleChat").setAttribute("aria-expanded", String(open));
-    localStorage.setItem("shapemove-chat-open", open ? "1" : "0");
+    window.StudioChatLayout.toggle(open);
+  }
+
+  function fitInput() {
+    const input = element("chatInput");
+    input.style.height = "auto";
+    input.style.height = `${Math.min(240, Math.max(100, input.scrollHeight))}px`;
   }
 
   window.addEventListener("production-idea", (event) => {
@@ -216,6 +221,7 @@
     element("chatRole").value = "planner";
     renderModelInfo();
     element("chatInput").value = event.detail.message;
+    fitInput();
     element("chatForm").requestSubmit();
   });
 
@@ -238,6 +244,7 @@
       });
       if (projectId === target) {
         element("chatInput").value = "";
+        fitInput();
         drafts.delete(target);
         references.clear(target);
         await poll();
@@ -257,6 +264,7 @@
     const button = event.target.closest("[data-message]");
     if (button) {
       element("chatInput").value = button.dataset.message;
+      fitInput();
       element("chatInput").focus();
     }
   };
@@ -267,6 +275,7 @@
     }
   };
   element("chatInput").oninput = () => {
+    fitInput();
     if (projectId) drafts.set(projectId, element("chatInput").value);
   };
   element("chatForm").onsubmit = send;
@@ -281,6 +290,7 @@
       references.setProject(projectId);
       lock(false);
       element("chatInput").value = drafts.get(projectId) || "";
+      fitInput();
       loadConfig();
       poll();
     }

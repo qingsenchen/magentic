@@ -11,7 +11,7 @@
   const stale = c => !c.asset || ['text','voice_id','language'].some(k=>c[k]!==c.asset[k]);
   function show(tab) {
     mode=tab;
-    if(tab==='audio' && innerWidth>700 && innerWidth<=1450 && !$('aiPanel').hidden) $('closeChat').click();
+    if(tab==='audio')window.dispatchEvent(new Event('workspace-inspector'));
     paint();
   }
   $('videoTab').onclick=()=>show('video');

@@ -459,7 +459,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -614,9 +614,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def handle_request(self, method):
         try:
-            # 只接受本机 Host，防止 DNS rebinding 访问本地 API。
-            if self.headers.get('Host', '').split(':')[0] not in ('localhost', '127.0.0.1'):
-                raise APIError(403, '本机模式仅接受 localhost / 127.0.0.1')
+            # Accept the connection's local destination, including an explicitly
+            # enabled LAN listener, without accepting arbitrary DNS Host names.
+            host = urllib.parse.urlsplit('http://' + self.headers.get('Host', '')).hostname
+            allowed_hosts = {'localhost', '127.0.0.1', '::1', self.connection.getsockname()[0]}
+            if host not in allowed_hosts:
+                raise APIError(403, '请通过本机地址或服务监听的 IP 访问')
             self.dispatch(method)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -644,6 +647,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     global DATA
     parser = argparse.ArgumentParser(description='ShapeMove / 叙幕：视频生成与剪辑工作台')
+    parser.add_argument('--host', default='127.0.0.1', help='监听地址；局域网使用 0.0.0.0 或本机局域网 IP')
     parser.add_argument('--port', type=int, default=8189)
     parser.add_argument('--data-dir', type=Path, default=DATA)
     parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
@@ -666,11 +670,11 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     lock = (DATA / '.server.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
     initialize()
     agent.start(sys.modules[__name__], args.agent_profile)
     threading.Thread(target=worker, daemon=True).start()
-    print(f'分镜工作台：http://127.0.0.1:{args.port}', flush=True)
+    print(f'分镜工作台：http://{args.host}:{args.port}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

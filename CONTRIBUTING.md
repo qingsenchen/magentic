@@ -37,3 +37,5 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 已有Playwright浏览器时可省略 `CHROME_PATH`。测试覆盖分镜/视频/原声/对白/项目拖入、去重与移除、LLM准确操作引用对象、历史记录、时间线排序与收起面板时拖入。
 
 创作工作流与用户确认扩展见 [制作工作流](docs/production.md)。新增消耗型或删除操作应注册具体摘要与事务内执行器，确保用户确认的对象与实际执行相同。完整浏览器回归为 `tests/frontend/production.browser.cjs`。
+
+对话布局与渲染模块见 [AI 创作空间](docs/chat-ui.md)。浏览器回归 `tests/frontend/chat-layout.browser.cjs` 覆盖缩放、布局记忆与移动端；纯文本格式化规则变更应同时验证HTML转义。
