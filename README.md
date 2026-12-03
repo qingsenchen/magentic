@@ -77,20 +77,25 @@ Manage characters, looks, locations, props, styles, reference images, video take
 
 ## Quick start
 
-Requires **Linux, Python 3.10+, and FFmpeg**, including `ffprobe` and the `libx264` encoder. The application backend uses the Python standard library and has no third-party Python runtime dependencies. Model inference environments are separate.
+Two launch forms share the same business core: a **Tauri desktop app with a local workspace**, and a **Web service with a workspace on its host machine**. The desktop window manages its own local service. See [desktop builds and Web deployment](docs/desktop.md).
+
+Source installations require **Python 3.10+, FFmpeg** (including `ffprobe` and `libx264`), and the lightweight `psutil` dependency installed by `pip install .`. Model inference environments remain separate.
 
 ```bash
 # Ubuntu / Debian
-sudo apt install python3 ffmpeg
+sudo apt install python3 python3-venv ffmpeg
 
 git clone https://github.com/qingsenchen/shapemove.git
 cd shapemove
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
 ./run.sh --provider demo
 ```
 
 Open [http://127.0.0.1:8189](http://127.0.0.1:8189). The demo video backend produces five-second geometric test clips without a GPU or model weights. It does not provide a text model or real speech; configure those separately to use the agent and dialogue generation.
 
-Optional CLI installation:
+The same installation also provides a CLI:
 
 ```bash
 python3 -m pip install .
@@ -205,6 +210,7 @@ See [Internationalization](docs/i18n.md) to add UI copy or another language.
 
 | Guide | Contents |
 | --- | --- |
+| [Desktop and Web](docs/desktop.md) | Native builds, local data, containers, and reverse proxy |
 | [Assets](docs/assets.md) | Shared/project assets, version pins, shot references, and frame review |
 | [Workspaces](docs/workspaces.md) | Task views, docking, separate story/cut order, and layout persistence |
 | [Candidate takes](docs/candidates.md) | Generation history, comparison, and explicit adoption |

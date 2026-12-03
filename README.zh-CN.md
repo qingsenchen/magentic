@@ -77,14 +77,19 @@ ShapeMove 将故事策划、视频生成、候选选片和基础剪辑放在同�
 
 ## 快速开始
 
-需要 **Linux、Python 3.10+ 和 FFmpeg**，包括 `ffprobe` 与 `libx264` 编码器。应用后端只使用 Python 标准库，无第三方 Python 运行时依赖；模型推理环境单独部署。
+提供两种运行形式：**Tauri 桌面版本机工作区**，以及**Web 版部署机器工作区**。共用业务核心、模型配置和素材流程；桌面窗口自动管理本机服务。构建、数据目录及部署说明见 [桌面与 Web 使用说明](docs/desktop.zh-CN.md)。
+
+从源码运行需要 **Python 3.10+、FFmpeg**（含 `ffprobe` 和 `libx264`）及 `pip install .` 安装的轻量依赖 `psutil`。模型推理环境单独部署。
 
 ```bash
 # Ubuntu / Debian
-sudo apt install python3 ffmpeg
+sudo apt install python3 python3-venv ffmpeg
 
 git clone https://github.com/qingsenchen/shapemove.git
 cd shapemove
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
 ./run.sh --provider demo
 ```
 
@@ -205,6 +210,7 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 
 | 文档 | 内容 |
 | --- | --- |
+| [桌面与 Web](docs/desktop.zh-CN.md) | Tauri 构建、本机目录、容器与反向代理 |
 | [统一素材](docs/assets.md) | 项目与公共资产、固定版本、镜头参考及定帧确认 |
 | [专业工作区](docs/workspaces.md) | 阶段视图、停靠、故事 / 剪辑分工、布局持久化 |
 | [候选版本](docs/candidates.md) | 生成历史、对比和明确采用 |

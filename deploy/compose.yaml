@@ -1,0 +1,18 @@
+services:
+  shapemove:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "${SHAPEMOVE_BIND:-127.0.0.1}:8189:8189"
+    volumes:
+      - shapemove-data:/data
+    environment:
+      STORY_PUBLIC_ORIGIN: "${STORY_PUBLIC_ORIGIN:-}"
+    restart: unless-stopped
+    stop_grace_period: 20s
+    # Demo is explicit test footage. Configure model APIs in the UI.
+    # For direct inference, use the host installation or a separate GPU image;
+    # this CPU image does not include CUDA, model environments or weights.
+volumes:
+  shapemove-data:

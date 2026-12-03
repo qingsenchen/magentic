@@ -1,0 +1,10 @@
+.git
+.local
+data
+.venv*
+node_modules
+desktop
+packaging
+test-results
+__pycache__
+*.pyc

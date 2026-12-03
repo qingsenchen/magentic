@@ -9,13 +9,13 @@ import math
 import os
 from pathlib import Path
 import re
-import signal
 import subprocess
 import sys
 import time
 import uuid
 
 from .local_engines import ENGINES, H3_COMPONENTS
+from . import platform_support
 
 WORKER = Path(__file__).with_name('local_worker.py')
 OPTION_KEYS = {'dtype', 'offload', 'device', 'width', 'height', 'guidance_scale', 'context_size', 'gpu_layers', 'chat_format', 'max_tokens', 'temperature'}
@@ -159,16 +159,8 @@ def snapshot(app, con, kind):
 
 
 def process_pid(row):
-    """Recover the launch/PID-persistence gap using the unique private request."""
-    candidates = [Path(f'/proc/{row["pid"]}')] if row['pid'] else Path('/proc').glob('[0-9]*')
-    for candidate in candidates:
-        try:
-            args = (candidate / 'cmdline').read_bytes().split(b'\0')
-            if str(WORKER).encode() in args and row['request_path'].encode() in args:
-                return int(candidate.name)
-        except OSError:
-            pass
-    return None
+    """Recover a worker only when its private request and worker argv match."""
+    return platform_support.matching_process(row['pid'], [str(WORKER), row['request_path']])
 
 
 def _active(row):
@@ -187,7 +179,7 @@ def reconcile(app, con):
                 timeout = 86400
             if time.time() - row['created'] > timeout:
                 try:
-                    os.killpg(pid, signal.SIGKILL)
+                    platform_support.stop_tree(pid)
                 except ProcessLookupError:
                     pass
                 con.execute("UPDATE local_runs SET status='failed',finished=?,error='本地推理超时' WHERE id=?", (time.time(), row['id']))
@@ -274,8 +266,8 @@ def start(app, profile, request, *, operation='infer', job_id=None):
         args.append('--check')
     try:
         with (directory / f'{identity}.log').open('ab', buffering=0) as log:
-            process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                                       env={**os.environ, 'PYTHONUNBUFFERED': '1'})
+            process = platform_support.spawn(args, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       env=platform_support.external_environment())
         with app.db() as con:
             con.execute("UPDATE local_runs SET pid=?,status='running' WHERE id=?", (process.pid, identity))
         return identity, process
@@ -302,7 +294,7 @@ def wait(app, identity, process, timeout):
     try:
         code = process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        platform_support.stop_tree(process.pid)
         code = process.wait()
     status = finish(app, identity, code)
     if status != 'complete':
@@ -326,7 +318,7 @@ def stop(app, identity):
         pid = row['pid']
     # Kill the managed group, including inference helper processes. No external server is touched.
     try:
-        os.killpg(pid, signal.SIGKILL)
+        platform_support.stop_tree(pid)
     except ProcessLookupError:
         pass
 

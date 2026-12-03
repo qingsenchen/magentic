@@ -1,0 +1,72 @@
+name: desktop builds
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            bundles: deb,appimage
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-14
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good
+      - name: Windows FFmpeg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          $ff = Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          "SHAPEMOVE_FFMPEG_DIR=$($ff.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: macOS FFmpeg
+        if: runner.os == 'macOS'
+        run: brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+      - run: python -m pip install . pyinstaller
+      - run: npm ci --prefix desktop
+      - name: Build backend
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python scripts/build-desktop-backend.py --require-ffmpeg
+          else
+            # Resolve shared-library dependencies through PyInstaller. The build
+            # manifest records the actual FFmpeg version/configuration.
+            export SHAPEMOVE_FFMPEG_DIR="$(dirname "$(command -v ffmpeg)")"
+            python scripts/build-desktop-backend.py --require-ffmpeg
+          fi
+      - name: Frozen backend smoke check
+        shell: bash
+        run: |
+          export SHAPEMOVE_BACKEND="$PWD/desktop/src-tauri/resources/backend/shapemove-backend"
+          if [ "$RUNNER_OS" = Windows ]; then export SHAPEMOVE_BACKEND="$SHAPEMOVE_BACKEND.exe"; fi
+          python -m unittest discover -s tests -p test_desktop.py -v
+      - name: Build desktop
+        working-directory: desktop
+        run: npm run build -- --bundles ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShapeMove-${{ matrix.os }}
+          path: |
+            desktop/src-tauri/target/release/bundle/**/*.deb
+            desktop/src-tauri/target/release/bundle/**/*.AppImage
+            desktop/src-tauri/target/release/bundle/**/*.exe
+            desktop/src-tauri/target/release/bundle/**/*.dmg
+            desktop/src-tauri/resources/backend/THIRD-PARTY.txt
+            desktop/src-tauri/resources/backend/build-manifest.json

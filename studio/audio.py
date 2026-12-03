@@ -142,11 +142,12 @@ def status(app, connection=None):
 
 
 def command(app, snapshot, output):
+    from .runtime_paths import helper_command
     script = app.SETTINGS.get('tts_script')
     if script:
         return [script, '--text', snapshot['text'], '--voice', snapshot['voice_path'], '--language', snapshot['language'], '-o', str(output)]
-    return [app.SETTINGS['tts_python'] if app.SETTINGS['tts_provider'] != 'demo' else sys.executable,
-            str(Path(__file__).with_name('speech_worker.py')), '--provider', app.SETTINGS['tts_provider'],
+    prefix = helper_command('speech_worker') if app.SETTINGS['tts_provider'] == 'demo' else [app.SETTINGS['tts_python'], str(Path(__file__).with_name('speech_worker.py'))]
+    return prefix + ['--provider', app.SETTINGS['tts_provider'],
             '--repo', app.SETTINGS['indextts_repo'], '--models', app.SETTINGS['indextts_models'],
             '--text', snapshot['text'], '--voice', snapshot['voice_path'], '--language', snapshot['language'], '-o', str(output)]
 
@@ -181,9 +182,7 @@ def export_snapshot(app, con, project):
 
 
 def upload_voice(handler, app):
-    origin = handler.headers.get('Origin')
-    if (origin and origin != 'http://' + handler.headers.get('Host', '')) or handler.headers.get('Sec-Fetch-Site') == 'cross-site':
-        raise app.APIError(403, '请从工作台上传')
+    handler.check_origin()
     if handler.headers.get('Content-Type') != 'application/octet-stream':
         raise ValueError('音色上传需要 application/octet-stream')
     size = int(handler.headers.get('Content-Length', 0))

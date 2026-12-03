@@ -354,9 +354,7 @@ def snapshot(app, con, project_id, sid):
 
 def upload(handler, app, project_id):
     """Decode raster uploads into canonical PNG; never trust filename/MIME alone."""
-    origin = handler.headers.get('Origin')
-    if (origin and origin != 'http://' + handler.headers.get('Host', '')) or handler.headers.get('Sec-Fetch-Site') == 'cross-site':
-        raise app.APIError(403, '请从工作台上传')
+    handler.check_origin()
     if handler.headers.get('Content-Type') != 'application/octet-stream':
         raise ValueError('图片上传需要 application/octet-stream')
     size = int(handler.headers.get('Content-Length', '0'))

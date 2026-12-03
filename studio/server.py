@@ -2,7 +2,6 @@
 """本机分镜工作台：标准库 HTTP / SQLite，复用已部署的生成脚本。"""
 import argparse
 import contextlib
-import fcntl
 import json
 import math
 import sys
@@ -24,6 +23,8 @@ from pathlib import Path
 from . import model_config, agent, audio, candidates, editorial, assets, local_runtime
 from .providers import generate_command
 from .render import inspect
+from . import platform_support
+from .runtime_paths import helper_command, configure_media, default_desktop_data
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('STORY_DATA_DIR', ROOT.parent / 'data')).expanduser()
@@ -38,6 +39,9 @@ SETTINGS = {'provider': os.environ.get('STORY_PROVIDER', 'demo'),
             'indextts_models': os.environ.get('STORY_INDEXTTS_MODELS', str(ROOT.parent / '.local/indextts2.5/checkpoints'))}
 LOCAL_MODELS = {}
 WAKE = threading.Event()
+STOP = threading.Event()
+DESKTOP = None
+PUBLIC_ORIGIN = None
 
 
 def uid():
@@ -292,11 +296,7 @@ def alive(job):
             return row['status'] in ('starting', 'running', 'stopping')
     if not job['pid']:
         return False
-    try:
-        command = Path(f'/proc/{job["pid"]}/cmdline').read_bytes()
-        return str(job['path']).encode() in command
-    except OSError:
-        return False
+    return platform_support.matching_process(job['pid'], [job['path']]) is not None
 
 
 def run_job(job):
@@ -326,11 +326,11 @@ def run_job(job):
         else:
             listing = DATA / 'jobs' / f'{job["id"]}.json'
             listing.write_text(json.dumps(snapshot, ensure_ascii=False))
-            args = [sys.executable, str(ROOT / 'render.py'), str(listing), str(path)]
+            args = helper_command('render') + [str(listing), str(path)]
         if not managed:
             with logpath.open('ab', buffering=0) as logfile:
-                process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=logfile,
-                                           stderr=subprocess.STDOUT, start_new_session=True)
+                process = platform_support.spawn(args, stdin=subprocess.DEVNULL, stdout=logfile,
+                                           stderr=subprocess.STDOUT, env=platform_support.external_environment())
             with db() as con:
                 con.execute("UPDATE jobs SET pid=?,started=?,status='running' WHERE id=?", (process.pid, time.time(), job['id']))
             code = process.wait()
@@ -390,7 +390,7 @@ def run_job(job):
 
 
 def worker():
-    while True:
+    while not STOP.is_set():
         try:
             with db() as con:
                 row = con.execute("SELECT * FROM jobs WHERE status IN ('running','queued') ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END,created LIMIT 1").fetchone()
@@ -430,13 +430,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def body(self):
-        # 单人本机服务也拒绝外站写入，保持浏览器访问与 API 同源。
+    def check_origin(self):
+        expected = PUBLIC_ORIGIN or 'http://' + self.headers.get('Host', '')
         origin = self.headers.get('Origin')
-        if origin and origin != 'http://' + self.headers.get('Host', ''):
+        if (origin and origin != expected) or self.headers.get('Sec-Fetch-Site') == 'cross-site':
             raise APIError(403, '请从工作台页面操作')
-        if self.headers.get('Sec-Fetch-Site') == 'cross-site':
-            raise APIError(403, '拒绝跨站请求')
+
+    def javascript_response(self, payload):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/javascript; charset=utf-8')
+        self.send_header('Content-Length', str(len(payload)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def body(self):
+        self.check_origin()
         if not self.headers.get('Content-Type', '').startswith('application/json'):
             raise APIError(415, '需要 application/json')
         size = int(self.headers.get('Content-Length', '0'))
@@ -488,6 +497,19 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
+        if path == '/desktop-preferences.js' and method == 'GET':
+            return self.javascript_response(DESKTOP.preferences_script() if DESKTOP else b'window.StudioDesktopPreferences=null;')
+        if path == '/api/desktop/preferences' and DESKTOP:
+            if method != 'PUT':
+                raise APIError(405, 'Method not allowed')
+            DESKTOP.save_preferences(self.body())
+            return self.json_response({'ok': True})
+        if path == '/api/desktop/status' and method == 'GET' and DESKTOP:
+            with db() as con:
+                active = con.execute("SELECT count(*) FROM jobs WHERE status IN ('running','queued')").fetchone()[0]
+                active += con.execute("SELECT count(*) FROM chat_runs WHERE status='running'").fetchone()[0]
+                active += con.execute("SELECT count(*) FROM local_runs WHERE status IN ('starting','running','stopping')").fetchone()[0]
+            return self.json_response({'busy': bool(active), 'active': active, 'locale': DESKTOP.preferences().get('shapemove.locale', 'zh-CN')})
         if method == 'GET' and local_runtime.dispatch(self, sys.modules[__name__], method, path):
             return
         if method == 'GET' or (method == 'POST' and path.endswith('/asset-upload')):
@@ -536,7 +558,7 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/i18n.js': 'i18n.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/': 'index.html', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -637,9 +659,7 @@ class Handler(BaseHTTPRequestHandler):
         raise APIError(404, '接口不存在')
 
     def upload(self, identity):
-        origin = self.headers.get('Origin')
-        if (origin and origin != 'http://' + self.headers.get('Host', '')) or self.headers.get('Sec-Fetch-Site') == 'cross-site':
-            raise APIError(403, '请从工作台页面导入')
+        self.check_origin()
         if self.headers.get('Content-Type') != 'application/octet-stream':
             raise APIError(415, '上传需要 application/octet-stream')
         size = int(self.headers.get('Content-Length', '0'))
@@ -710,8 +730,12 @@ class Handler(BaseHTTPRequestHandler):
             # enabled LAN listener, without accepting arbitrary DNS Host names.
             host = urllib.parse.urlsplit('http://' + self.headers.get('Host', '')).hostname
             allowed_hosts = {'localhost', '127.0.0.1', '::1', self.connection.getsockname()[0]}
+            if PUBLIC_ORIGIN:
+                allowed_hosts.add(urllib.parse.urlsplit(PUBLIC_ORIGIN).hostname)
             if host not in allowed_hosts:
                 raise APIError(403, '请通过本机地址或服务监听的 IP 访问')
+            if DESKTOP and not DESKTOP.authenticated(self):
+                raise APIError(401, 'Desktop session required')
             self.dispatch(method)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -737,7 +761,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global DATA, LOCAL_MODELS
+    global DATA, LOCAL_MODELS, DESKTOP, PUBLIC_ORIGIN
     parser = argparse.ArgumentParser(description='ShapeMove / 叙幕：视频生成与剪辑工作台')
     parser.add_argument('--host', default='127.0.0.1', help='监听地址；局域网使用 0.0.0.0 或本机局域网 IP')
     parser.add_argument('--port', type=int, default=8189)
@@ -752,7 +776,25 @@ def main():
     parser.add_argument('--tts-script', default=SETTINGS['tts_script'], help='可执行语音适配器')
     parser.add_argument('--indextts-repo', default=SETTINGS['indextts_repo'])
     parser.add_argument('--indextts-models', default=SETTINGS['indextts_models'])
+    parser.add_argument('--desktop', action='store_true', help='Private loopback service owned by the desktop host')
+    parser.add_argument('--public-origin', default=os.environ.get('STORY_PUBLIC_ORIGIN'), help='External http(s) origin behind a trusted reverse proxy')
     args = parser.parse_args()
+    configure_media()
+    if args.desktop:
+        if args.host != '127.0.0.1':
+            parser.error('Desktop service must listen on 127.0.0.1')
+        # Desktop resources and user data live separately from the installation.
+        if '--data-dir' not in sys.argv:
+            args.data_dir = default_desktop_data()
+        if not args.local_models:
+            candidate = args.data_dir / 'local-models.json'
+            if candidate.is_file():
+                args.local_models = str(candidate)
+    if args.public_origin:
+        origin = urllib.parse.urlsplit(args.public_origin)
+        if origin.scheme not in ('http', 'https') or not origin.netloc or origin.path not in ('', '/') or origin.query or origin.fragment or origin.username or origin.password:
+            parser.error('public-origin must be an http(s) origin without credentials or a path')
+        PUBLIC_ORIGIN = args.public_origin.rstrip('/')
     LOCAL_MODELS = local_runtime.load_manifest(args.local_models)
     for key in ('tts_python', 'tts_script', 'indextts_repo', 'indextts_models'):
         value = getattr(args, key)
@@ -767,19 +809,44 @@ def main():
     SETTINGS['generator_capabilities'] = capabilities
     DATA = args.data_dir.resolve()
     DATA.mkdir(parents=True, exist_ok=True)
-    lock = (DATA / '.server.lock').open('a')
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
-    initialize()
-    agent.start(sys.modules[__name__], args.agent_profile)
-    threading.Thread(target=worker, daemon=True).start()
-    print(f'分镜工作台：http://{args.host}:{args.port}', flush=True)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+    with platform_support.FileLock(DATA / '.server.lock', blocking=False):
+        server = ThreadingHTTPServer((args.host, args.port), Handler)
+        # A signal handler cannot call shutdown on the serve_forever thread.
+        # Docker's SIGTERM therefore delegates shutdown to a short-lived thread.
+        import signal
+        def terminate(*_):
+            STOP.set()
+            WAKE.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+        signal.signal(signal.SIGTERM, terminate)
+        initialize()
+        agent.start(sys.modules[__name__], args.agent_profile)
+        threading.Thread(target=worker, daemon=True).start()
+        if args.desktop:
+            from .desktop import Session
+            DESKTOP = Session(DATA)
+            # Private parent pipe only. Never copy this line into a public log.
+            print(json.dumps({'event': 'ready', 'port': server.server_port, 'session': DESKTOP.token, 'protocol': 1}), flush=True)
+            def parent_lease():
+                # The Rust host holds stdin open. EOF means normal exit or crash.
+                for _ in sys.stdin:
+                    pass
+                STOP.set()
+                WAKE.set()
+                platform_support.stop_children()
+                server.shutdown()
+            threading.Thread(target=parent_lease, daemon=True).start()
+        else:
+            print(f'分镜工作台：http://{args.host}:{server.server_port}', flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            STOP.set()
+            WAKE.set()
+            platform_support.stop_children()
+            server.server_close()
 
 
 if __name__ == '__main__':

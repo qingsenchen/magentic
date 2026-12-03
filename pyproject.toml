@@ -9,7 +9,7 @@ description = "Browser-based video generation, storyboard management, and timeli
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = []
+dependencies = ["psutil>=6,<8"]
 
 [project.scripts]
 shapemove = "studio.server:main"

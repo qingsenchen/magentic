@@ -5,7 +5,6 @@ including workers surviving a workspace restart. The lock is released by the OS
 on process exit. Each worker owns its loaded model and exits after one request.
 """
 import argparse
-import fcntl
 import importlib
 import importlib.util
 import json
@@ -16,6 +15,7 @@ import sys
 # Also runnable by an isolated Python that does not have ShapeMove installed.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from studio.local_engines import ENGINES
+from studio.platform_support import FileLock
 
 
 def main():
@@ -45,9 +45,8 @@ def main():
     else:
         if Path(args.result).exists():
             raise ValueError('结果文件已存在')
-        with open(args.lock, 'a') as lock:
-            print('等待本机推理资源…', flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        print('等待本机推理资源…', flush=True)
+        with FileLock(args.lock):
             print('加载模型，直接本机推理…', flush=True)
             module = importlib.import_module('studio.local_engines.' + spec['module'])
             result = module.run(profile, payload['request'])

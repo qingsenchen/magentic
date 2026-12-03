@@ -264,6 +264,8 @@
 <div id="localModelList"></div><section class="local-model-runs"><h3 data-i18n="运行记录">运行记录</h3><p class="field-hint" data-i18n="每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。">每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。</p><div id="localModelRuns"></div><pre id="localModelLog" hidden></pre></section><p id="localModelMessage" role="status"></p></dialog>
 <dialog id="localImageDialog" class="binding-dialog"><div class="dialog-heading"><h2 data-i18n="生成镜头定帧">生成镜头定帧</h2><button id="closeLocalImage" class="icon-button" aria-label="关闭定帧生成" data-i18n-aria-label="关闭定帧生成">×</button></div><form id="localImageForm"><label><span data-i18n="画面描述">画面描述</span><textarea id="localImagePrompt" required maxlength="12000" rows="6"></textarea></label><div class="local-image-parameters"><label><span data-i18n="种子">种子</span><input id="localImageSeed" value="42" inputmode="numeric"></label><label><span data-i18n="步数">步数</span><input id="localImageSteps" type="number" min="1" max="100" value="20"></label></div><p class="field-hint" data-i18n="本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。">本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。</p><button type="submit" class="button primary" data-i18n="加入生成队列">加入生成队列</button><p id="localImageError" role="alert"></p></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
+<script src="/desktop-preferences.js" defer></script>
+<script src="/desktop-preferences-client.js" defer></script>
 <script src="/locales.js" defer></script>
 <script src="/i18n.js" defer></script>
 <script src="/app.js" defer></script>

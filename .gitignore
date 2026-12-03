@@ -12,3 +12,13 @@ node_modules/
 *.safetensors
 *.ckpt
 *.pt
+
+/.venv-desktop/
+/desktop/src-tauri/target/
+/desktop/src-tauri/gen/
+/desktop/src-tauri/resources/backend/
+/desktop/src-tauri/resources/backend-build.json
+/packaging/build/
+/packaging/dist/
+/packaging/ffmpeg/
+*.egg-info/

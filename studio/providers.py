@@ -1,15 +1,14 @@
 """Generation adapters. Command execution always uses argv, never a shell."""
 import os
-import sys
 from pathlib import Path
+from .runtime_paths import helper_command
 
 
 def generate_command(settings, snapshot, output):
     if settings['provider'] == 'local':
         raise ValueError('请在模型配置 → 本机直接推理中选择视频模型')
     if settings['provider'] == 'demo':
-        return [sys.executable, str(Path(__file__).with_name('demo.py')),
-                '--output', str(output), '--seed', snapshot['seed']]
+        return helper_command('demo') + ['--output', str(output), '--seed', snapshot['seed']]
     script = settings.get('generator_script')
     if not script or not Path(script).is_file():
         raise RuntimeError('未配置生成脚本，请设置 STORY_GENERATOR_SCRIPT，或使用 --provider demo 体验')

@@ -18,6 +18,8 @@ Issue 请附版本、系统、FFmpeg 版本、复现步骤和脱敏错误日志�
 
 ## 统一检查
 
+先在虚拟环境中执行 `python -m pip install .`，安装进程管理依赖。桌面构建另需 Rust、Node.js、PyInstaller 和对应系统开发库，见 [桌面与 Web](docs/desktop.zh-CN.md)。涉及进程、路径、资源或 helper 的修改还需对打包后的后端运行 `tests/test_desktop.py`，并验证 Tauri 系统 WebView。
+
 ```bash
 ./scripts/check.sh
 ```

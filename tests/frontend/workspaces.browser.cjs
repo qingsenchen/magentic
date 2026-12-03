@@ -1,6 +1,7 @@
 /** Four task views, independent preferences, separate story/cut and source preview. */
 const { chromium } = require(process.env.SHAPEMOVE_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
+const { once } = require("node:events");
 const fs = require("node:fs"),
   path = require("node:path");
 const root = path.resolve(__dirname, "../.."),
@@ -250,7 +251,11 @@ const root = path.resolve(__dirname, "../.."),
     );
   } finally {
     await browser?.close();
-    server?.kill();
+    if (server && server.exitCode === null) {
+      const exited = once(server, "exit");
+      server.kill();
+      await exited;
+    }
     fs.rmSync(temp, { recursive: true, force: true });
   }
 })().catch((e) => {
