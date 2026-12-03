@@ -3,6 +3,8 @@
 /** Versioned, validated layout preferences. Independent of DOM and project data. */
 window.StudioLayoutState = (() => {
   const KEY = "shapemove-workspace-layout-v1";
+  const WORKSPACES_KEY = "shapemove-workspaces-v2";
+  const MODES = ["create", "generate", "edit", "sound"];
   const panels = ["library", "editor", "inspector", "chat"];
   const defaults = () => ({
     version: 1,
@@ -18,6 +20,9 @@ window.StudioLayoutState = (() => {
     timelineHeight: 334,
     timelinePosition: "bottom",
     focused: false,
+    docked: true,
+    activeTab: "chat",
+    libraryTab: "story",
   });
   function normalize(input) {
     const state = defaults();
@@ -47,6 +52,11 @@ window.StudioLayoutState = (() => {
     if (["top", "bottom"].includes(input.timelinePosition))
       state.timelinePosition = input.timelinePosition;
     if (typeof input.focused === "boolean") state.focused = input.focused;
+    if (typeof input.docked === "boolean") state.docked = input.docked;
+    if (["chat", "inspector"].includes(input.activeTab))
+      state.activeTab = input.activeTab;
+    if (["story", "media"].includes(input.libraryTab))
+      state.libraryTab = input.libraryTab;
     return state;
   }
   function load(storage) {
@@ -63,5 +73,47 @@ window.StudioLayoutState = (() => {
       return defaults();
     }
   }
-  return { KEY, defaults, normalize, load };
+  function modeDefault(mode) {
+    const state = defaults();
+    state.widths.library = 250;
+    if (mode === "create" || mode === "generate")
+      state.visible.timeline = false;
+    if (mode === "edit" || mode === "sound") state.libraryTab = "media";
+    if (mode === "sound") {
+      state.activeTab = "inspector";
+      state.visible.inspector = true;
+      state.timelineHeight = 420;
+    }
+    return state;
+  }
+  function loadWorkspaces(storage) {
+    const result = { version: 2, active: "edit", layouts: {} };
+    for (const mode of MODES) result.layouts[mode] = modeDefault(mode);
+    try {
+      const saved = JSON.parse(storage.getItem(WORKSPACES_KEY) || "null");
+      if (saved?.version === 2) {
+        if (MODES.includes(saved.active)) result.active = saved.active;
+        for (const mode of MODES)
+          if (saved.layouts?.[mode])
+            result.layouts[mode] = normalize(saved.layouts[mode]);
+      } else if (
+        storage.getItem(KEY) ||
+        storage.getItem("shapemove-chat-width")
+      ) {
+        result.layouts.edit = load(storage);
+        result.layouts.edit.docked = false;
+      }
+    } catch {}
+    return result;
+  }
+  return {
+    KEY,
+    WORKSPACES_KEY,
+    MODES,
+    defaults,
+    normalize,
+    load,
+    modeDefault,
+    loadWorkspaces,
+  };
 })();

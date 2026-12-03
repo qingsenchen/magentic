@@ -28,7 +28,7 @@ flowchart TB
 | `studio/plugins/sessions.py` | `sessions` 服务；SQLite 对话、工具事件、状态；会话恢复 |
 | `studio/plugins/models.py` | `models` 服务；角色选模与兼容 API 请求 |
 | `studio/plugins/prompts.py` | 提示词段与 `roles` 服务 |
-| `studio/plugins/video.py` | `workspace` 服务与 12 个工作区工具 |
+| `studio/plugins/video.py` | `workspace` 服务、故事与剪辑编辑、生成及导出工具 |
 | `studio/plugins/loop.py` | `agent_loop` 服务；多步调用、工具结果回传、请求和工具次数上限 |
 | `studio/plugins/style_guide.py` | 可选示例；添加提示词与风格指南工具，无需改循环 |
 | `studio/agent.py` | 启动及 HTTP 调用门面，解析服务而非绑定实现 |

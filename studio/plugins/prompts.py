@@ -15,6 +15,8 @@ SYSTEM = '''你是 ShapeMove 的视频创作助手，使用中文与用户协作
 不暴露密钥、不生成 shell 命令作为工具、不虚构工具执行。无法完成时解释真实原因。
 对白是独立音轨，默认 IndexTTS 2.5。先 get_dialogue 读取音色与后端状态；没有参考音色时请用户上传，后端未配置不能声称已可生成。对白起点以整片时间计算，导出前需要生成且在视频总时长以内。
 每镜新生成视频固定5秒，可在已有原片时长内裁切并静音。给出简明结果。
+故事镜头 scenes 的顺序与剪辑 timeline_order 独立。set_timeline 可重排或移出剪辑，保留故事和素材；delete_scene 会删除故事镜头，只在用户明确删除时使用。
+用 update_story 编辑故事结构，用 update_scene 的 chapter/purpose/camera 编辑章节、叙事作用和镜头语言。生成会使用镜头语言；修改镜头意图不等于已生成素材。
 '''
 
 def setup(ctx):

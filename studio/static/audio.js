@@ -14,6 +14,8 @@
     if(tab==='audio')window.dispatchEvent(new Event('workspace-inspector'));
     paint();
   }
+  window.addEventListener('workspace-audio-mode',()=>show('audio'));
+  window.addEventListener('workspace-video-mode',()=>show('video'));
   $('videoTab').onclick=()=>show('video');
   $('dialogueTab').onclick=()=>show('audio');
   function waveform(c) {
@@ -24,19 +26,19 @@
   }
   function paint() {
     if(!project)return;
-    const clips=project.audio_clips||[], total=project.scenes.reduce((n,s)=>n+clipLength(s),0);
+    const clips=project.audio_clips||[], total=cutScenes().reduce((n,s)=>n+clipLength(s),0);
     const width=Math.max(200,total*px,...clips.map(c=>(c.start+clipLength(c))*px));
     $('dialogueTrack').style.width=`${width}px`;
     $('sourceTrack').style.width=`${width}px`;
     let offset=0;
-    $('sourceTrack').innerHTML=project.scenes.map(s=>{
+    $('sourceTrack').innerHTML=cutScenes().map(s=>{
       const left=offset*px;offset+=clipLength(s);
       return `<button class="source-audio ${s.muted?'muted':''}" data-scene="${s.id}" draggable="true" title="${escapeHTML(s.title)} 原声${s.muted?'（静音）':''}"><span>${s.muted?'静音':s.media_id?'原声':'待生成'} · ${escapeHTML(s.title)}</span><i class="source-line"></i></button>`;
     }).join('');
     $('dialogueTrack').innerHTML=clips.map((c,i)=>`<button class="dialogue-clip ${c.id===selectedAudio&&mode==='audio'?'active':''} ${c.muted?'muted':''}" data-audio="${c.id}" title="${escapeHTML(c.title)} · ${c.start.toFixed(2)}s"><span class="audio-name">${escapeHTML(c.title)} · ${active(c)?labels[active(c).status]:stale(c)?'待生成':clipLength(c).toFixed(2)+'s'}</span><span class="reference-grip" data-reference-action draggable="true" data-reference-kind="dialogue" data-reference-id="${c.id}" role="button" tabindex="0" title="拖入 AI 对话框引用对白；点击添加引用" aria-label="引用对白 ${escapeHTML(c.title)}">↗</span>${waveform(c)}</button>`).join('') || '<span class="empty-audio-track">＋ 添加角色对白或旁白</span>';
     let sourceOffset=0;
     $('sourceTrack').querySelectorAll('[data-scene]').forEach((node,i)=>{
-      node.style.left=`${sourceOffset*px}px`;node.style.width=`${clipLength(project.scenes[i])*px}px`;sourceOffset+=clipLength(project.scenes[i]);
+      node.style.left=`${sourceOffset*px}px`;node.style.width=`${clipLength(cutScenes()[i])*px}px`;sourceOffset+=clipLength(cutScenes()[i]);
     });
     $('dialogueTrack').querySelectorAll('[data-audio]').forEach((node,i)=>{
       node.style.left=`${clips[i].start*px}px`;node.style.width=`${Math.max(8,clipLength(clips[i])*px)}px`;node.style.top=`${i%2*5}px`;
@@ -80,7 +82,7 @@
   $('addDialogue').onclick=()=>{
     if(agentLocked||!project)return;
     if((project.audio_clips?.length||0)>=100)return toast('每个项目最多 100 条对白',true);
-    const start=project.scenes.slice(0,project.scenes.findIndex(s=>s.id===selected)).reduce((n,s)=>n+clipLength(s),0);
+    const start=cutScenes().slice(0,Math.max(0,cutScenes().findIndex(s=>s.id===selected))).reduce((n,s)=>n+clipLength(s),0);
     const c={id:crypto.randomUUID(),title:`对白 ${(project.audio_clips?.length||0)+1}`,text:'',voice_id:voices[0]?.id||null,language:'ZH',start,trim_start:0,trim_end:5,volume:1,muted:false,asset_id:null};
     (project.audio_clips??=[]).push(c);selectedAudio=c.id;edit();show('audio');$('dialogueText').focus();
   };
@@ -126,7 +128,7 @@
   // Sync independent audio against absolute project time; no generated audio is simulated.
   function syncAudio(){
     const video=$('player'), s=current();
-    const absolute=project&&s?project.scenes.slice(0,project.scenes.indexOf(s)).reduce((n,c)=>n+clipLength(c),0)+video.currentTime-s.trim_start:0;
+    const absolute=project&&s?cutScenes().slice(0,Math.max(0,cutScenes().indexOf(s))).reduce((n,c)=>n+clipLength(c),0)+video.currentTime-s.trim_start:0;
     const audible=new Set();
     for(const c of project?.audio_clips||[]) {
       if(!c.asset_id||c.muted||video.paused||video.seeking||!s?.media_id||absolute<c.start||absolute>=c.start+clipLength(c))continue;

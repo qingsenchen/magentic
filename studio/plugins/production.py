@@ -1,7 +1,7 @@
 """Idea-to-film planning, review policies and durable production service."""
 
 from ..production import ProductionService
-from .. import audio
+from .. import audio, editorial
 from .video import function, TEXT, REV
 
 NAME = "production-workflow"
@@ -55,7 +55,7 @@ def describe_action(name):
         if name == "export_video":
             return dict(
                 title="确认导出整片",
-                items=[s["title"] for s in project["scenes"]],
+                items=[s["title"] for s in editorial.cut_scenes(project)],
                 detail="按当前时间线裁切、静音并混合对白，导出 MP4。",
             )
         dialogue = name in ("generate_dialogue", "delete_dialogue")
@@ -71,7 +71,7 @@ def describe_action(name):
             title=("确认删除" if deleting else "确认生成") + ("对白" if dialogue else "分镜"),
             items=[c["title"] for c in items],
             detail=(
-                "从时间线移除所列元素，历史素材保留。"
+                "删除所列故事镜头或对白，并从剪辑移除；历史素材保留。"
                 if deleting
                 else f"共{len(items)}项，将占用生成队列。视频新结果保留为候选，不替换已采用版本；对白生成会更新对应音轨。"
             ),
@@ -95,6 +95,7 @@ def execute_action(app, name):
             return dict(job_ids=ids, status="queued")
         if name == "delete_scene":
             project["scenes"] = [s for s in project["scenes"] if s["id"] != args["scene_id"]]
+            project['timeline_order'] = [sid for sid in project['timeline_order'] if sid != args['scene_id']]
             app.update_project(con, identity, project)
         elif name == "delete_dialogue":
             clips = [c for c in project["audio_clips"] if c["id"] != args["clip_id"]]

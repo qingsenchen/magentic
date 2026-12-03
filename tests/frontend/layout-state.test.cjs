@@ -49,3 +49,24 @@ test("layout persistence validates order, dimensions, visibility and legacy migr
   assert.equal(migrated.visible.chat, false);
   assert.equal(migrated.focused, true);
 });
+test("workspaces validate independently and migrate the previous layout", () => {
+  const storage = {
+    getItem: (key) =>
+      key === model.KEY
+        ? JSON.stringify({ ...model.defaults(), widths: { chat: 620 } })
+        : null,
+  };
+  const migrated = model.loadWorkspaces(storage);
+  assert.equal(migrated.layouts.edit.widths.chat, 620);
+  assert.equal(migrated.layouts.create.visible.timeline, false);
+  assert.equal(migrated.layouts.sound.activeTab, "inspector");
+  migrated.active = "generate";
+  migrated.layouts.generate.widths.chat = 580;
+  const restored = model.loadWorkspaces({
+    getItem: (key) =>
+      key === model.WORKSPACES_KEY ? JSON.stringify(migrated) : null,
+  });
+  assert.equal(restored.active, "generate");
+  assert.equal(restored.layouts.generate.widths.chat, 580);
+  assert.equal(restored.layouts.create.widths.chat, 460);
+});

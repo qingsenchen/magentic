@@ -20,7 +20,7 @@ flowchart LR
 - `studio/render.py`：归一化分辨率与帧率、裁切、音轨静音或补齐、拼接，以及对白延迟 / 增益 / 混音。
 - `studio/static/`：原生 HTML / CSS / JavaScript 工作台，无构建步骤。
 
-SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本，避免网页覆盖刚生成的结果。生成中镜头锁定生成参数，其他镜头仍可编辑；候选采用通过单独事务更新引用，生成完成不会覆盖已采用版本。导出在提交时保存媒体与裁切快照，之后编辑时间线不会改变已提交导出的内容。
+SQLite 中每个项目保存故事镜头、故事结构、独立剪辑顺序及 revision，见 [工作区架构](workspaces.md)；写入需要匹配版本，避免网页覆盖刚生成的结果。生成中镜头锁定生成参数，其他镜头仍可编辑；候选采用通过单独事务更新引用，生成完成不会覆盖已采用版本。导出在提交时保存媒体与裁切快照，之后编辑时间线不会改变已提交导出的内容。
 
 ## 接口
 
@@ -29,7 +29,7 @@ SQLite 中每个项目保存场景列表及 revision；写入需要匹配版本�
 | GET | `/api/health` | 存活与后端类型 |
 | GET | `/api/state?project=<id>` | 项目、镜头、队列 |
 | POST | `/api/projects` | 新建项目，JSON `{name}` |
-| PUT | `/api/projects/<id>` | 保存 `{name,revision,scenes}` |
+| PUT | `/api/projects/<id>` | 保存 `{name,revision,scenes,story,timeline_order}` |
 | POST | `/api/projects/<id>/generate` | 入队 `{scene_ids:[...]}` |
 | POST | `/api/projects/<id>/scenes/<scene>/adopt` | 采用候选 `{media_id,revision}` |
 | POST | `/api/projects/<id>/export` | 快照并导出 `{}` |

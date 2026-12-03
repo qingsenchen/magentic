@@ -12,8 +12,8 @@ window.StudioWorkspaceLayout = (() => {
     chat: el("aiPanel"),
   };
   const names = {
-    library: "分镜列表",
-    editor: "预览与时间线",
+    library: "故事与素材",
+    editor: "主工作区",
     inspector: "片段设置",
     chat: "AI 对话",
   };
@@ -23,12 +23,16 @@ window.StudioWorkspaceLayout = (() => {
   try {
     storage = window.localStorage;
   } catch {}
-  let state = model.load(storage),
+  let workspaces = model.loadWorkspaces(storage);
+  let mode = workspaces.active;
+  let state = workspaces.layouts[mode],
     drag = null;
   const handles = { chat: el("chatResizer") };
   function save() {
     try {
-      storage.setItem(model.KEY, JSON.stringify(state));
+      workspaces.layouts[mode] = state;
+      workspaces.active = mode;
+      storage.setItem(model.WORKSPACES_KEY, JSON.stringify(workspaces));
       el("layoutSaveStatus").textContent = "布局已自动保存到此浏览器";
     } catch {
       el("layoutSaveStatus").textContent = "浏览器无法保存布局";
@@ -36,18 +40,44 @@ window.StudioWorkspaceLayout = (() => {
   }
   function effective() {
     if (state.focused && state.visible.chat) return ["chat"];
+    const activeDock = state.visible[state.activeTab]
+      ? state.activeTab
+      : state.visible.chat
+        ? "chat"
+        : "inspector";
     return state.order.filter(
       (id) =>
         id === "editor" ||
         (state.visible[id] &&
-          !(id === "library" && innerWidth <= 1100 && innerWidth > 760)),
+          (!state.docked ||
+            !["chat", "inspector"].includes(id) ||
+            id === activeDock)),
     );
   }
+
   function render() {
     const ids = effective(),
       mobile = innerWidth <= 760,
       focus = state.focused && state.visible.chat;
     workspace.classList.add("dynamic-layout");
+    document.body.dataset.workmode = mode;
+    workspace.classList.toggle("dock-grouped", state.docked);
+    workspace.dataset.libraryTab = state.libraryTab;
+    el("dockTabs").hidden = !state.docked || focus;
+    document.querySelectorAll("[data-dock-tab]").forEach((button) => {
+      button.classList.toggle("selected", ids.includes(button.dataset.dockTab));
+      button.setAttribute(
+        "aria-pressed",
+        String(ids.includes(button.dataset.dockTab)),
+      );
+    });
+    document.querySelectorAll("[data-workspace]").forEach((button) => {
+      button.classList.toggle("selected", button.dataset.workspace === mode);
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.workspace === mode),
+      );
+    });
     workspace.classList.toggle("chat-hidden", !state.visible.chat);
     workspace.classList.toggle("chat-focused", focus);
     workspace.classList.remove("chat-with-inspector");
@@ -121,6 +151,11 @@ window.StudioWorkspaceLayout = (() => {
       String(Math.min(800, maxTimeline)),
     );
     syncSettings();
+    window.dispatchEvent(
+      new CustomEvent("workspace-layout", {
+        detail: { mode, libraryTab: state.libraryTab, docked: state.docked },
+      }),
+    );
   }
   function update(change) {
     change(state);
@@ -131,13 +166,19 @@ window.StudioWorkspaceLayout = (() => {
   function toggle(open) {
     update((s) => {
       s.visible.chat = open;
-      if (!open) s.visible.inspector = true;
+      if (open) s.activeTab = "chat";
+      if (!open) {
+        s.visible.inspector = true;
+        s.focused = false;
+        s.activeTab = "inspector";
+      }
     });
   }
   function setFocus(value) {
     update((s) => {
       s.focused = value;
       s.visible.chat = true;
+      s.activeTab = "chat";
     });
     el("chatInput").focus({ preventScroll: true });
   }
@@ -151,6 +192,7 @@ window.StudioWorkspaceLayout = (() => {
     for (const id of ["preview", "timeline"])
       el(`layout-${id}`).checked = state.visible[id];
     el("layoutTimelinePosition").value = state.timelinePosition;
+    el("layoutDocked").checked = state.docked;
   }
   function resize(id, delta, initial) {
     if (id === "timeline")
@@ -279,6 +321,8 @@ window.StudioWorkspaceLayout = (() => {
     if (id)
       update((s) => {
         s.visible[id] = event.target.checked;
+        if (event.target.checked && ["chat", "inspector"].includes(id))
+          s.activeTab = id;
       });
   };
   for (const id of ["preview", "timeline"])
@@ -293,7 +337,7 @@ window.StudioWorkspaceLayout = (() => {
       s.timelinePosition = el("layoutTimelinePosition").value;
     });
   el("resetLayout").onclick = () => {
-    state = model.defaults();
+    state = model.modeDefault(mode);
     render();
     save();
   };
@@ -302,6 +346,7 @@ window.StudioWorkspaceLayout = (() => {
     if (!preset) return;
     update((s) => {
       s.focused = preset === "chat";
+      s.activeTab = preset === "edit" ? "inspector" : "chat";
       s.visible.chat = preset !== "edit";
       s.visible.inspector = preset === "edit";
       s.visible.library = true;
@@ -313,11 +358,13 @@ window.StudioWorkspaceLayout = (() => {
   el("focusChat").onclick = () => setFocus(!state.focused);
   el("chatInspector").onclick = () =>
     update((s) => {
-      s.visible.inspector = !s.visible.inspector;
+      s.visible.inspector = true;
+      s.activeTab = s.activeTab === "inspector" ? "chat" : "inspector";
     });
   window.addEventListener("workspace-inspector", () =>
     update((s) => {
       s.visible.inspector = true;
+      s.activeTab = "inspector";
       s.focused = false;
     }),
   );
@@ -330,7 +377,97 @@ window.StudioWorkspaceLayout = (() => {
     )
       setFocus(false);
   });
+  function setMode(next) {
+    if (!model.MODES.includes(next) || next === mode) return;
+    workspaces.layouts[mode] = state;
+    mode = next;
+    state = workspaces.layouts[mode];
+    render();
+    save();
+    if (mode === "sound")
+      window.dispatchEvent(new Event("workspace-audio-mode"));
+    else window.dispatchEvent(new Event("workspace-video-mode"));
+  }
+  function setLibraryTab(tab) {
+    if (!["story", "media"].includes(tab)) return;
+    update((s) => {
+      s.libraryTab = tab;
+      s.visible.library = true;
+    });
+  }
+  el("workspaceModes").onclick = (event) => {
+    const button = event.target.closest("[data-workspace]");
+    if (button) setMode(button.dataset.workspace);
+  };
+  el("dockTabs").onclick = (event) => {
+    const button = event.target.closest("[data-dock-tab]");
+    if (button)
+      update((s) => {
+        s.visible[button.dataset.dockTab] = true;
+        s.activeTab = button.dataset.dockTab;
+        s.focused = false;
+      });
+  };
+  el("layoutDocked").onchange = () =>
+    update((s) => {
+      s.docked = el("layoutDocked").checked;
+    });
+  // Panel drag MIME is distinct from media/reference drags.
+  const PANEL_MIME = "application/x-shapemove-panel";
+  for (const [id, node] of Object.entries(nodes)) {
+    const heading =
+      node.querySelector(".panel-title") ||
+      node.querySelector(".preview-heading");
+    heading.draggable = true;
+    heading.title = "拖动标题交换面板位置，拖到右侧标签合并 AI 与属性";
+    heading.addEventListener("dragstart", (event) => {
+      if (event.target.closest("button,input,select")) {
+        event.preventDefault();
+        return;
+      }
+      event.dataTransfer.setData(PANEL_MIME, id);
+      event.dataTransfer.effectAllowed = "move";
+    });
+    heading.addEventListener("dragover", (event) => {
+      if ([...event.dataTransfer.types].includes(PANEL_MIME))
+        event.preventDefault();
+    });
+    heading.addEventListener("drop", (event) => {
+      const source = event.dataTransfer.getData(PANEL_MIME);
+      if (!nodes[source] || source === id) return;
+      event.preventDefault();
+      update((s) => {
+        const from = s.order.indexOf(source),
+          to = s.order.indexOf(id);
+        [s.order[from], s.order[to]] = [s.order[to], s.order[from]];
+        if (["chat", "inspector"].includes(source) && id === "library")
+          s.docked = false;
+      });
+    });
+  }
+  el("dockTabs").addEventListener("dragover", (event) => {
+    if ([...event.dataTransfer.types].includes(PANEL_MIME))
+      event.preventDefault();
+  });
+  el("dockTabs").addEventListener("drop", (event) => {
+    const source = event.dataTransfer.getData(PANEL_MIME);
+    if (!["chat", "inspector"].includes(source)) return;
+    event.preventDefault();
+    update((s) => {
+      s.docked = true;
+      s.activeTab = source;
+      s.visible[source] = true;
+    });
+  });
   window.addEventListener("resize", render);
   render();
-  return { toggle, setFocus };
+  if (mode === "sound") window.dispatchEvent(new Event("workspace-audio-mode"));
+  return {
+    toggle,
+    setFocus,
+    setMode,
+    setLibraryTab,
+    getMode: () => mode,
+    getState: () => structuredClone(state),
+  };
 })();

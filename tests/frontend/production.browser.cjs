@@ -138,7 +138,7 @@ const http = require("node:http"),
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8195");
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
     await page.click("#openIdea");
     await page.fill("#filmIdea", "狐狸偷面包的温暖小故事");
     await page.selectOption("#filmDuration", "15");
@@ -150,7 +150,7 @@ const http = require("node:http"),
     if ((await page.locator(".scene-item").count()) !== 3)
       throw Error("project changed before approval");
     await page.click("[data-approval-open]");
-    await page.waitForSelector(".story-structure");
+    await page.waitForSelector("#planContent .story-structure");
     await page
       .locator(".plan-overview [data-plan-field=title]")
       .fill("面包的秘密 · 用户确认");

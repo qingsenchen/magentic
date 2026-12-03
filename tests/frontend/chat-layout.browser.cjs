@@ -41,7 +41,8 @@ const root = path.resolve(__dirname, "../..");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("http://127.0.0.1:8196");
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
+    await page.click("#storyLibraryTab");
     const panel = page.locator("#aiPanel");
     const initial = await panel.boundingBox();
     if (initial.width < 450)
@@ -56,7 +57,7 @@ const root = path.resolve(__dirname, "../..");
     if (resized.width < initial.width + 100)
       throw Error("pointer resize failed");
     await page.reload();
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
     if (Math.abs((await panel.boundingBox()).width - resized.width) > 2)
       throw Error("width not persisted");
     await handle.focus();
@@ -72,7 +73,7 @@ const root = path.resolve(__dirname, "../..");
     await page.click("#chatInspector");
     if (!(await page.locator(".inspector").isVisible()))
       throw Error("inspector toggle failed");
-    await page.click("#chatInspector");
+    await page.click('[data-dock-tab="chat"]');
     if (await page.locator(".inspector").isVisible())
       throw Error("inspector did not hide");
     await page.click("#focusChat");

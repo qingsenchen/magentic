@@ -9,7 +9,7 @@ import hashlib
 import json
 import time
 
-from . import audio
+from . import audio, editorial
 
 MAX_SHOTS = 12
 
@@ -45,7 +45,7 @@ def fingerprint(project):
         for c in project["audio_clips"]
     ]
     return hashlib.sha256(
-        json.dumps([project["name"], scenes, clips], sort_keys=True).encode()
+        json.dumps([project["name"], project.get('story', {}), project.get('timeline_order'), scenes, clips], sort_keys=True).encode()
     ).hexdigest()
 
 
@@ -303,13 +303,17 @@ class ProductionService:
             )
         if plan["mode"] == "replace":
             p["scenes"], p["audio_clips"] = [], []
-        offset = sum(s["trim_end"] - s["trim_start"] for s in p["scenes"])
+            p['timeline_order'] = []
+        offset = sum(s["trim_end"] - s["trim_start"] for s in editorial.cut_scenes(p))
+        p['story'] = dict(summary=plan['summary'], **plan['story'])
         scenes, clips = [], []
         for shot in plan["shots"]:
             prompt = shot["prompt"] + ("\n镜头语言：" + shot["camera"] if shot["camera"] else "")
             scene = self.app.new_scene(shot["title"], prompt)
+            scene.update(camera=shot['camera'], purpose=shot['purpose'])
             # Dialogue owns the voice, while the video may keep ambient sound.
             p["scenes"].append(scene)
+            p['timeline_order'].append(scene['id'])
             scenes.append(scene["id"])
             if shot["dialogue"]:
                 clip = dict(

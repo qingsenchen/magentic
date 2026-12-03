@@ -4,6 +4,9 @@
 (() => {
   const el = (id) => document.getElementById(id);
   const dialog = el("candidatesDialog");
+  const dock = el("candidateDock");
+  const inlineNodes = [...dialog.children].slice(2);
+  let inline = false;
   let sceneId = null,
     projectId = null,
     signature = "",
@@ -39,7 +42,18 @@
   function render() {
     const current = scene();
     if (!current || context().projectId !== projectId) {
-      dialog.close();
+      if (dialog.open) dialog.close();
+      if (inline) {
+        el("candidateList").replaceChildren();
+        el("candidatesSummary").textContent = "先在故事中添加镜头";
+        players().forEach((p) => {
+          p.pause();
+          p.removeAttribute("src");
+          p.load();
+          p.hidden = true;
+        });
+        el("generateCandidate").disabled = true;
+      }
       return;
     }
     const values = takes();
@@ -98,7 +112,7 @@
     // Reset both slots so reopening starts with the adopted and newest takes.
     for (const slot of ["A", "B"]) el(`candidate${slot}`).replaceChildren();
     el("candidateNotice").textContent = "";
-    dialog.showModal();
+    if (!inline) dialog.showModal();
     render();
   };
   for (const slot of ["A", "B"])
@@ -168,6 +182,29 @@
     el("openCandidates").disabled = !selected;
     el("openCandidates").textContent =
       `候选与对比 · ${selected?.candidates?.length || 0}`;
-    if (dialog.open) render();
+    if (inline) {
+      sceneId = current.selected;
+      projectId = current.projectId;
+    }
+    if (dialog.open || inline) render();
   });
+  function setMode(mode) {
+    const next = mode === "generate";
+    if (next === inline) return;
+    players().forEach((p) => p.pause());
+    if (dialog.open) dialog.close();
+    inline = next;
+    for (const node of inlineNodes) (inline ? dock : dialog).append(node);
+    signature = "";
+    if (inline) {
+      const current = context();
+      sceneId = current.selected;
+      projectId = current.projectId;
+      if (sceneId) render();
+    }
+  }
+  window.StudioCandidates = {
+    setMode,
+    open: () => el("openCandidates").click(),
+  };
 })();

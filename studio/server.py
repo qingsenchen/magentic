@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates
+from . import model_config, agent, audio, candidates, editorial
 from .providers import generate_command
 from .render import inspect
 
@@ -64,12 +64,15 @@ def project(con, identity):
     result = dict(row)
     result['scenes'] = json.loads(result.pop('scenes_json'))
     result['audio_clips'] = json.loads(result.pop('audio_json', '[]'))
+    editorial.hydrate(result)
     return result
 
 
 def save_project(con, value):
-    con.execute('UPDATE projects SET name=?,scenes_json=?,revision=revision+1,updated=? WHERE id=?',
-                (value['name'], json.dumps(value['scenes'], ensure_ascii=False), time.time(), value['id']))
+    con.execute('UPDATE projects SET name=?,scenes_json=?,story_json=?,timeline_json=?,revision=revision+1,updated=? WHERE id=?',
+                (value['name'], json.dumps(value['scenes'], ensure_ascii=False),
+                 json.dumps(value.get('story', {}), ensure_ascii=False),
+                 json.dumps(value.get('timeline_order', [s['id'] for s in value['scenes']])), time.time(), value['id']))
 
 
 def update_project(con, identity, body):
@@ -82,6 +85,15 @@ def update_project(con, identity, body):
     scenes = validate_scenes(con, identity, body.get('scenes'))
     current = {s['id']: s for s in p['scenes']}
     incoming = {s['id']: s for s in scenes}
+    if 'timeline_order' in body:
+        order = body['timeline_order']
+        if isinstance(order, list):
+            order = [sid for sid in order if not isinstance(sid, str) or sid not in current or sid in incoming]
+        order = editorial.validate_order(order, scenes)
+    else:
+        order = [sid for sid in p['timeline_order'] if sid in incoming]
+        order += [s['id'] for s in scenes if s['id'] not in current]
+    story = editorial.validate_story(body.get('story', p['story']))
     active = con.execute("SELECT scene_id FROM jobs WHERE project_id=? AND kind='generate' AND status IN ('queued','running')", (identity,))
     for row in active:
         sid = row['scene_id']
@@ -91,7 +103,7 @@ def update_project(con, identity, body):
         clips = audio.validate(con, identity, body['audio_clips'])
         if clips != p['audio_clips']:
             audio.save(sys.modules[__name__], con, identity, p['revision'], clips, bump=False)
-    p.update(name=name, scenes=scenes)
+    p.update(name=name, scenes=scenes, story=story, timeline_order=order)
     save_project(con, p)
 
 
@@ -125,6 +137,7 @@ def initialize():
         ''')
         model_config.initialize(con)
         audio.initialize(con)
+        editorial.initialize(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -188,6 +201,11 @@ def validate_scenes(con, identity, scenes):
         seen.add(sid)
         clean.append(dict(id=sid, title=title, prompt=prompt, seed=seed, steps=steps, media_id=mid or None,
                           trim_start=start, trim_end=end, muted=item.get('muted', False)))
+        for key, limit in (('chapter', 100), ('purpose', 1000), ('camera', 1000)):
+            value = item.get(key, '')
+            if not isinstance(value, str) or len(value) > limit:
+                raise APIError(400, f'分镜 {key} 最多 {limit} 字')
+            clean[-1][key] = value.strip()
     return clean
 
 
@@ -208,12 +226,13 @@ def enqueue(identity, requested, export=False, connection=None):
     with (contextlib.nullcontext(connection) if connection is not None else db()) as con:
         p = project(con, identity)
         if export:
-            if not p['scenes'] or any(not s['media_id'] for s in p['scenes']):
-                raise APIError(400, '请先生成所有分镜，再导出整片')
+            cut = editorial.cut_scenes(p)
+            if not cut or any(not s['media_id'] for s in cut):
+                raise APIError(400, '请先将素材加入剪辑，并完成剪辑中所有镜头的生成')
             if con.execute("SELECT 1 FROM jobs WHERE project_id=? AND kind='export' AND status IN ('queued','running')", (identity,)).fetchone():
                 raise APIError(409, '整片正在导出，请稍候')
             snapshot = []
-            for s in p['scenes']:
+            for s in cut:
                 m = con.execute('SELECT * FROM media WHERE id=?', (s['media_id'],)).fetchone()
                 if not m or not Path(m['path']).is_file():
                     raise APIError(400, '素材文件缺失，请重新生成对应分镜')
@@ -235,6 +254,9 @@ def enqueue(identity, requested, export=False, connection=None):
                 if con.execute("SELECT 1 FROM jobs WHERE project_id=? AND scene_id=? AND status IN ('queued','running')", (identity, s['id'])).fetchone():
                     continue
                 snapshot = {k: s[k] for k in ('id', 'title', 'prompt', 'seed', 'steps')}
+                camera = s.get('camera', '')
+                if camera and camera not in snapshot['prompt']:
+                    snapshot['prompt'] += '\n镜头语言：' + camera
                 snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**64))
                 entries.append((s['id'], 'generate', snapshot))
             if wanted - {s['id'] for s in p['scenes']}:
@@ -461,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -613,6 +635,7 @@ class Handler(BaseHTTPRequestHandler):
                 con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?,?)',
                             (mid, identity, scene['id'], str(dest), str(thumb) if thumb else None, duration, '__import__', ''))
                 p['scenes'].append(scene)
+                p['timeline_order'].append(scene['id'])
                 save_project(con, p)
             return self.json_response(state(identity), 201)
         except BaseException:

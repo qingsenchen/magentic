@@ -16,20 +16,24 @@ TEXT = {'type': 'string'}
 ID = {'type': 'string', 'description': '使用 get_project 返回的分镜 ID'}
 REV = {'type': 'integer', 'description': '最近 get_project 返回的 revision；版本冲突时重新读取再决定'}
 TOOLS = [
-    function('get_project', '读取当前项目的分镜、原片时长、裁切、静音和任务状态。'),
+    function('get_project', '读取当前项目故事结构、叙事镜头、独立剪辑顺序 timeline_order、原片时长、裁切和静音。'),
     function('rename_project', '修改当前项目名称。', {'name': TEXT, 'revision': REV}, ['name', 'revision']),
     function('add_scene', '向时间线追加一个分镜。', {'title': TEXT, 'prompt': TEXT, 'revision': REV}, ['title', 'prompt', 'revision']),
     function('update_scene', '修改分镜提示词、名称、种子、步数、入点出点或静音；仅填写需要修改的字段。时间以秒为单位，按24fps对齐。',
              {'scene_id': ID, 'revision': REV, 'title': TEXT, 'prompt': TEXT, 'seed': TEXT,
               'steps': {'type': 'integer'}, 'trim_start': {'type': 'number'}, 'trim_end': {'type': 'number'},
-              'muted': {'type': 'boolean'}}, ['scene_id', 'revision']),
+              'chapter': TEXT, 'purpose': TEXT, 'camera': TEXT, 'muted': {'type': 'boolean'}}, ['scene_id', 'revision']),
     function('duplicate_scene', '复制分镜描述与生成参数为一个新的待生成分镜，不复用原片。', {'scene_id': ID, 'revision': REV}, ['scene_id', 'revision']),
-    function('delete_scene', '从时间线删除分镜，历史视频仍保留；只在用户要求删除时调用。', {'scene_id': ID, 'revision': REV}, ['scene_id', 'revision']),
-    function('reorder_scenes', '按完整的分镜ID列表重排时间线，必须包含当前全部分镜各一次。',
+    function('delete_scene', '删除故事镜头并从剪辑移除，历史视频仍保留；仅移出剪辑请用 set_timeline。只在用户明确要求删除镜头时调用。', {'scene_id': ID, 'revision': REV}, ['scene_id', 'revision']),
+    function('reorder_scenes', '按完整的分镜ID列表重排时间线，不改变故事镜头顺序；必须包含当前全部分镜各一次。',
              {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
+    function('set_timeline', '设置剪辑顺序，可省略暂不采用的镜头，不会删除故事镜头。',
+             {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
+    function('update_story', '编辑故事概述、开场、伏笔、反转与回收。',
+             {'summary': TEXT, 'hook': TEXT, 'setup': TEXT, 'twist': TEXT, 'payoff': TEXT, 'revision': REV}, ['revision']),
     function('generate_scenes', '将指定分镜加入视频生成队列；仅在用户要求生成时调用。成功入队不代表视频已完成。',
              {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
-    function('export_video', '按当前时间线裁切、静音和顺序导出整片，所有分镜需有有效素材。仅在用户要求导出时调用。', {'revision': REV}, ['revision']),
+    function('export_video', '按 timeline_order 内的镜头、裁切和静音导出整片，剪辑中的镜头需有有效素材。仅在用户要求导出时调用。', {'revision': REV}, ['revision']),
     function('list_jobs', '查看当前项目生成或导出任务，完成后提供下载链接。'),
     function('cancel_job', '移除当前项目尚未开始的排队任务。', {'job_id': TEXT}, ['job_id']),
     function('preview_scene', '让用户的预览监视器选中某个分镜。', {'scene_id': ID}, ['scene_id']),
@@ -80,23 +84,30 @@ def execute(app, identity, name, args):
         if name == 'rename_project':
             p['name'] = args['name']
         elif name == 'add_scene':
-            p['scenes'].append(app.new_scene(args['title'], args['prompt']))
+            scene = app.new_scene(args['title'], args['prompt'])
+            p['scenes'].append(scene)
+            p['timeline_order'].append(scene['id'])
+        elif name == 'update_story':
+            p['story'].update({k: v for k, v in args.items() if k != 'revision'})
+        elif name == 'set_timeline':
+            p['timeline_order'] = args['scene_ids']
         elif name == 'reorder_scenes':
             ids = args['scene_ids']
             if len(ids) != len(p['scenes']) or set(ids) != {s['id'] for s in p['scenes']}:
                 raise ValueError('排序必须包含全部分镜且无重复')
-            index = {s['id']: s for s in p['scenes']}
-            p['scenes'] = [index[sid] for sid in ids]
+            p['timeline_order'] = ids
         else:
             scene = next((s for s in p['scenes'] if s['id'] == args['scene_id']), None)
             if scene is None:
                 raise ValueError('当前项目中无此分镜')
             if name == 'delete_scene':
                 p['scenes'].remove(scene)
+                p['timeline_order'] = [sid for sid in p['timeline_order'] if sid != scene['id']]
             elif name == 'duplicate_scene':
                 copy = app.new_scene(scene['title'][:90] + ' 副本', scene['prompt'])
                 copy.update(seed=scene['seed'], steps=scene['steps'])
                 p['scenes'].insert(p['scenes'].index(scene) + 1, copy)
+                p['timeline_order'].append(copy['id'])
             elif name == 'update_scene':
                 scene.update({k: v for k, v in args.items() if k not in ('scene_id', 'revision')})
         app.update_project(con, identity, p)

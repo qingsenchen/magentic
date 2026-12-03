@@ -15,11 +15,12 @@ const labels = {queued:'排队中',running:'生成中',complete:'已完成',fail
 const mediaURL = id => `/media/${id}`;
 const minute = seconds => `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(Math.floor(seconds % 60)).padStart(2,'0')}`;
 const clipLength = s => (s.trim_end ?? 5) - (s.trim_start ?? 0);
+const cutScenes = () => (project?.timeline_order || project?.scenes.map(s=>s.id) || []).map(id=>project.scenes.find(s=>s.id===id)).filter(Boolean);
 const current = () => project?.scenes.find(s => s.id === selected);
 const activeJob = sid => jobs.find(j => j.project_id === project.id && j.scene_id === sid && ['queued','running'].includes(j.status));
 const relevantJob = sid => jobs.find(j => j.project_id === project.id && j.scene_id === sid);
 const cleanAudio = p => (p.audio_clips || []).map(({asset,...c}) => c);
-const editable = p => JSON.stringify({audio_clips:cleanAudio(p),name:p.name,scenes:p.scenes.map(s => ({id:s.id,title:s.title,prompt:s.prompt,seed:s.seed,steps:s.steps,trim_start:s.trim_start,trim_end:s.trim_end,muted:s.muted}))});
+const editable = p => JSON.stringify({audio_clips:cleanAudio(p),name:p.name,story:p.story,timeline_order:p.timeline_order,scenes:p.scenes.map(s => ({id:s.id,title:s.title,prompt:s.prompt,seed:s.seed,steps:s.steps,trim_start:s.trim_start,trim_end:s.trim_end,muted:s.muted,chapter:s.chapter||'',purpose:s.purpose||'',camera:s.camera||''}))});
 
 async function api(path, body, method = 'POST') {
   const options = body === undefined ? {} : {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
@@ -117,18 +118,20 @@ function renderLists() {
   const done = project.scenes.filter(s => status(s).key === 'complete').length;
   $('sceneCount').textContent = project.scenes.length;
   $('readyCount').textContent = `${done} 已完成`;
-  $('durationLabel').textContent = minute(project.scenes.reduce((sum,s)=>sum+clipLength(s),0));
+  $('durationLabel').textContent = minute(cutScenes().reduce((sum,s)=>sum+clipLength(s),0));
   $('sceneList').innerHTML = project.scenes.length ? project.scenes.map((s,i) => {
     const st = status(s);
-    return `<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" title="拖入 AI 对话框引用此分镜" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${s.candidates?.length || 0} 候选</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
+    const chapter = i===0 || s.chapter!==project.scenes[i-1].chapter ? `<div class="story-chapter">${escapeHTML(s.chapter || '镜头计划')}</div>` : '';
+    return `${chapter}<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" title="拖入 AI 对话框引用此分镜" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${s.candidates?.length || 0} 候选</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
   }).join('') : '<div class="no-scenes">时间线还是空的。<br>添加第一镜，开始你的故事。</div>';
-  $('timeline').innerHTML = project.scenes.map((s,i) => {
+  const cut = cutScenes();
+  $('timeline').innerHTML = cut.map((s,i) => {
     const st = status(s);
     return `<button class="timeline-clip ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" aria-label="分镜 ${i+1}：${escapeHTML(s.title)}，${st.text}">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" draggable="false">`:`<span class="clip-placeholder">${icon('film')}</span>`}<span class="clip-status">${st.text}</span><span class="clip-name"><strong>${String(i+1).padStart(2,'0')} ${escapeHTML(s.title)}</strong><span>${clipLength(s).toFixed(2)}s</span></span></button>`;
   }).join('');
-  document.querySelectorAll('.timeline-clip').forEach((el,i)=>{el.style.width=`${clipLength(project.scenes[i])*40}px`;});
-  $('ruler').innerHTML = project.scenes.map((s,i) => `<span>${minute(project.scenes.slice(0,i).reduce((sum,c)=>sum+clipLength(c),0))}</span>`).join('');
-  $('ruler').querySelectorAll('span').forEach((el,i)=>{el.style.minWidth=`${clipLength(project.scenes[i])*40}px`;});
+  document.querySelectorAll('.timeline-clip').forEach((el,i)=>{el.style.width=`${clipLength(cut[i])*40}px`;});
+  $('ruler').innerHTML = cut.map((s,i) => `<span>${minute(cut.slice(0,i).reduce((sum,c)=>sum+clipLength(c),0))}</span>`).join('');
+  $('ruler').querySelectorAll('span').forEach((el,i)=>{el.style.minWidth=`${clipLength(cut[i])*40}px`;});
   const queued = jobs.filter(j => j.status === 'queued').length;
   const running = jobs.find(j => j.status === 'running');
   $('queueSummary').textContent = running ? `${running.kind==='export'?'整片导出中':running.kind==='speech'?'对白生成中':'分镜生成中'}${queued?` · ${queued} 项排队`:''}` : queued ? `${queued} 项排队` : '准备就绪';
@@ -138,8 +141,8 @@ function renderControls() {
   const scene = current(), busy = !!scene && !!activeJob(scene.id);
   for (const id of ['sceneTitle','scenePrompt','sceneSeed','sceneSteps','deleteScene','trimStart','trimEnd','sceneMuted']) $(id).disabled = !scene || busy;
   $('duplicateScene').disabled = !scene;
-  $('moveLeft').disabled = !scene || project.scenes.indexOf(scene) === 0;
-  $('moveRight').disabled = !scene || project.scenes.indexOf(scene) === project.scenes.length - 1;
+  $('moveLeft').disabled = !scene || project.timeline_order.indexOf(scene?.id) <= 0;
+  $('moveRight').disabled = !scene || project.timeline_order.indexOf(scene?.id)<0 || project.timeline_order.indexOf(scene?.id) === project.timeline_order.length - 1;
   $('promptCount').textContent = `${scene?.prompt.length || 0} 字`;
   $('sourceDuration').textContent = `原片 ${Number(scene?.media?.duration || 5).toFixed(2)} 秒`;
   $('clipDuration').textContent = `${scene ? clipLength(scene).toFixed(2) : 0} 秒`;
@@ -151,9 +154,9 @@ function renderControls() {
   const hasWork = project.scenes.some(s => !activeJob(s.id) && status(s).key !== 'complete');
   $('generateAll').disabled = !hasWork;
   const exporting = jobs.some(j => j.project_id === project.id && j.kind === 'export' && ['queued','running'].includes(j.status));
-  $('exportProject').disabled = !project.scenes.length || project.scenes.some(s => !s.media_id) || exporting;
+  $('exportProject').disabled = !cutScenes().length || cutScenes().some(s => !s.media_id) || exporting;
   $('exportProject').innerHTML = `${icon('download')}${exporting?'正在导出…':'导出整片'}`;
-  $('playSequence').disabled = !project.scenes.some(s => s.media_id);
+  $('playSequence').disabled = !cutScenes().some(s => s.media_id);
 }
 
 function render() {
@@ -208,14 +211,15 @@ function newScene(prompt = '', title = '') {
 }
 function addScene() {
   if (project.scenes.length >= 100) return toast('每个项目最多 100 个分镜',true);
-  const scene = newScene(); project.scenes.push(scene); selected = scene.id;
+  const scene = newScene(); project.scenes.push(scene); project.timeline_order.push(scene.id); selected = scene.id;
   edit(); render(); $('scenePrompt').focus();
 }
 function moveScene(sid, target) {
   if (agentLocked) return;
-  const index = project.scenes.findIndex(s => s.id === sid);
-  if (index<0 || target<0 || target>=project.scenes.length || index===target) return;
-  const [scene] = project.scenes.splice(index,1); project.scenes.splice(target,0,scene);
+  const order = project.timeline_order;
+  const index = order.indexOf(sid);
+  if (index<0 || target<0 || target>=order.length || index===target) return;
+  const [id] = order.splice(index,1); order.splice(target,0,id);
   edit(); render();
 }
 
@@ -261,25 +265,25 @@ let dragging = null;
 $('timeline').addEventListener('dragstart', e => { const el=e.target.closest('[data-scene]'); if (!el || agentLocked) return; dragging=el.dataset.scene; e.dataTransfer.setData('text/plain',dragging); e.dataTransfer.effectAllowed='copyMove'; sequence=false; });
 $('timeline').addEventListener('dragover', e => { if (!dragging) return; e.preventDefault(); const el=e.target.closest('[data-scene]'); if (el) el.classList.add('drag-over'); });
 $('timeline').addEventListener('dragleave', e => e.target.closest('[data-scene]')?.classList.remove('drag-over'));
-$('timeline').addEventListener('drop', e => { e.preventDefault(); const el=e.target.closest('[data-scene]'); if (el && dragging) moveScene(dragging,project.scenes.findIndex(s=>s.id===el.dataset.scene)); dragging=null; });
+$('timeline').addEventListener('drop', e => { e.preventDefault(); const el=e.target.closest('[data-scene]'); if (el && dragging) moveScene(dragging,project.timeline_order.indexOf(el.dataset.scene)); dragging=null; });
 $('timeline').addEventListener('dragend', () => { dragging=null; document.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over')); });
 $('addScene').onclick = addScene; $('timelineAdd').onclick = addScene;
 for (const [id,key] of [['sceneTitle','title'],['scenePrompt','prompt'],['sceneSeed','seed'],['sceneSteps','steps']]) {
   $(id).addEventListener('input', () => { const scene=current(); if (!scene || activeJob(scene.id)) return; scene[key] = key==='steps'?Number($(id).value):$(id).value; edit(); $('previewTitle').textContent=scene.title; });
 }
 $('projectName').addEventListener('input', () => { project.name=$('projectName').value; edit(); });
-$('moveLeft').onclick = () => moveScene(selected,project.scenes.findIndex(s=>s.id===selected)-1);
-$('moveRight').onclick = () => moveScene(selected,project.scenes.findIndex(s=>s.id===selected)+1);
+$('moveLeft').onclick = () => moveScene(selected,project.timeline_order.indexOf(selected)-1);
+$('moveRight').onclick = () => moveScene(selected,project.timeline_order.indexOf(selected)+1);
 $('duplicateScene').onclick = () => {
   const scene=current(); if (!scene) return;
   if (project.scenes.length>=100) return toast('每个项目最多 100 个分镜',true);
   const copy={...structuredClone(scene),id:crypto.randomUUID(),title:`${scene.title.slice(0,90)} 副本`,media_id:null,media:null,candidates:[],trim_start:0,trim_end:5,muted:false};
-  project.scenes.splice(project.scenes.indexOf(scene)+1,0,copy); selected=copy.id; edit(); render();
+  project.scenes.splice(project.scenes.indexOf(scene)+1,0,copy); project.timeline_order.push(copy.id); selected=copy.id; edit(); render();
 };
 $('deleteScene').onclick = () => {
   const scene=current(); if (!scene || activeJob(scene.id)) return;
   if (!confirm(`删除分镜「${scene.title}」？已生成的视频仍可从任务记录下载。`)) return;
-  const index=project.scenes.indexOf(scene); project.scenes.splice(index,1);
+  const index=project.scenes.indexOf(scene); project.scenes.splice(index,1);project.timeline_order=project.timeline_order.filter(id=>id!==scene.id);
   selected=project.scenes[Math.min(index,project.scenes.length-1)]?.id || null; edit(); render();
 };
 $('generateScene').onclick = action(() => generate([selected]));
@@ -290,15 +294,15 @@ $('exportProject').onclick = action(async () => {
   await refresh(); renderJobs(); $('jobsDialog').showModal();
 });
 $('playSequence').onclick = () => {
-  const first=project.scenes.find(s=>s.media_id);
+  const first=cutScenes().find(s=>s.media_id);
   if (!first) return;
-  if (project.scenes.some(s=>!s.media_id)) toast('顺序预览将跳过尚未生成的镜头。');
+  if (cutScenes().some(s=>!s.media_id)) toast('顺序预览将跳过尚未生成的镜头。');
   sequence=true; selectScene(first.id,true); $('player').currentTime=first.trim_start || 0; $('player').play().catch(err=>toast(err.message,true));
 };
 function advanceSequence() {
   if (!sequence) return;
-  const index=project.scenes.findIndex(s=>s.id===selected);
-  const next=project.scenes.slice(index+1).find(s=>s.media_id);
+  const cut=cutScenes(), index=cut.findIndex(s=>s.id===selected);
+  const next=cut.slice(index+1).find(s=>s.media_id);
   if (next) selectScene(next.id,true); else {sequence=false;toast('顺序预览结束');}
 }
 $('player').addEventListener('ended', advanceSequence);
@@ -311,7 +315,7 @@ $('confirmImport').onclick = () => {
   if (project.scenes.length+parts.length>100) return toast('每个项目最多 100 个分镜',true);
   if (parts.some(p=>p.length>12000)) return toast('每镜描述最多 12000 字',true);
   const added=parts.map(text=>newScene(text,text.split(/[。\n]/)[0].slice(0,20)));
-  project.scenes.push(...added);selected=added[0].id;edit();render();$('textDialog').close();$('scriptText').value='';toast(`已添加 ${parts.length} 个分镜`);
+  project.scenes.push(...added);project.timeline_order.push(...added.map(s=>s.id));selected=added[0].id;edit();render();$('textDialog').close();$('scriptText').value='';toast(`已添加 ${parts.length} 个分镜`);
 };
 $('navJobs').onclick = () => {renderJobs();$('jobsDialog').showModal();};
 $('navScenes').onclick = () => $('sceneList').scrollIntoView({block:'nearest'});
@@ -367,7 +371,7 @@ $('uploadInput').onchange=action(async()=>{
     await persist();toast('正在导入并转换视频，请稍候…');
     const response=await fetch(`/api/projects/${project.id}/upload`,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name),'X-Project-Revision':String(project.revision)},body:file});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'导入失败');
-    if(dirty){toast('导入完成，正在合并编辑内容');const remote=data.project.scenes.at(-1);project.scenes.push(remote);project.revision=data.project.revision;lastServer=structuredClone(data.project);selected=remote.id;edit();render();}
+    if(dirty){toast('导入完成，正在合并编辑内容');const remote=data.project.scenes.at(-1);project.scenes.push(remote);project.timeline_order.push(remote.id);project.revision=data.project.revision;lastServer=structuredClone(data.project);selected=remote.id;edit();render();}
     else {selected=data.project.scenes.at(-1).id;accept(data,true);}
     toast('视频已导入，可设置裁切和静音。');
   } finally {uploading=false;$('uploadVideo').disabled=false;$('uploadInput').value='';}
@@ -382,6 +386,10 @@ function lockWorkspaceControls() {
 }
 window.StudioAgentBridge={
   isLocked(){return agentLocked;},
+  selectScene(id){if(project?.scenes.some(s=>s.id===id))selectScene(id);},
+  editStory(patch){if(agentLocked)return;project.story={...project.story,...patch};edit();},
+  editShot(id,patch){if(agentLocked)return;const shot=project.scenes.find(s=>s.id===id);if(!shot)return;Object.assign(shot,patch);edit();},
+  async includeShot(id,include){if(agentLocked)throw Error('AI 正在处理');if(include&&!project.timeline_order.includes(id))project.timeline_order.push(id);else if(!include)project.timeline_order=project.timeline_order.filter(s=>s!==id);edit();render();await persist();},
   async generateCandidate(sceneId){if(agentLocked)throw Error('AI 正在处理，请稍后生成');await generate([sceneId]);},
   referenceDrag(value){referenceDragging=value;},
   referenceContext(){return {projectId:project?.id,selected,project};},

@@ -39,3 +39,5 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 创作工作流与用户确认扩展见 [制作工作流](docs/production.md)。新增消耗型或删除操作应注册具体摘要与事务内执行器，确保用户确认的对象与实际执行相同。完整浏览器回归为 `tests/frontend/production.browser.cjs`。
 
 工作区布局与对话渲染模块见 [工作区布局](docs/chat-ui.md)。浏览器回归 `tests/frontend/workspace-layout.browser.cjs` 覆盖全部分隔线、面板排序与显隐、时间线位置、刷新及服务重启恢复；`tests/frontend/chat-layout.browser.cjs` 覆盖对话缩放、专注模式与移动端。新增面板布局偏好应通过统一状态模块校验和保存，避免另建互相覆盖的 localStorage 字段；纯文本格式化规则变更应同时验证 HTML 转义。
+
+工作区视图、故事与剪辑的边界见 [专业工作区](docs/workspaces.md)。`tests/frontend/workspaces.browser.cjs` 覆盖四个工作区、独立布局、停靠、源预览隔离与故事 / 剪辑独立操作。新增媒体或导出逻辑应通过 `editorial.cut_scenes` 读取实际剪辑，不能直接把全部故事镜头视为成片。

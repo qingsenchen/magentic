@@ -79,7 +79,7 @@ const base = "http://127.0.0.1:8198";
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
     await page.click("#openCandidates");
     if ((await page.locator(".candidate-card").count()) !== 2)
       throw Error("missing history");
@@ -114,7 +114,7 @@ const base = "http://127.0.0.1:8198";
       throw Error("adoption failed");
     await page.locator("#candidatesDialog .close-dialog").click();
     await page.reload();
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
     if (!(await page.locator("#player").getAttribute("src")).endsWith(second))
       throw Error("adoption not restored");
     await page.click("#openCandidates");

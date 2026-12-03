@@ -122,11 +122,13 @@ const root = path.resolve(__dirname, "../..");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8194");
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
+    await page.click("#storyLibraryTab");
     await page.click("#addDialogue");
     await page.fill("#dialogueTitle", "角色 A · 旁白");
     await page.fill("#dialogueText", "让城市在清晨醒来。");
     await page.waitForTimeout(900);
+    await page.click('[data-dock-tab="chat"]');
     const drop = page.locator("#chatInput");
     await page.locator(".scene-item").nth(1).dragTo(drop);
     await page.waitForFunction(

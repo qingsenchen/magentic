@@ -46,7 +46,8 @@ const root = path.resolve(__dirname, "../..");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8197");
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
+    await page.click("#storyLibraryTab");
     async function resize(selector, dx, dy) {
       const box = await page.locator(selector).boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -71,6 +72,7 @@ const root = path.resolve(__dirname, "../..");
     if (widths.library < 250 || widths.chat < 490 || widths.timeline < 390)
       throw Error("splitters failed " + JSON.stringify(widths));
     await page.click("#openLayout");
+    await page.locator("#layoutDocked").uncheck();
     await page.locator("[data-layout-visible=inspector]").check();
     await page.locator('[data-layout-move=chat][data-direction="-1"]').click();
     await page.locator('[data-layout-move=chat][data-direction="-1"]').click();
@@ -78,10 +80,10 @@ const root = path.resolve(__dirname, "../..");
     await page.locator("#layoutDialog .close-dialog").last().click();
     await resize("#inspectorResizer", -40, 0);
     const saved = await page.evaluate(() =>
-      localStorage.getItem("shapemove-workspace-layout-v1"),
+      localStorage.getItem("shapemove-workspaces-v2"),
     );
     await page.reload();
-    await page.waitForSelector(".scene-item");
+    await page.waitForSelector(".scene-item", { state: "attached" });
     const positions = await page.evaluate(() => ({
       chat: document.getElementById("aiPanel").getBoundingClientRect().x,
       editor: document.querySelector(".editor").getBoundingClientRect().x,
@@ -101,7 +103,7 @@ const root = path.resolve(__dirname, "../..");
     if (
       saved !==
       (await page.evaluate(() =>
-        localStorage.getItem("shapemove-workspace-layout-v1"),
+        localStorage.getItem("shapemove-workspaces-v2"),
       ))
     )
       throw Error("restore mutated preferences");

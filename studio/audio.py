@@ -150,7 +150,8 @@ def waveform(path):
 
 def export_snapshot(app, con, project):
     result = []
-    video_duration = sum(s['trim_end'] - s['trim_start'] for s in project['scenes'])
+    from .editorial import cut_scenes
+    video_duration = sum(s['trim_end'] - s['trim_start'] for s in cut_scenes(project))
     for clip in project['audio_clips']:
         if clip['muted']:
             continue
