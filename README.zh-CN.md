@@ -121,7 +121,7 @@ ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模�
 
 点击顶栏「模型配置」，添加供应商，填写 Base URL、所需的 API Key 和实际模型名，再设置默认 Agent 模型。策划、分镜和剪辑角色可分别绑定不同模型。
 
-模型需要支持 OpenAI 兼容的 Chat Completions 工具调用。提供 DeepSeek、硅基流动、火山方舟、OpenRouter 和本地 / 自定义兼容接口预设。获取模型列表为可选操作；测试连接会发出一次短文本请求，可能产生供应商费用。
+新建供应商默认使用 [Moark](https://moark.com)，Base URL 为 `https://api.moark.com/v1`，填写自己的 API Key 和模型 ID 即可继续配置；已有配置保留。模型需要支持 OpenAI 兼容的 Chat Completions 工具调用。另提供 DeepSeek、硅基流动、火山方舟、OpenRouter 和本地 / 自定义兼容接口预设。获取模型列表为可选操作；测试连接会发出一次短文本请求，可能产生供应商费用。
 
 可以尝试：“给故事增加一个结尾镜头，先不要生成”“把第二镜裁为 1～4 秒并静音”。完整制作可从「想法成片」开始，先审阅故事与分镜方案，再确认执行。详见 [模型配置](docs/agent-models.md) 和 [制作工作流](docs/production.md)。
 

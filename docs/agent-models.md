@@ -1,5 +1,7 @@
 # Agent 模型配置
 
+新建供应商默认选择 [Moark](https://moark.com)，预填名称与官方 OpenAI 兼容 Base URL `https://api.moark.com/v1`。填写自己的 API Key、实际模型 ID 与别名并保存，再将模型设为 Agent 默认模型。模型需支持工具调用；本项目不内置密钥或假定账户可用模型。已有供应商、角色绑定和本机直接推理选择保留。
+
 参考 auto-coder 中供应商预设、模型别名、实际模型名和 `api_key_path` 分离的设计，独立实现 `studio/model_config.py`。不依赖 auto-coder 包，不读取其已有配置或密钥。
 
 数据结构分为供应商（协议、Base URL、启用状态、密钥引用）、模型（别名、实际名称、推理标记、输出 token 上限）和 Agent 绑定（默认模型、策划 / 分镜 / 剪辑角色）。推理标记和 token 上限作为后续 Agent 调用配置保存；连接测试使用通用 Chat Completions 请求，不包含厂商专用推理参数。

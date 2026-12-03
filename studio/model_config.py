@@ -12,7 +12,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
+DEFAULT_PRESET = 'moark'
 PRESETS = [
+    {'id': 'moark', 'name': 'Moark', 'base_url': 'https://api.moark.com/v1', 'models': []},
     {'id': 'custom', 'name': '自定义兼容接口', 'base_url': '', 'models': []},
     {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1',
      'models': [{'alias': 'chat', 'model_name': 'deepseek-chat'},
@@ -102,7 +104,7 @@ def public(row):
 def list_config(con):
     providers = [public(r) for r in con.execute('SELECT * FROM model_providers ORDER BY updated,id')]
     settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
-    return dict(providers=providers, settings=settings, presets=PRESETS, roles=ROLES)
+    return dict(providers=providers, settings=settings, presets=PRESETS, default_preset=DEFAULT_PRESET, roles=ROLES)
 
 
 def secret_dir(data):

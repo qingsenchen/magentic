@@ -121,7 +121,7 @@ This first release has synthetic integration/browser coverage, **not real-weight
 
 Open **模型配置** in the top bar, add a provider, enter its Base URL, API key if required, and model name, then select a default agent model. You can override it for the planning, storyboard, and editing roles.
 
-The model must support OpenAI-compatible Chat Completions tool calls. Presets include DeepSeek, SiliconFlow, Volcengine Ark, OpenRouter, and local/custom compatible endpoints. Model discovery is optional; connection testing makes a short real request and may incur provider charges.
+New providers default to [Moark](https://moark.com) with Base URL `https://api.moark.com/v1`; enter your own API key and model ID. Existing configurations are preserved. The model must support OpenAI-compatible Chat Completions tool calls. Other presets include DeepSeek, SiliconFlow, Volcengine Ark, OpenRouter, and local/custom compatible endpoints. Model discovery is optional; connection testing makes a short real request and may incur provider charges.
 
 Try: “Add an ending shot, but don't generate it yet,” or “Trim the second shot to 1–4 seconds and mute it.” For a full video, use **想法成片** to review the proposed story and shots before starting production. See [model configuration](docs/agent-models.md) and [production workflow](docs/production.md).
 

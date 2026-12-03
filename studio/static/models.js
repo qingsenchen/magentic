@@ -41,9 +41,9 @@
   }
   function show(identity) {
     selected=identity;changed=false;notify('');report('');
-    const p=current();list();el('providerHeading').textContent=p?'编辑供应商':'添加供应商';
+    const p=current(), initial=p||data.presets.find(p=>p.id===data.default_preset);list();el('providerHeading').textContent=p?'编辑供应商':'添加供应商';
     el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    el('providerPreset').value=p?.preset||'custom';el('providerName').value=p?.name||'';el('providerURL').value=p?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
+    el('providerPreset').value=p?.preset||initial?.id||'custom';el('providerName').value=initial?.name||'';el('providerURL').value=initial?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
     el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?'已保存 · 留空保留':'未配置';
     el('providerKey').placeholder=p?.has_api_key?'已保存，输入可替换':'本地无鉴权服务可留空';
     el('providerModelRows').innerHTML='';for(const model of p?.models||[])addRow(model);if(!p?.models.length)addRow();
@@ -55,7 +55,7 @@
   function payload() {
     return {name:el('providerName').value,base_url:el('providerURL').value,preset:el('providerPreset').value,enabled:el('providerEnabled').checked,
       api_key:el('providerKey').value,clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
-      models:[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked}))};
+      models:[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
   }
   async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
   async function open() {
