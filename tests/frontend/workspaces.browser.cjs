@@ -175,6 +175,7 @@ const root = path.resolve(__dirname, "../.."),
       throw Error("dock tabs overlap");
     await page.click("[data-dock-tab=chat]");
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#openLayout");
     await page.locator("#layoutDocked").uncheck();
     await page.locator("[data-layout-visible=inspector]").check();
@@ -192,6 +193,7 @@ const root = path.resolve(__dirname, "../.."),
     )
       throw Error("panel docking drag failed");
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#openLayout");
     await page.locator("#layoutDocked").check();
     await page.locator("#layoutDialog .close-dialog").last().click();

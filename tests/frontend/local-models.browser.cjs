@@ -106,6 +106,7 @@ class Llama:
     await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     await page.waitForSelector('[data-check-model="fixture-text"]');
@@ -140,6 +141,7 @@ class Llama:
     await page.fill("#chatInput", "SLOW_TEST");
     await page.click("#chatSend");
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     await page.waitForSelector("[data-stop-local]");
@@ -161,6 +163,7 @@ class Llama:
         .textContent.includes("本机直接推理"),
     );
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     assert.equal(

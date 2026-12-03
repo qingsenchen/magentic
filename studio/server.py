@@ -20,7 +20,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle
 from .providers import generate_command
 from .render import inspect
 from . import platform_support
@@ -71,6 +71,7 @@ def project(con, identity):
     result['scenes'] = json.loads(result.pop('scenes_json'))
     result['audio_clips'] = json.loads(result.pop('audio_json', '[]'))
     editorial.hydrate(result)
+    finishing.hydrate(result)
     return result
 
 
@@ -124,7 +125,7 @@ class APIError(Exception):
 
 def initialize():
     DATA.mkdir(parents=True, exist_ok=True)
-    for name in ('media', 'jobs', 'audio', 'voices'):
+    for name in ('media', 'jobs', 'audio', 'voices', 'sounds'):
         (DATA / name).mkdir(exist_ok=True)
     with db() as con:
         con.executescript('''
@@ -146,6 +147,7 @@ def initialize():
         editorial.initialize(con)
         assets.initialize(con)
         local_runtime.initialize(con)
+        finishing.initialize(con)
         usage.initialize(con)
         usage.recover(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
@@ -251,7 +253,8 @@ def enqueue(identity, requested, export=False, connection=None):
                 # experiment and must not invalidate the user's existing cut.
                 snapshot.append(dict(path=m['path'], scene_id=s['id'], trim_start=s.get('trim_start', 0),
                                      trim_end=s.get('trim_end', m['duration']), muted=s.get('muted', False)))
-            entries = [(None, 'export', {'video': snapshot, 'audio': audio.export_snapshot(sys.modules[__name__], con, p)})]
+            extra = finishing.export_snapshot(sys.modules[__name__], con, p)
+            entries = [(None, 'export', dict(video=snapshot, audio=audio.export_snapshot(sys.modules[__name__], con, p) + extra.pop('sounds'), **extra))]
         else:
             if not isinstance(requested, list) or not requested:
                 raise APIError(400, '请选择要生成的分镜')
@@ -516,6 +519,10 @@ class Handler(BaseHTTPRequestHandler):
                 active += con.execute("SELECT count(*) FROM chat_runs WHERE status='running'").fetchone()[0]
                 active += con.execute("SELECT count(*) FROM local_runs WHERE status IN ('starting','running','stopping')").fetchone()[0]
             return self.json_response({'busy': bool(active), 'active': active, 'locale': DESKTOP.preferences().get('magentic.locale', 'zh-CN')})
+        if project_bundle.dispatch(self, sys.modules[__name__], method, path):
+            return
+        if (method == 'GET' or path.endswith('/finishing/sound-upload')) and finishing.dispatch(self, sys.modules[__name__], method, path):
+            return
         if method == 'GET' and local_runtime.dispatch(self, sys.modules[__name__], method, path):
             return
         if method == 'GET' or (method == 'POST' and path.endswith('/asset-upload')):
@@ -535,10 +542,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/voices':
                 with db() as con:
                     return self.json_response({'voices':[dict(r) for r in con.execute('SELECT id,name,duration FROM voices')], 'speech':audio.status(sys.modules[__name__], con)})
-            audio_match = re.fullmatch(r'/(audio|voices)/([a-f0-9]{32})', path)
+            audio_match = re.fullmatch(r'/(audio|voices|sounds)/([a-f0-9]{32})', path)
             if audio_match:
                 with db() as con:
-                    table = 'audio_assets' if audio_match[1] == 'audio' else 'voices'
+                    table = {'audio': 'audio_assets', 'voices': 'voices', 'sounds': 'sound_assets'}[audio_match[1]]
                     row = con.execute(f'SELECT path FROM {table} WHERE id=?', (audio_match[2],)).fetchone()
                 if not row:
                     raise APIError(404, '对白音频不存在')
@@ -572,7 +579,7 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/finishing.js': 'finishing.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -582,6 +589,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        if finishing.dispatch(self, sys.modules[__name__], method, path, body):
+            return
         if local_runtime.dispatch(self, sys.modules[__name__], method, path, body):
             return
         image_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/images/generate', path)

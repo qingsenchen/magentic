@@ -22,6 +22,9 @@ Actual application screenshots at 1680 × 1050, captured in an isolated temporar
 | [production-confirm.png](production-confirm.png) | Apply or confirm production / 应用方案与开始制作确认 |
 | [models.png](models.png) | Model providers and aliases / 模型供应商与模型别名 |
 | [usage.png](usage.png) | Request ledger and model usage / 调用明细与模型用量 |
+| [subtitles.png](subtitles.png) | Subtitle cue editing / 字幕时间与文本编辑 |
+| [soundtrack.png](soundtrack.png) | Soundtrack timing, volume and fades / 配乐与音效设置 |
+| [output-settings.png](output-settings.png) | Output dimensions, frame rate and burn-in / 导出尺寸、帧率与字幕 |
 | [desktop-linux.png](desktop-linux.png) | Native Tauri window on Linux / Linux 桌面客户端 |
 
 ## Media and demo content / 素材说明
@@ -45,6 +48,6 @@ MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   node scripts/capture-screenshots.cjs /path/to/fox-take-a.mp4 /path/to/fox-take-b.mp4
 ```
 
-Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 16 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
+Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 19 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
 
 Without video arguments it uses FFmpeg test patterns and skips the reference-binding screenshot, which requires extracted image references. The native desktop image is captured separately. README images are displayed directly; click an image to inspect it at full size.

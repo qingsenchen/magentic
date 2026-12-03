@@ -96,6 +96,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.waitForSelector('.timeline-section');
     if(await page.evaluate(()=>window.StudioWorkspaceLayout.isHome()))throw Error('workspace choice not saved');
     await page.click('#headerMore > summary');
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click('#openUsage');
     await page.waitForSelector('#usageRecords tr time');
     const stats = await api('/api/usage?source=api');

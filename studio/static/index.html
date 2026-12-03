@@ -44,11 +44,22 @@
       <div class="header-menu" role="group" aria-label="工作区设置" data-i18n-aria-label="工作区设置">
         <div class="header-menu-section">
           <button id="openAssets"><svg><use href="#i-grid"/></svg><span data-i18n="素材库">素材库</span></button>
+        </div>
+        <div class="header-menu-section header-menu-grid">
+          <button id="openSubtitles"><svg><use href="#i-script"/></svg><span data-i18n="字幕">字幕</span></button>
+          <button id="openSoundtrack"><svg><use href="#i-wave"/></svg><span data-i18n="配乐与音效">配乐与音效</span></button>
+          <button id="openOutput"><svg><use href="#i-settings"/></svg><span data-i18n="导出设置">导出设置</span></button>
+        </div>
+        <details class="header-submenu"><summary data-i18n="项目与设置">项目与设置</summary><div class="header-menu-section">
           <button id="headerModels"><svg><use href="#i-settings"/></svg><span data-i18n="模型配置">模型配置</span></button>
+          <button id="backupProject"><svg><use href="#i-download"/></svg><span data-i18n="备份项目">备份项目</span></button>
+          <button id="restoreProject"><svg><use href="#i-plus"/></svg><span data-i18n="导入项目包">导入项目包</span></button>
+          <input id="bundleInput" type="file" accept=".zip" hidden>
           <button id="openUsage"><svg><use href="#i-list"/></svg><span data-i18n="调用统计">调用统计</span></button>
           <button id="openLayout"><svg><use href="#i-list"/></svg><span data-i18n="布局">布局</span></button>
         </div>
-        <div class="header-menu-section"><span class="field-hint" data-i18n="打开工作区">打开工作区</span><button data-open-workspace="create" data-i18n="文稿编辑">文稿编辑</button><button data-open-workspace="generate" data-i18n="候选选片">候选选片</button><button data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button data-open-workspace="sound" data-i18n="声音">声音</button></div>
+        </details>
+        <div class="header-menu-section header-menu-grid"><span class="field-hint" data-i18n="打开工作区">打开工作区</span><button data-open-workspace="create" data-i18n="文稿编辑">文稿编辑</button><button data-open-workspace="generate" data-i18n="候选选片">候选选片</button><button data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button data-open-workspace="sound" data-i18n="声音">声音</button></div>
         <label class="header-language" for="languageSelect"><span data-i18n="界面语言">界面语言</span><select id="languageSelect" class="language-select" aria-label="界面语言" data-i18n-aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label>
         <div class="engine-pill"><i></i><span id="providerLabel" data-i18n="生成后端">生成后端</span><b id="providerBadge">LOCAL</b></div>
       </div>
@@ -104,13 +115,16 @@
       <div class="video-stage" id="videoStage"><button id="referencePreview" data-reference-action class="preview-reference" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n-title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n="↗ 引用到 AI">↗ 引用到 AI</button>
         <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> <span data-i18n="预览">预览</span></span></div>
         <video id="player" controls preload="metadata" playsinline></video>
+        <div id="subtitleOverlay" class="subtitle-overlay" hidden aria-live="off"></div>
         <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3 data-i18n="尚未生成视频">尚未生成视频</h3><p data-i18n="填写分镜描述后生成视频，或导入已有素材。">填写分镜描述后生成视频，或导入已有素材。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-film"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button></div>
       </div>
       <div class="preview-footer"><span class="scene-caption" id="previewCaption" data-i18n="选择镜头以查看预览。">选择镜头以查看预览。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg><span data-i18n="下载此镜">下载此镜</span></a></div>
     </section>
     <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0" data-i18n-aria-label="调整时间线高度"></div>
       <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="icon-button timeline-tool" title="移出剪辑" aria-label="移出剪辑"><svg aria-hidden="true"><use href="#i-unlink"/></svg></button><button id="addDialogue" class="icon-button timeline-tool audio-tool" title="＋ 对白" aria-label="＋ 对白" data-i18n-title="＋ 对白" data-i18n-aria-label="＋ 对白"><svg aria-hidden="true"><use href="#i-mic"/></svg></button><button id="playSequence" class="icon-button timeline-tool play-tool" title="顺序预览" aria-label="顺序预览" data-i18n-title="顺序预览" data-i18n-aria-label="顺序预览"><svg aria-hidden="true"><use href="#i-play"/></svg></button><button id="generateAll" class="button primary small"><svg><use href="#i-film"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
-      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
+      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div>
+      <div class="timeline-track sound-row finishing-track"><button class="track-label" id="editSoundtrack" title="配乐与音效" data-i18n-title="配乐与音效">A3<span data-i18n="配乐与音效">配乐与音效</span></button><div id="soundtrackLane" class="sound-lane"></div></div>
+      <div class="timeline-track sound-row finishing-track"><button class="track-label" id="editSubtitles" title="字幕" data-i18n-title="字幕">S1<span data-i18n="字幕">字幕</span></button><div id="subtitleLane" class="sound-lane"></div></div></div>
       <div class="timeline-foot"><span><i class="green-dot"></i><span data-i18n="本机渲染 · 单任务队列">本机渲染 · 单任务队列</span></span><span id="queueSummary" data-i18n="准备就绪">准备就绪</span></div>
     </section>
   </main>
@@ -306,6 +320,10 @@
   <h3 data-i18n="请求明细">请求明细</h3><div class="usage-table"><table><thead><tr><th data-i18n="开始时间">开始时间</th><th data-i18n="调用来源">调用来源</th><th data-i18n="模型">模型</th><th data-i18n="类型">类型</th><th data-i18n="状态">状态</th><th data-i18n="输入 token">输入 token</th><th data-i18n="输出 token">输出 token</th><th data-i18n="缓存命中 token">缓存命中 token</th><th data-i18n="音频秒数">音频秒数</th><th data-i18n="视频秒数">视频秒数</th><th data-i18n="耗时（毫秒）">耗时（毫秒）</th><th data-i18n="详情">详情</th></tr></thead><tbody id="usageRecords"></tbody></table></div>
   <p id="usageError" role="status"></p><div class="usage-pagination"><button id="usagePrevious" class="button small" data-i18n="上一页">上一页</button><span id="usagePage"></span><button id="usageNext" class="button small" data-i18n="下一页">下一页</button></div>
 </dialog>
+<dialog id="finishingDialog" class="finishing-dialog">
+  <div class="dialog-heading"><h2 id="finishingTitle"></h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
+  <div id="finishingContent"></div><p id="finishingError" role="alert" class="asset-error"></p>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/desktop-preferences.js" defer></script>
 <script src="/desktop-preferences-client.js" defer></script>
@@ -327,6 +345,7 @@
 <script src="/local-models.js" defer></script>
 <script src="/assets.js" defer></script>
 <script src="/chat-layout.js" defer></script>
+<script src="/finishing.js" defer></script>
 <script src="/usage.js" defer></script>
 <script src="/agent-mentions.js" defer></script>
 <script src="/chat.js" defer></script>

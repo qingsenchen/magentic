@@ -18,7 +18,24 @@ First visits start with a conversation. Describe your idea or existing footage; 
 
 [Choose an agent with @](docs/screenshots/agent-mentions.png)
 
-The project is in early development. The editor works at shot level, with one video track, source audio, and a dialogue track.
+The project is in early development. The editor works at shot level, with one video track, source audio, dialogue, soundtrack clips, and subtitles.
+
+## Independent finishing tools
+
+Import existing footage, edit the cut, add subtitles, dialogue and sound, then export MP4. A text model or story plan is not required.
+
+- **Subtitles**: import SRT/WebVTT, edit timing and text, download captions, preview, and burn into video.
+- **Music and sound effects**: upload and reuse audio, trim, position, set volume, fades, or mute.
+- **Output settings**: landscape, portrait, square or custom dimensions, frame rate, padding or cropping.
+- **Portable projects**: ZIP backup/import with takes, audio, character biographies and pinned reference versions. Import creates a new project.
+
+Open tools from **More actions**, or click the S1/A3 timeline lanes for subtitles and sound. See [usage and current limits](docs/finishing.md).
+
+![Subtitle editing](docs/screenshots/subtitles.png)
+
+![Music and sound effects](docs/screenshots/soundtrack.png)
+
+![Output settings](docs/screenshots/output-settings.png)
 
 ## Quick start
 
@@ -51,7 +68,7 @@ The desktop app starts its own local service and stores projects on the current 
 | Edit | Media library, cut order, trimming, source-audio mute, and MP4 export |
 | Sound | Reference voices, dialogue generation, waveforms, timing, and volume |
 
-The toolbar keeps production and export actions visible. Open **More actions** for the asset library, models, layout, and language. The assistant toggle is in the workspace bar.
+The toolbar keeps export available; finishing tools open independently from More actions. Open **More actions** for the asset library, models, layout, and language. The assistant toggle is in the workspace bar.
 
 The interface defaults to Simplified Chinese; language changes are saved. A vertical icon rail switches resource categories. Blue, teal, and amber distinguish video, source audio, and dialogue tracks.
 

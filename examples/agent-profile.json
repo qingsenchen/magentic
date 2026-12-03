@@ -6,6 +6,7 @@
     {"module": "studio.plugins.assets"},
     {"module": "studio.plugins.candidates"},
     {"module": "studio.plugins.dialogue"},
+    {"module": "studio.plugins.finishing"},
     {"module": "studio.plugins.production"},
     {"module": "studio.plugins.prompts"},
     {"module": "studio.plugins.creative_team"},

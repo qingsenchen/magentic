@@ -59,6 +59,7 @@ const root = path.resolve(__dirname, "../..");
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.focus("#headerMore > summary");
     await page.keyboard.press("Enter");
+    await page.locator(".header-submenu > summary").click();
     assert.equal(await page.locator("#openLayout").isVisible(), true);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
@@ -95,6 +96,7 @@ const root = path.resolve(__dirname, "../..");
       );
     }
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.click("#addProvider");

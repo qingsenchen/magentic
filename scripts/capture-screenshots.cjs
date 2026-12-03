@@ -280,6 +280,8 @@ const footage = process.argv.slice(2).map((file) => {
       clip_ids: ["demo-narration"],
     });
     project = await waitJobs(project.id, queued.job_ids);
+    const music = await api(`/api/projects/${project.id}/finishing/sound-upload`, fs.readFileSync(voiceFile), "POST", {"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent("环境声示例（测试音）.wav")});
+    project = (await api(`/api/projects/${project.id}/finishing`, {revision:project.revision,finishing:{output:{width:864,height:480,fps:24,fit:"contain",burn_subtitles:true},subtitles:[{id:"caption-one",start:.3,end:2.8,text:"有些善意，需要走近才能看见。"},{id:"caption-two",start:5.2,end:8,text:"它停下脚步，把面包掰成小块。"}],sounds:[{id:"sound-one",asset_id:music.id,start:.5,trim_start:0,trim_end:2,volume:.25,fade_in:.4,fade_out:.5,muted:false}]}},"PUT")).project;
     const config = await api("/api/model-providers", {
       name: "演示供应商 · 模拟响应",
       preset: "custom",
@@ -376,6 +378,13 @@ const footage = process.argv.slice(2).map((file) => {
       await capture(mode);
     }
     await page.click('[data-workspace="edit"]');
+    for (const [button,name] of [["openSubtitles","subtitles"],["openSoundtrack","soundtrack"],["openOutput","output-settings"]]) {
+      await page.click("#headerMore > summary");
+      await page.click("#"+button);
+      await page.waitForSelector("#finishingDialog[open]");
+      await capture(name);
+      await page.locator("#finishingDialog .close-dialog").click();
+    }
     await page.click('[data-dock-tab="inspector"]');
     await page.waitForSelector("#scenePrompt");
     await capture("shot-editor");
@@ -404,6 +413,7 @@ const footage = process.argv.slice(2).map((file) => {
       await page.click("#closeBinding");
     }
     await page.click("#headerMore > summary");
+    await page.locator(".header-submenu > summary").click();
     await page.click("#headerModels");
     await page.waitForSelector("#providerName");
     await capture("models");

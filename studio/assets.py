@@ -83,6 +83,7 @@ def sync_legacy(app, con, project_id):
         ('media', 'video', 'SELECT * FROM media WHERE project_id=?', (project_id,)),
         ('speech', 'audio', 'SELECT * FROM audio_assets WHERE project_id=?', (project_id,)),
         ('voice', 'voice', 'SELECT * FROM voices', ()),
+        ('sound', 'audio', 'SELECT * FROM sound_assets WHERE project_id=?', (project_id,)),
     ]
     p = con.execute('SELECT scenes_json,audio_json FROM projects WHERE id=?', (project_id,)).fetchone()
     names = {s['id']: s['title'] for s in json.loads(p['scenes_json'])}
@@ -107,13 +108,13 @@ def sync_legacy(app, con, project_id):
                         metadata['inputs'] = {key: value for key, value in recipe.get('asset_inputs', {}).items() if key != 'first_frame_path'}
                         if recipe.get('local_model'):
                             metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
-            elif kind == 'audio':
+            elif prefix == 'speech':
                 job = con.execute('SELECT snapshot FROM jobs WHERE id=?', (item['id'],)).fetchone()
                 recipe = json.loads(job['snapshot']) if job else {}
                 if recipe.get('local_model'):
                     metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
                 metadata.update(scene_id=item['clip_id'], text=item['text'], voice_id=item['voice_id'])
-            else:
+            elif kind == 'voice':
                 metadata['voice_id'] = item['id']
             name = item.get('name') or names.get(item.get('scene_id') or item.get('clip_id'), '导出整片')
             _insert(con, None if kind == 'voice' else project_id, kind, name,
