@@ -1,164 +1,202 @@
+<div align="center">
+
 # ShapeMove · 叙幕
 
-在浏览器里管理视频生成，用分镜时间线剪出成片。
+**An open-source workspace for agent-assisted video creation.**
 
-**0.1.0 / 本机单人 MVP**。项目代码使用 MIT 许可证。项目不包含模型权重；所接入模型及生成素材的使用条件由各自许可证决定。
+Develop a story, generate multiple takes, choose the right footage, and assemble the cut in your browser.
 
-## 已实现
+**English** · [简体中文](README.zh-CN.md)
 
-- 多项目管理，SQLite 自动保存，刷新后继续编辑。
-- 分镜提示词、种子、采样步数；单镜生成、批量排队、任务历史、日志和失败重试。
-- 镜头候选库：多次生成保留全部结果，A/B 并排预览、共同播放与定位，查看每版参数并明确采用到时间线。
-- 演示后端、可配置的命令后端；可接入 MiniMax H3 / ComfyUI 等现有生成脚本。
-- 导入本地视频，转换为浏览器可播放的 MP4，显示缩略图。
-- 时间线拖拽排序、前移/后移、复制、删除；按帧设置片段入点/出点和静音。
-- V1 画面 / A1 原声 / A2 对白；IndexTTS 2.5 适配、参考音色上传、波形、对白移动 / 裁切 / 音量和静音。
-- 顺序预览，导出 H.264 + AAC 的 MP4 整片；导出时统一为 864×480 / 24fps。
-- 生成队列持久化；关闭浏览器后任务继续执行。Linux 上工作台重启后会尝试接管仍运行的任务进程。
-- 专业工作区：创作、生成、剪辑、声音四个视图，故事 / 素材资源库、源预览、内嵌候选对比、AI / 属性标签停靠，各自记住布局。故事顺序和剪辑顺序分开保存，可移出剪辑而保留镜头与素材。
-- 可调整工作区：拖动分镜列表、片段设置和 AI 对话的边界改变宽度，拖动预览与时间线之间的边界改变高度；支持面板排序、显隐、时间线上下位置及布局预设，自动记住布局。
+[Quick start](#quick-start) · [Workspaces](#four-workspaces-one-project) · [Connect your models](#connect-your-models) · [Documentation](#documentation)
 
-这是分镜级剪辑器。当前提供基础视频与对白轨道；任意轨道管理、转场、字幕、角色一致性控制、账号与多人协作尚未实现。默认监听 `127.0.0.1`，可显式开启局域网访问，不直接作为公网服务使用。
+</div>
 
-## 快速开始
+![ShapeMove editing workspace: media library, preview, video and audio tracks, and AI conversation](docs/screenshots/edit.png)
 
-需要 **Linux、Python 3.10+、FFmpeg（含 ffprobe / libx264）**。后端只使用 Python 标准库，前端无打包步骤和外部 CDN。
+> Actual application screenshots using an isolated demo project. Videos are FFmpeg-generated geometric test clips, audio is a test tone, and the conversation comes from a local mock model. These are interface examples, not AI generation quality samples. The application UI is currently in Chinese; this README is available in English and Chinese.
+
+## What is ShapeMove?
+
+ShapeMove brings story planning, video generation, take selection, and basic editing into one local workspace. Its agent can help develop a simple idea into a reviewable production plan, operate project tools, and prepare generation and export actions for your confirmation.
+
+The workflow keeps three things distinct:
+
+**Story shots → candidate takes → the final cut.**
+
+A shot can have many generated takes. Comparing them does not change your edit. The first successful take is adopted automatically; later takes stay in the candidate library until you choose one. The cut has its own order, so you can rearrange or exclude shots while keeping the story and its footage.
+
+**Status:** v0.1.0, local single-user MVP. ShapeMove is a shot-level editor with fixed video/source-audio/dialogue tracks. It is still under active development.
+
+## Four workspaces, one project
+
+| Workspace | What you do |
+| --- | --- |
+| **01 Create / 创作** | Write the premise, hook, foreshadowing, twist, and payoff. Organize shots by scene or chapter and define each shot's purpose and camera language. |
+| **02 Generate / 生成** | Generate more takes for a shot, compare any two in A/B players, inspect their prompts and seeds, and adopt a version. |
+| **03 Edit / 剪辑** | Browse and search footage, preview source takes, arrange the cut, trim clips, mute source audio, and export. |
+| **04 Sound / 声音** | Add dialogue or narration, choose reference voices, inspect waveforms, and adjust timing, trims, volume, and mute. |
+
+Each workspace remembers its panel sizes, order, visibility, library tab, and AI/property tab. Drag dividers to resize, drag panel headings to exchange positions, or use the layout settings. AI and properties can share a tab group or appear as separate panels. Layouts persist in the same browser and origin across reloads and server restarts.
+
+<details>
+<summary><strong>Create workspace — story structure and shot intent</strong></summary>
+
+![Story structure, narrative shot cards, and an AI discussion](docs/screenshots/create.png)
+
+</details>
+
+<details>
+<summary><strong>Generate workspace — inline A/B comparison and take selection</strong></summary>
+
+![Two candidate takes compared inside the generation workspace](docs/screenshots/generate.png)
+
+</details>
+
+<details>
+<summary><strong>Sound workspace — dialogue waveforms and audio properties</strong></summary>
+
+![Source audio and dialogue tracks with the audio inspector](docs/screenshots/sound.png)
+
+</details>
+
+## Capabilities
+
+- **Agent-assisted production:** editable story and shot plans, visible tool results, persistent conversations, and confirmation cards for agent-requested generation, export, and deletion.
+- **Explicit editing context:** drag shots, source-audio clips, or dialogue references into chat to identify what the agent should change.
+- **Take management:** retain generated versions, compare their metadata and playback, adopt an earlier take, and download individual results. A/B players support a common start and seek; playback is not frame-locked.
+- **Story/cut separation:** timeline reordering does not reorder the story. Removing a shot from the cut keeps its story entry and candidates. Each shot can currently appear in the cut once.
+- **Media and editing:** import local video, trim on a 24 fps grid, reorder clips, preview the cut, and export H.264 + AAC MP4 at 864 × 480 / 24 fps.
+- **Independent dialogue:** V1 picture, A1 source audio, and A2 dialogue; IndexTTS 2.5 integration, reference-voice upload, waveform display, timing, trim, volume, and mute controls.
+- **Local persistence:** SQLite projects, media, job snapshots, logs, conversations, and a serial generation queue. Closing the browser does not stop queued work.
+- **Extensible agent harness:** replaceable Python plugins for sessions, models, tools, prompts, and the execution loop; no frontend build step or runtime CDN.
+
+## Quick start
+
+Requires **Linux, Python 3.10+, and FFmpeg**, including `ffprobe` and the `libx264` encoder. The application backend uses the Python standard library and has no third-party Python runtime dependencies. Model inference environments are separate.
 
 ```bash
 # Ubuntu / Debian
 sudo apt install python3 ffmpeg
 
-# 在仓库目录启动，默认演示模式
-./run.sh
+git clone https://github.com/qingsenchen/shapemove.git
+cd shapemove
+./run.sh --provider demo
 ```
 
-打开 <http://127.0.0.1:8189>。演示模式生成可辨识的几何测试视频，**不调用 AI 模型**，适合先体验项目、队列、裁切和导出。
+Open [http://127.0.0.1:8189](http://127.0.0.1:8189). The demo video backend produces five-second geometric test clips without a GPU or model weights. It does not provide a text model or real speech; configure those separately to use the agent and dialogue generation.
 
-局域网访问可使用 `./run.sh --host 0.0.0.0`，其他设备打开 `http://<本机局域网IP>:8189`。也可将 `--host` 设为指定网卡的 IP。局域网设备共享同一工作区和模型配置，当前没有登录和用户隔离，仅用于可信网络。服务继续检查访问地址与写入请求同源性。
-
-也可以安装命令入口：
+Optional CLI installation:
 
 ```bash
 python3 -m pip install .
 shapemove --provider demo --data-dir ~/.local/share/shapemove
 ```
 
-## 接入实际生成后端
+For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, then open `http://<server-lan-ip>:8189` from another device. LAN clients share the same projects and model settings. There is no authentication or user isolation; the current server is not intended for public internet hosting.
 
-命令适配器直接调用可执行脚本，使用参数数组传入提示词，不经过 shell 拼接。
+## Connect your models
+
+Text, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
+
+### Agent / text model
+
+Open **模型配置** in the top bar, add a provider, enter its Base URL, API key if required, and model name, then select a default agent model. You can override it for the planning, storyboard, and editing roles.
+
+The model must support OpenAI-compatible Chat Completions tool calls. Presets include DeepSeek, SiliconFlow, Volcengine Ark, OpenRouter, and local/custom compatible endpoints. Model discovery is optional; connection testing makes a short real request and may incur provider charges.
+
+Try: “Add an ending shot, but don't generate it yet,” or “Trim the second shot to 1–4 seconds and mute it.” For a full video, use **想法成片** to review the proposed story and shots before starting production. See [model configuration](docs/agent-models.md) and [production workflow](docs/production.md).
+
+### Video generation
+
+Connect a blocking executable adapter to your deployed generator, such as a MiniMax H3 / ComfyUI workflow:
 
 ```bash
-./run.sh --provider command --generator-script /path/to/generate-video.sh
+./run.sh --provider command \
+  --generator-script /absolute/path/to/generate-video.sh
 ```
 
-生成脚本协议：
+ShapeMove invokes it with this argument contract:
 
 ```text
-generate-video.sh --prompt "描述" --seed 42 --steps 20 -o /absolute/output.mp4
+generate-video.sh --prompt "A cinematic scene…" --seed 42 --steps 20 -o /absolute/output.mp4
 ```
 
-脚本需要等待任务完成、写出 5 秒视频并返回 0；失败时返回非零状态，把错误写入 stderr。需要音轨时由脚本生成；无音轨的素材在整片导出时会补静音。平台保留脚本的 stdout/stderr 日志，不依赖特定模型或 ComfyUI 安装目录。详细协议见 [后端适配](docs/providers.md)。
+The adapter must wait for completion, write a five-second video, and return exit code 0. It owns model loading, offload, and inference settings. ShapeMove owns the queue, output validation, candidate library, and logs. Model weights are not bundled or downloaded automatically. See the [adapter example](examples/command-adapter.sh) and [backend contract](docs/providers.md).
 
-参数也可以通过环境变量设置：
+### Dialogue / speech
 
-```bash
-export STORY_PROVIDER=command
-export STORY_GENERATOR_SCRIPT=/path/to/generate-video.sh
-export STORY_DATA_DIR=/path/to/persistent-data
-./run.sh
+The default real-speech integration is **IndexTTS 2.5**. Install its inference environment and weights, configure the speech Python/repository/model paths or a speech adapter, and upload a 1–60 second reference voice. See [speech setup](docs/dialogue.md) for the commands and adapter contract.
+
+The app reports when speech is unconfigured; it does not silently substitute test audio. Video and speech jobs share one serial queue. Reordering the cut does not automatically move dialogue, which uses absolute sequence timing; review it before export.
+
+## Storage and operation
+
+Project data lives in `data/` by default. Change it with `--data-dir` or `STORY_DATA_DIR`. It contains the database, media, voices, job logs, conversations, and provider credentials. Browser layout preferences are stored separately in localStorage; localhost and a LAN IP have different layouts.
+
+To back up, stop the service and copy the entire data directory. Media paths in the database are absolute, so relocation needs care. Provider keys are local plaintext files in `credentials/`, with private directory/file permissions; API responses do not return saved keys. Treat backups as sensitive data.
+
+On Linux, restarting with the same data directory attempts to reconnect to running generation subprocesses. Interrupted agent conversations are marked interrupted and are not replayed automatically. After a crash, check the generator's queue before retrying work. Video imports are limited to 1 GB and one hour per file.
+
+## Architecture and extensions
+
+```text
+Browser workspaces → HTTP API → SQLite projects + serial jobs
+                         │
+                         ├─ Agent harness → model provider + plugin tools
+                         ├─ Video adapter → deployed generator
+                         ├─ Speech worker → IndexTTS / speech adapter
+                         └─ FFmpeg → media conversion + final export
 ```
 
-可选 `--demo-video /path/to/example.mp4` 会在**新数据目录第一次启动**时将本地示例复制到初始项目中，不随仓库分发该视频。`--port` 默认 8189。
-
-## 基本操作
-
-顶部按「创作 → 生成 → 剪辑 → 声音」切换任务视图。创作区写故事结构与镜头意图，生成区对比候选，剪辑区浏览素材并决定剪辑顺序，声音区调整对白。AI 与属性在右上角切换，可在「布局」中拆分；拖动面板标题交换位置。每个工作区独立保存布局。详见 [专业工作区](docs/workspaces.md)。
-
-1. 新建项目，添加分镜；也可粘贴文本，以空行分出多个镜头。
-2. 填写提示词，生成单镜或所有待完成镜头。排队任务可从任务记录中移除。
-3. 导入其他视频作为镜头；选择镜头后设置入点、出点和静音。
-4. 拖拽时间线排序，用“顺序预览”检查，所有镜头完成后导出整片。
-5. 点击预览标题旁「候选与对比」，对比多个生成结果，选好后「采用到时间线」。首个结果自动采用，后续生成不会替换当前素材。
-
-修改提示词、种子或步数只影响下一次生成，不影响已采用素材或整片导出。使用随机种子比较变化时，将种子留空；固定种子和相同参数可能产生相同结果。候选库会自动显示已有历史结果，不需要重新生成。版本保存在项目数据中，刷新或重启后仍在；工作机制与 Agent 工具见 [候选版本](docs/candidates.md)。
-
-新生成的视频默认为 5 秒；导入素材默认先使用前 5 秒，可以把出点改为原片时长以内的任意位置。裁切按 24fps 对齐，不破坏原片。单镜“下载”下载原片；整片导出应用裁切、顺序和静音设置。
-
-点击顶部「布局」调整面板顺序、显示与隐藏，选择创作、剪辑或专注对话预设，也可重置默认布局。布局保存在当前浏览器的 localStorage，同一访问地址下刷新、重新打开浏览器或重启服务都会恢复；不同设备、浏览器以及 localhost / 局域网 IP 各自保存。窗口变小时临时适配，不覆盖大屏布局偏好。使用方式与扩展接口见 [工作区布局](docs/chat-ui.md)。
-
-## 数据与运行
-
-默认项目数据库、素材、任务快照和日志都在仓库的 `data/` 中，已加入 `.gitignore`。备份时停止工作台并复制整个数据目录；暂不提供跨目录迁移命令，数据库中的素材路径为绝对路径。
-
-关闭浏览器不会停止生成；Ctrl+C 退出工作台也不强行终止正在执行的生成子进程。重启时使用相同数据目录。任务启动和进程号保存之间存在很短的故障窗口，强制断电后请先核对生成后端队列再重试，避免重复计算。
-
-本地写接口校验同源请求，媒体支持 Range 播放；上传限制为 1GB、视频时长最多 1 小时。上传和导出会使用 CPU 转码。没有账号隔离、资源配额、任务执行沙箱或分布式 worker；公网版本需要独立设计这些能力。
-
-## 开发与测试
+The harness is an independent Python implementation inspired by [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It uses service injection, events, and disposable plugin registrations; it is not compatible with Cordis or dsh plugin packages.
 
 ```bash
-python3 -m unittest discover -s tests -v
-node --check studio/static/app.js
-```
-
-测试使用临时数据库和 FFmpeg 测试媒体，不下载权重、不调用 GPU。代码结构与接口说明见 [架构](docs/architecture.md)，开发方向见 [路线图](docs/roadmap.md)。
-
-欢迎通过 issue 描述复现步骤，通过 PR 提交小而完整的改动。见 [贡献指南](CONTRIBUTING.md)。
-
-## Agent 模型供应商配置
-
-点击顶栏“模型配置”或左侧“模型”。先添加供应商，填写 Base URL、API Key 和模型别名 / 实际模型名，保存后可获取模型列表或测试模型连接。支持 DeepSeek、硅基流动、火山方舟、OpenRouter 和自定义 / 本地兼容服务预设；预设地址只是起点，模型名及权限按实际账号填写。当前协议为 OpenAI 兼容的 `/models` 和 `/chat/completions`。
-
-“获取模型列表”只读取列表；“测试模型连接”会向所选模型发送一次短文本请求，可能产生少量费用。模型不提供 `/models` 时可手动填写。所有网络测试都在用户点击后执行，不自动扫描或调用供应商。
-
-可设置一个默认 Agent 模型，并为策划、分镜、剪辑三个角色分别指定模型；未指定的角色使用默认模型。右侧 AI 助手已支持对话与工具调用，可直接修改分镜、排序、裁切、静音、提交生成或导出。视频生成后端仍独立配置，不会被文本模型供应商替换。
-
-配置保存在当前数据目录的 SQLite 中；密钥单独存于 `credentials/`，目录权限 0700、文件权限 0600，是本机明文文件，未加密。API 只返回是否保存密钥，不回显原值；修改 Base URL 时需要重新填写或清除原密钥。删除、停用供应商或移除模型，会清除失效的角色绑定。备份数据目录会包含密钥，应按敏感数据管理。
-
-
-## AI 助手与插件式 Harness
-
-右侧“AI 创作助手”使用已配置的默认或角色模型。模型必须支持 OpenAI 兼容的工具调用；可选择策划、分镜或剪辑角色，当前项目和选中镜头会作为上下文。先在“模型配置”中保存供应商和默认模型，再发送消息。
-
-例如：“给当前故事增加一个结尾镜头，先不要生成”“把第二镜裁为 1～4 秒并静音”“生成刚新增的镜头”。工具记录显示在聊天里，结果同步到分镜与时间线。生成、导出仍为后台队列，对话可以查看任务状态。每次处理最多 8 次模型请求、24 次工具调用；当前轮处理时暂停手动编辑，可继续预览。项目对话与工具结果保存在数据目录，刷新页面后继续显示。模型调用会发送当前项目描述与最近对话给所配置供应商，视频文件不随聊天上传。
-
-架构参考 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的 Everything-is-a-Plugin / 服务注入 / 事件 / 可释放注册设计。当前是独立 Python 实现，不兼容 Cordis 或 dsh 插件包。会话存储、模型适配、提示词、工具和 Agent 循环都是可替换插件。详见 [插件架构与开发](docs/harness.md)。
-
-```bash
-# 默认加载八个内置插件；自定义组合可增加风格指南等扩展
+# Use an explicit plugin composition, including the sample style-guide plugin
 ./run.sh --agent-profile examples/agent-profile.json
 ```
 
-插件以可信 Python 模块形式由管理员安装和启动，不允许 LLM 或浏览器上传执行任意插件；配置变更重启后生效。服务重启时未结束对话标记中断，已完成工具操作保留，不自动重复执行。
+Plugins are trusted server-side Python modules configured by the operator. See [harness development](docs/harness.md) and [contribution guidelines](CONTRIBUTING.md).
 
-## 对白与音频时间线
+## Development
 
-时间线分为 V1 画面、A1 原声、A2 对白，沿用石墨灰与紫色高亮。点击「＋ 对白」添加台词或旁白，在右侧「对白 / 音频」检查器编辑文本、参考音色、语言、时间线起点、入点、出点、音量（0～400%）与静音。生成后显示实际音频波形；横向拖动对白片段可按 24fps 移动起点，单独试听或随画面预览。原声音轨跟随视频的裁切和静音。
+```bash
+# Python integration tests, JS syntax, Node contracts, and patch checks
+./scripts/check.sh
+```
 
-导出整片会混合原声与所有未静音对白，保留各自起点、裁切和音量。修改文本、音色或语言后需要重新生成；尚未生成或超出视频结尾的未静音对白会阻止导出，可先调整裁切、位置或静音。对白之间允许叠加；当前没有转场、音量关键帧、字幕或任意音频素材轨道。
+Development checks require Node.js in addition to Python and FFmpeg. Tests use temporary data, mock text models, and synthetic media; they do not download weights or call a GPU. Optional browser checks require Playwright and Chromium:
 
-默认语音后端为 **IndexTTS 2.5**，平台不附带模型环境和权重。初次使用时显示「尚未部署」，配置真实环境后才能生成；不会自动用测试音代替语音。需要上传 1～60 秒参考人声（最多 30MB），保存在本机数据目录。界面提供 ZH / EN / JA 三种语言选项。
+```bash
+npm install --prefix /tmp/shapemove-browser playwright
+SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
+  CHROME_PATH=/path/to/chromium \
+  node tests/frontend/workspaces.browser.cjs
+```
 
-安装方式与配置详见 [IndexTTS 2.5 接入说明](docs/dialogue.md)。AI 对白工具由独立的 `studio.plugins.dialogue` 插件提供，默认启用：读取对白与音色、添加、修改、删除、提交生成。视频和语音共用串行队列，语音推理在独立进程运行，进程结束释放其模型显存。
+To regenerate the screenshots with an isolated demo project, use the same environment variables with `node scripts/capture-screenshots.cjs`. See [screenshot notes](docs/screenshots/README.md).
 
+## Documentation
 
-## 拖入元素与 AI 交互
+| Guide | Contents |
+| --- | --- |
+| [Workspaces](docs/workspaces.md) | Task views, docking, separate story/cut order, and layout persistence |
+| [Candidate takes](docs/candidates.md) | Generation history, comparison, and explicit adoption |
+| [Agent models](docs/agent-models.md) | Providers, model aliases, and role bindings |
+| [Production](docs/production.md) | Idea → review → generation → final confirmation → export |
+| [Video backends](docs/providers.md) | Command adapter and generation contract |
+| [Dialogue](docs/dialogue.md) | IndexTTS 2.5 setup and audio tracks |
+| [Harness](docs/harness.md) | Plugin lifecycle, services, tools, and extension points |
+| [Element references](docs/references.md) | Drag-to-chat context and reference types |
+| [Architecture](docs/architecture.md) | Storage, HTTP endpoints, and runtime boundaries |
+| [Roadmap](docs/roadmap.md) | Planned work |
 
-将分镜列表、时间线视频或原声拖到右侧 AI 对话框，或拖动对白右上角的 ↗ 手柄。引用标签出现后输入要求，例如“把这条对白延后1秒、音量调为50%”。支持多元素引用、移除和去重；发送后保留在对话历史。预览区「引用到 AI」也可点击使用。AI 面板收起时可拖到顶栏「AI 助手」。
+Detailed guides are currently in Chinese. Issues, documentation improvements, and focused pull requests are welcome.
 
-引用向文本模型提供元素ID、描述和参数；当前不会上传视频或音频。模型可以使用工具定位并操作对应元素。扩展新元素类型、模块职责与数据协议见 [引用开发说明](docs/references.md)。开源贡献的模块边界、生命周期和统一检查约定见 [贡献指南](CONTRIBUTING.md)。
+## Current limits
 
+No arbitrary multitrack editing, transitions, captions, keyframes, repeated independent instances of the same shot, or guaranteed character consistency. Docking supports panel ordering and an AI/properties tab group, not a general nested docking system or floating multi-monitor windows. There are no accounts, collaboration, a distributed worker, or inference sandboxing.
 
-## 一个想法，完成一部短片
+## License
 
-点击顶栏「想法成片」，输入一个故事或视频想法。AI 会主动补全开场、伏笔、合理反转与回收，并设计景别、运镜、画面和对白，无需用户了解专业术语。
-
-先在可编辑方案中确认故事方向、镜头与替换/追加方式，再选择「仅应用方案」或「确认并开始制作」。后台完成素材后出现成片检查卡，预览并调整后确认导出。AI普通对话提出的生成、重新生成、导出和删除也会显示具体操作确认卡。配置真实模型后才有实际AI输出；当前未部署IndexTTS 2.5时不能开始含对白的完整制作，可先应用方案。
-
-流程、扩展接口与限制见 [制作工作流](docs/production.md)。
-
-## AI 创作空间
-
-对话区默认约460px宽，拖动左侧分隔线可调宽，双击恢复默认；分隔线也支持键盘左右方向键。点击「展开对话」进入专注模式，阅读长方案并继续对话；点击「返回剪辑」或按Esc恢复时间线。宽度和专注模式按浏览器保存。
-
-片段设置默认按需显示，通过对话标题栏的设置按钮打开；添加或选择对白时会自动显示音频检查器。手机上优先展示对话，专注模式占满屏幕。输入框随内容自动增高，回复支持段落、标题、列表、粗体与代码排版；工具详情仍可展开，制作方案和操作确认继续使用原确认卡。
+[MIT](LICENSE) for the project code. Model weights and generated/imported media have their own licenses and usage conditions.
