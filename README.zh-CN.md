@@ -6,7 +6,7 @@
 
 ![剪辑工作区](docs/screenshots/edit.png)
 
-截图使用测试视频和模拟对话，生成方式见 [截图说明](docs/screenshots/README.md)。
+截图使用本机 H3 已生成的狐狸视频，配合演示项目展示操作流程；故事方案与助手回复为模拟内容，音频为测试音。详见 [截图说明](docs/screenshots/README.md)。
 
 magentic 将故事策划、分镜生成、候选对比、剪辑和对白音轨放在同一个工作区。可以直接编辑，也可以通过助手调用项目工具。助手发起的生成、导出和删除操作需要确认。
 
@@ -51,14 +51,57 @@ magentic --provider demo
 
 一个镜头可以生成多个候选。首个成功结果自动采用，后续结果留在候选库，由用户选择。故事顺序与剪辑顺序分开保存，移出剪辑会保留故事镜头和素材。
 
-<details>
-<summary>更多截图</summary>
+## 界面预览
 
-![故事工作区](docs/screenshots/create.png)
-![候选对比](docs/screenshots/generate.png)
-![对白音轨](docs/screenshots/sound.png)
+### 先写故事，再安排镜头
 
-</details>
+在创作区组织开场、伏笔、反转与落点，为每个镜头记录叙事作用、景别和运镜。
+
+![故事结构与镜头计划](docs/screenshots/create.png)
+
+### 为同一镜头保留多种可能
+
+候选并排预览、同步播放，比较后主动采用；后续尝试保留在候选库。
+
+![同一镜头的两个视频候选并排对比](docs/screenshots/generate.png)
+
+### 管理角色、场景与参考版本
+
+统一浏览图片、视频、音色和创作资产，查看角色参考与使用位置。镜头绑定具体版本，参考管理不等于模型已实现角色一致性。
+
+![统一素材库与角色参考详情](docs/screenshots/assets.png)
+
+### 把具体片段交给助手
+
+将分镜、原声、对白或素材拖入对话，明确操作对象；展开对话后可集中讨论故事与修改计划。
+
+![携带分镜引用的专注对话工作区](docs/screenshots/assistant.png)
+
+### 单独处理对白与原声
+
+视频、原声和对白分轨显示，在声音工作区编辑台词、参考音色、起点、裁切和音量。
+
+![声音工作区与对白参数](docs/screenshots/sound.png)
+
+### 开始生成前检查方案
+
+故事结构、逐镜描述与镜头语言都可以修改，由用户决定仅应用方案，或确认后开始制作。
+
+![可编辑的故事制作方案与确认界面](docs/screenshots/production-plan.png)
+
+[查看方案应用与开始制作的确认操作](docs/screenshots/production-confirm.png)。
+
+### 细节与配置
+
+| 分镜参数 | 镜头参考绑定 |
+| --- | --- |
+| ![分镜描述与裁切参数](docs/screenshots/shot-editor.png) | ![角色、场景与定帧的版本绑定](docs/screenshots/shot-references.png) |
+| 修改描述、入出点和采样参数 | 明确每镜使用的角色与参考版本 |
+
+![模型供应商与模型别名配置](docs/screenshots/models.png)
+
+[查看全部截图与复现方式](docs/screenshots/README.md)
+
 
 ## 接入模型
 

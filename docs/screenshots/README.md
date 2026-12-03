@@ -1,26 +1,47 @@
 # Screenshots / 截图
 
-Captured from the application using a temporary demo project. The four workspace images use the Chinese UI at 1680 × 1050; the Linux desktop image also uses the Chinese default at 1500 × 960.
+Actual application screenshots at 1680 × 1050, captured in an isolated temporary workspace. The gallery covers a staged production project, with Chinese views plus English editing and comparison views. The separate native Linux window is 1500 × 960.
 
-| File | View |
+所有图片均从实际运行的软件截取。中文 README 展示默认中文界面，英文 README 的首图与候选对比使用英文界面；其余截图展示同一演示项目的各个操作环节。
+
+| File | View / 界面 |
 | --- | --- |
-| `edit.png` | Media library, preview, timeline, and assistant |
-| `create.png` | Story structure and shots |
-| `generate.png` | A/B take comparison |
-| `sound.png` | Dialogue waveforms and properties |
-| `desktop-linux.png` | Tauri window on Linux |
+| [edit.png](edit.png) | Editing overview / 素材、视频预览、时间线与助手 |
+| [edit-en.png](edit-en.png) | English editing overview / 英文剪辑界面 |
+| [create.png](create.png) | Story structure and shot planning / 故事结构与镜头计划 |
+| [generate.png](generate.png) | Side-by-side take comparison / 中文候选对比 |
+| [generate-en.png](generate-en.png) | English take comparison / 英文候选对比 |
+| [sound.png](sound.png) | Dialogue tracks and properties / 对白音轨与声音参数 |
+| [assets.png](assets.png) | Asset library and character references / 素材库与角色参考 |
+| [shot-references.png](shot-references.png) | Pinned reference versions / 镜头角色、场景与定帧绑定 |
+| [shot-editor.png](shot-editor.png) | Shot descriptions and trim controls / 分镜参数与裁切 |
+| [assistant.png](assistant.png) | Focused conversation with a shot reference / 分镜引用与专注对话 |
+| [production-plan.png](production-plan.png) | Editable story proposal / 故事与逐镜制作方案 |
+| [production-confirm.png](production-confirm.png) | Apply or confirm production / 应用方案与开始制作确认 |
+| [models.png](models.png) | Model providers and aliases / 模型供应商与模型别名 |
+| [desktop-linux.png](desktop-linux.png) | Native Tauri window on Linux / Linux 桌面客户端 |
 
-Video is FFmpeg test footage, speech is a test tone, and chat uses a mock model. These images demonstrate the interface rather than model output quality.
+## Media and demo content / 素材说明
 
-视频为 FFmpeg 测试画面，语音为测试音，对话使用模拟模型。截图展示界面，不代表生成质量。
+The fox footage was previously generated locally with MiniMax H3 during deployment checks. The gallery replays two existing clips through a temporary command adapter to populate takes; it does not rerun inference. The images used as references are frames extracted from that footage. No raw video or model weights are committed.
 
-## Capture
+The “Bread's Secret” story is a staged planning example. The repeated fox clips illustrate the editor and candidate controls; they do not depict the complete bread-and-bird story or demonstrate character-consistent generation. Assistant responses and production plans use a local mock model. Voice references and dialogue audio are test tones, not IndexTTS speech. The model configuration screenshot uses a temporary mock endpoint and no API key.
+
+狐狸视频来自此前本机 MiniMax H3 部署验证的真实输出，本次通过临时适配器回放两个已有片段，填充候选以展示界面，没有重新运行推理。参考图从视频抽帧取得。仓库仅保存界面截图，不提交原始视频或模型权重。
+
+「面包的秘密」为演示用故事策划。不同镜头中重复使用狐狸片段，用于展示操作，不代表完整剧情已生成，也不用于证明角色一致性。助手回复和制作方案使用本地模拟模型，音色与对白为测试音，不代表 IndexTTS 语音效果。模型配置为临时模拟地址，不含真实密钥。
+
+## Reproduce / 重新截图
+
+Requires Python with the application installed, FFmpeg, Node.js, Playwright, and Chromium.
 
 ```bash
 npm install --prefix /tmp/magentic-browser playwright
 MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   CHROME_PATH=/path/to/chromium \
-  node scripts/capture-screenshots.cjs
+  node scripts/capture-screenshots.cjs /path/to/fox-take-a.mp4 /path/to/fox-take-b.mp4
 ```
 
-Requires the application dependencies, Node.js, Playwright, and Chromium. The script starts an isolated server, prepares demo data, and overwrites the four workspace PNGs. `PYTHON` selects the Python executable; omit `CHROME_PATH` to use a Playwright browser. The desktop image is captured separately from the native window.
+Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 13 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
+
+Without video arguments it uses FFmpeg test patterns and skips the reference-binding screenshot, which requires extracted image references. The native desktop image is captured separately. README images are displayed directly; click an image to inspect it at full size.

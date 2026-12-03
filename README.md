@@ -4,9 +4,9 @@ Video generation and editing with local models or model APIs. Available as a Web
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-![Editing workspace](docs/screenshots/edit.png)
+![Editing workspace: footage, timeline, and assistant](docs/screenshots/edit-en.png)
 
-The screenshots use generated test footage and a mock conversation. See [screenshot setup](docs/screenshots/README.md).
+The gallery uses previously generated local H3 fox footage in a staged project. Story plans and assistant responses are scripted, and audio is a test tone. See [capture details](docs/screenshots/README.md).
 
 magentic combines story planning, shot generation, take comparison, editing, and dialogue tracks. You can edit directly or ask the assistant to operate project tools. Generation, export, and deletion requested through the assistant require confirmation.
 
@@ -51,14 +51,57 @@ Drag panel dividers to resize the layout. Panels can be reordered or combined in
 
 A shot can have multiple takes. The first successful take is selected automatically; later takes remain in the library until selected. Story order and cut order are separate, so removing a shot from the cut keeps its story entry and footage.
 
-<details>
-<summary>More screenshots</summary>
+## A look inside
 
-![Story workspace](docs/screenshots/create.png)
-![Take comparison](docs/screenshots/generate.png)
-![Dialogue tracks](docs/screenshots/sound.png)
+### Shape the story before generating shots
 
-</details>
+Develop the hook, setup, twist, and payoff. Give each shot a narrative purpose and camera notes.
+
+![Story structure and shot planning](docs/screenshots/create.png)
+
+### Keep more than one take
+
+Preview candidates side by side, synchronize playback, and choose the version to use. Later attempts stay available in the library.
+
+![Two video candidates compared side by side](docs/screenshots/generate-en.png)
+
+### Organize characters and reference versions
+
+Browse images, footage, voices, and creative assets in one library. Shots pin specific reference versions; organizing references does not guarantee model identity consistency.
+
+![Asset library with character references and usage details](docs/screenshots/assets.png)
+
+### Give the assistant a specific clip to work on
+
+Drag shots, source audio, dialogue, or assets into chat as references. Expand the conversation to discuss the story and planned changes.
+
+![Focused assistant workspace with a shot reference](docs/screenshots/assistant.png)
+
+### Work on dialogue separately
+
+Video, source audio, and dialogue have separate tracks. Edit dialogue text, reference voices, timing, trims, and volume in the Sound workspace.
+
+![Sound workspace and dialogue properties](docs/screenshots/sound.png)
+
+### Review the plan before production
+
+Edit the story structure, shot descriptions, and camera notes before applying a plan or confirming generation.
+
+![Editable production plan and human confirmation](docs/screenshots/production-plan.png)
+
+[View the production confirmation controls](docs/screenshots/production-confirm.png).
+
+### Shot details and configuration
+
+| Shot properties | Reference bindings |
+| --- | --- |
+| ![Shot descriptions and trim controls](docs/screenshots/shot-editor.png) | ![Pinned character, location, and frame references](docs/screenshots/shot-references.png) |
+| Edit descriptions, in/out points, and sampling settings | Choose the reference versions used by a shot |
+
+![Model provider configuration and model aliases](docs/screenshots/models.png)
+
+The gallery also shows the default Chinese interface. [All screenshots and capture instructions](docs/screenshots/README.md).
+
 
 ## Models
 
