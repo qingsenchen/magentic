@@ -3,6 +3,7 @@
     {"module": "studio.plugins.sessions"},
     {"module": "studio.plugins.models"},
     {"module": "studio.plugins.video"},
+    {"module": "studio.plugins.candidates"},
     {"module": "studio.plugins.dialogue"},
     {"module": "studio.plugins.production"},
     {"module": "studio.plugins.prompts"},

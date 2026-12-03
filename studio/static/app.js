@@ -49,6 +49,7 @@ function mergeMedia(incoming) {
     if (remote && (!previous || scene.media_id === previous.media_id)) {
       if (remote.media_id !== scene.media_id) {scene.trim_start=remote.trim_start;scene.trim_end=remote.trim_end;}
       scene.media_id = remote.media_id; scene.media = remote.media;
+      scene.candidates = remote.candidates;
     }
   }
 }
@@ -105,7 +106,7 @@ function status(scene) {
   if (job) return {key:job.status,text:labels[job.status]};
   if (scene.media_id) {
     const stale = scene.media && scene.media.prompt !== '__import__' && (scene.prompt !== scene.media.prompt || (scene.seed && scene.seed !== scene.media.seed));
-    return {key:stale?'queued':'complete',text:stale?'待重新生成':'已完成'};
+    return {key:'complete',text:stale?'已采用 · 描述有修改':'已完成'};
   }
   if (relevantJob(scene.id)?.status === 'failed') return {key:'failed',text:'生成失败'};
   return {key:'idle',text:'待生成'};
@@ -119,7 +120,7 @@ function renderLists() {
   $('durationLabel').textContent = minute(project.scenes.reduce((sum,s)=>sum+clipLength(s),0));
   $('sceneList').innerHTML = project.scenes.length ? project.scenes.map((s,i) => {
     const st = status(s);
-    return `<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" title="拖入 AI 对话框引用此分镜" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${clipLength(s).toFixed(2)}s</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
+    return `<button class="scene-item ${s.id===selected?'active':''}" data-scene="${s.id}" draggable="true" title="拖入 AI 对话框引用此分镜" aria-pressed="${s.id===selected}"><span class="scene-thumb">${s.media_id?`<img src="${mediaURL(s.media_id)}/thumb" alt="" loading="lazy">`:icon('film')}<span class="scene-index">${String(i+1).padStart(2,'0')}</span></span><span class="scene-info"><strong>${escapeHTML(s.title)}</strong><span class="scene-meta"><span>${s.candidates?.length || 0} 候选</span><span class="state ${st.key}">${st.text}</span></span></span></button>`;
   }).join('') : '<div class="no-scenes">时间线还是空的。<br>添加第一镜，开始你的故事。</div>';
   $('timeline').innerHTML = project.scenes.map((s,i) => {
     const st = status(s);
@@ -146,11 +147,11 @@ function renderControls() {
   $('sceneStatus').textContent = st.text;
   $('generateScene').disabled = !scene || busy || !scene.prompt.trim();
   $('emptyGenerate').disabled = $('generateScene').disabled;
-  $('generateScene').querySelector('span').textContent = busy ? (activeJob(scene.id).status === 'queued'?'已加入队列':'正在生成…') : scene?.media_id?'重新生成此分镜':'生成此分镜';
+  $('generateScene').querySelector('span').textContent = busy ? (activeJob(scene.id).status === 'queued'?'已加入队列':'正在生成…') : scene?.media_id?'生成新候选':'生成此分镜';
   const hasWork = project.scenes.some(s => !activeJob(s.id) && status(s).key !== 'complete');
   $('generateAll').disabled = !hasWork;
   const exporting = jobs.some(j => j.project_id === project.id && j.kind === 'export' && ['queued','running'].includes(j.status));
-  $('exportProject').disabled = !project.scenes.length || project.scenes.some(s => status(s).key !== 'complete') || exporting;
+  $('exportProject').disabled = !project.scenes.length || project.scenes.some(s => !s.media_id) || exporting;
   $('exportProject').innerHTML = `${icon('download')}${exporting?'正在导出…':'导出整片'}`;
   $('playSequence').disabled = !project.scenes.some(s => s.media_id);
 }
@@ -177,7 +178,7 @@ function render() {
   $('previewTitle').textContent = scene?.title || '等待你的第一镜';
   $('shotBadge').textContent = index>=0?String(index+1).padStart(2,'0'):'—';
   $('stageLabel').textContent = index>=0?`SHOT ${String(index+1).padStart(2,'0')}`:'NEW STORY';
-  $('previewCaption').textContent = scene?.media_id ? (status(scene).text === '待重新生成' ? '当前预览是上一版本，修改提示词后请重新生成。' : scene.media?.prompt==='__import__'?'导入素材 · 预览按入点与出点播放':provider==='demo'?'演示画面 · 非 AI 生成':'生成素材 · 预览按入点与出点播放') : '提示词会自动保存，生成完成后在这里预览。';
+  $('previewCaption').textContent = scene?.media_id ? (scene.media?.prompt !== '__import__' && scene.prompt !== scene.media?.prompt ? '当前播放已采用版本；修改描述或生成新候选不会替换时间线。' : scene.media?.prompt==='__import__'?'导入素材 · 预览按入点与出点播放':provider==='demo'?'演示画面 · 非 AI 生成':'生成素材 · 预览按入点与出点播放') : '提示词会自动保存，生成完成后在这里预览。';
   $('player').hidden = !scene?.media_id;
   $('emptyPreview').hidden = !!scene?.media_id;
   $('downloadScene').hidden = !scene?.media_id;
@@ -272,7 +273,7 @@ $('moveRight').onclick = () => moveScene(selected,project.scenes.findIndex(s=>s.
 $('duplicateScene').onclick = () => {
   const scene=current(); if (!scene) return;
   if (project.scenes.length>=100) return toast('每个项目最多 100 个分镜',true);
-  const copy={...structuredClone(scene),id:crypto.randomUUID(),title:`${scene.title.slice(0,90)} 副本`,media_id:null,media:null,trim_start:0,trim_end:5,muted:false};
+  const copy={...structuredClone(scene),id:crypto.randomUUID(),title:`${scene.title.slice(0,90)} 副本`,media_id:null,media:null,candidates:[],trim_start:0,trim_end:5,muted:false};
   project.scenes.splice(project.scenes.indexOf(scene)+1,0,copy); selected=copy.id; edit(); render();
 };
 $('deleteScene').onclick = () => {
@@ -380,6 +381,8 @@ function lockWorkspaceControls() {
   document.querySelectorAll('.timeline-clip').forEach(node=>node.draggable=false);
 }
 window.StudioAgentBridge={
+  isLocked(){return agentLocked;},
+  async generateCandidate(sceneId){if(agentLocked)throw Error('AI 正在处理，请稍后生成');await generate([sceneId]);},
   referenceDrag(value){referenceDragging=value;},
   referenceContext(){return {projectId:project?.id,selected,project};},
   async prepare(){if(uploading)throw Error('请等待素材导入完成');await persist();if(!project)throw Error('项目尚未加载');return {project_id:project.id,revision:project.revision,selected_scene:selected};},

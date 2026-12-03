@@ -73,7 +73,7 @@ def describe_action(name):
             detail=(
                 "从时间线移除所列元素，历史素材保留。"
                 if deleting
-                else f"共{len(items)}项，将占用生成队列。已有素材的片段会重新生成。"
+                else f"共{len(items)}项，将占用生成队列。视频新结果保留为候选，不替换已采用版本；对白生成会更新对应音轨。"
             ),
         )
 

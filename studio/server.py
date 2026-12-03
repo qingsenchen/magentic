@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio
+from . import model_config, agent, audio, candidates
 from .providers import generate_command
 from .render import inspect
 
@@ -121,6 +121,7 @@ def initialize():
             WHERE status IN ('queued','running') AND kind='generate';
         CREATE UNIQUE INDEX IF NOT EXISTS active_export ON jobs(project_id)
             WHERE status IN ('queued','running') AND kind='export';
+        CREATE INDEX IF NOT EXISTS media_candidates ON media(project_id,scene_id);
         ''')
         model_config.initialize(con)
         audio.initialize(con)
@@ -197,6 +198,7 @@ def state(identity=None):
         media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
         jobs = [dict(r) for r in con.execute('SELECT id,project_id,scene_id,kind,status,error,created,started,finished,media_id FROM jobs ORDER BY created DESC LIMIT 200')]
         audio.public_state(con, p)
+        candidates.attach(con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
     return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]))
@@ -215,8 +217,8 @@ def enqueue(identity, requested, export=False, connection=None):
                 m = con.execute('SELECT * FROM media WHERE id=?', (s['media_id'],)).fetchone()
                 if not m or not Path(m['path']).is_file():
                     raise APIError(400, '素材文件缺失，请重新生成对应分镜')
-                if m['prompt'] != '__import__' and (m['prompt'] != s['prompt'] or (s['seed'] and m['seed'] != s['seed'])):
-                    raise APIError(400, '有分镜提示词或种子已修改，请先重新生成再导出')
+                # Export the adopted take. The recipe may already describe a new
+                # experiment and must not invalidate the user's existing cut.
                 snapshot.append(dict(path=m['path'], scene_id=s['id'], trim_start=s.get('trim_start', 0),
                                      trim_end=s.get('trim_end', m['duration']), muted=s.get('muted', False)))
             entries = [(None, 'export', {'video': snapshot, 'audio': audio.export_snapshot(sys.modules[__name__], con, p)})]
@@ -314,7 +316,7 @@ def run_job(job):
         if job['kind'] == 'generate':
             p = project(con, job['project_id'])
             for s in p['scenes']:
-                if s['id'] == job['scene_id']:
+                if s['id'] == job['scene_id'] and not s['media_id']:
                     s.update(media_id=job['id'], trim_start=0, trim_end=5)
             save_project(con, p)
         con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), job['id'], job['id']))
@@ -459,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -469,6 +471,13 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        candidate_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/scenes/([a-zA-Z0-9-]{1,64})/adopt', path)
+        if method == 'POST' and candidate_match:
+            identity, scene_id = candidate_match.groups()
+            with db() as con:
+                candidates.adopt(sys.modules[__name__], con, identity, scene_id,
+                                 body.get('media_id'), body.get('revision'))
+            return self.json_response(state(identity))
         approval_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/approvals/([a-f0-9]{32})', path)
         if method == 'POST' and approval_match:
             identity, approval_id = approval_match.groups()
