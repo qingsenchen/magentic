@@ -71,6 +71,10 @@ Each workspace remembers its panel sizes, order, visibility, library tab, and AI
 - **Local persistence:** SQLite projects, media, job snapshots, logs, conversations, and a serial generation queue. Closing the browser does not stop queued work.
 - **Extensible agent harness:** replaceable Python plugins for sessions, models, tools, prompts, and the execution loop; no frontend build step or runtime CDN.
 
+## Unified assets
+
+Manage characters, looks, locations, props, styles, reference images, video takes, dialogue, and voices in one library. Assets can belong to a project or a shared library. Shots pin explicit versions; editing a character keeps earlier shots unchanged. Upload and confirm a shot frame before using a capable first-frame adapter. The current release does not generate storyboard images or enforce face identity automatically. See [asset library](docs/assets.md).
+
 ## Quick start
 
 Requires **Linux, Python 3.10+, and FFmpeg**, including `ffprobe` and the `libx264` encoder. The application backend uses the Python standard library and has no third-party Python runtime dependencies. Model inference environments are separate.
@@ -180,6 +184,7 @@ To regenerate the screenshots with an isolated demo project, use the same enviro
 
 | Guide | Contents |
 | --- | --- |
+| [Assets](docs/assets.md) | Shared/project assets, version pins, shot references, and frame review |
 | [Workspaces](docs/workspaces.md) | Task views, docking, separate story/cut order, and layout persistence |
 | [Candidate takes](docs/candidates.md) | Generation history, comparison, and explicit adoption |
 | [Agent models](docs/agent-models.md) | Providers, model aliases, and role bindings |

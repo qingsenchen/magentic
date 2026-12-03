@@ -22,3 +22,7 @@
 - 生成脚本必须阻塞等待生成完成；不要只启动后台任务后立刻返回。
 
 MiniMax H3 的已部署 Bash 脚本符合这一协议，因此不需要把模型加载代码耦合进平台。未来可添加 ComfyUI API provider 和远程服务 provider，保留相同的任务结果模型。
+
+## 可选首帧能力
+
+支持 `--first-frame <PNG绝对路径>` 的适配器可通过 `--generator-capabilities first_frame` 声明。镜头选择首帧模式后，入队会校验定帧确认与文件，再将确定版本传入命令 argv。未声明则明确拒绝，不回退为文本生成。见 [素材协议](assets.md)。

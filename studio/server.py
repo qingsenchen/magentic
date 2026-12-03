@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial
+from . import model_config, agent, audio, candidates, editorial, assets
 from .providers import generate_command
 from .render import inspect
 
@@ -30,6 +30,7 @@ DATA = Path(os.environ.get('STORY_DATA_DIR', ROOT.parent / 'data')).expanduser()
 SETTINGS = {'provider': os.environ.get('STORY_PROVIDER', 'demo'),
             'generator_script': os.environ.get('STORY_GENERATOR_SCRIPT', ''),
             'demo_video': os.environ.get('STORY_DEMO_VIDEO', ''),
+            'generator_capabilities': [],
             'tts_provider': os.environ.get('STORY_TTS_PROVIDER', 'indextts2.5'),
             'tts_script': os.environ.get('STORY_TTS_SCRIPT', ''),
             'tts_python': os.environ.get('STORY_TTS_PYTHON', sys.executable),
@@ -138,6 +139,7 @@ def initialize():
         model_config.initialize(con)
         audio.initialize(con)
         editorial.initialize(con)
+        assets.initialize(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -217,9 +219,10 @@ def state(identity=None):
         jobs = [dict(r) for r in con.execute('SELECT id,project_id,scene_id,kind,status,error,created,started,finished,media_id FROM jobs ORDER BY created DESC LIMIT 200')]
         audio.public_state(con, p)
         candidates.attach(con, p)
+        assets.attach(sys.modules[__name__], con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
-    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]))
+    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=SETTINGS['generator_capabilities'])
 
 
 def enqueue(identity, requested, export=False, connection=None):
@@ -258,6 +261,7 @@ def enqueue(identity, requested, export=False, connection=None):
                 if camera and camera not in snapshot['prompt']:
                     snapshot['prompt'] += '\n镜头语言：' + camera
                 snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**64))
+                snapshot['asset_inputs'] = assets.snapshot(sys.modules[__name__], con, identity, s['id'])
                 entries.append((s['id'], 'generate', snapshot))
             if wanted - {s['id'] for s in p['scenes']}:
                 raise APIError(400, '分镜不存在，请刷新页面')
@@ -443,6 +447,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
+        if method == 'GET' or (method == 'POST' and path.endswith('/asset-upload')):
+            if assets.dispatch(self, sys.modules[__name__], method, path):
+                return
         if method == 'GET':
             chat_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat', path)
             if chat_match:
@@ -483,7 +490,7 @@ class Handler(BaseHTTPRequestHandler):
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
                 return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js'}
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -493,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        if assets.dispatch(self, sys.modules[__name__], method, path, body):
+            return
         candidate_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/scenes/([a-zA-Z0-9-]{1,64})/adopt', path)
         if method == 'POST' and candidate_match:
             identity, scene_id = candidate_match.groups()
@@ -684,6 +693,7 @@ def main():
     parser.add_argument('--data-dir', type=Path, default=DATA)
     parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
     parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
+    parser.add_argument('--generator-capabilities', default=os.environ.get('STORY_GENERATOR_CAPABILITIES', ''), help='适配器实际支持的能力，首帧为 first_frame；需支持 --first-frame 参数')
     parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')
     parser.add_argument('--agent-profile', help='可信插件组合 JSON 路径；修改后重启生效')
     parser.add_argument('--tts-python', default=SETTINGS['tts_python'])
@@ -698,6 +708,10 @@ def main():
     for command in ('ffmpeg', 'ffprobe'):
         if not shutil.which(command):
             parser.error(f'缺少 {command}，请先安装 FFmpeg')
+    capabilities = [value.strip() for value in args.generator_capabilities.split(',') if value.strip()]
+    if set(capabilities) - {'first_frame'} or (capabilities and args.provider != 'command'):
+        parser.error('仅 command 后端可声明 first_frame 能力')
+    SETTINGS['generator_capabilities'] = capabilities
     DATA = args.data_dir.resolve()
     DATA.mkdir(parents=True, exist_ok=True)
     lock = (DATA / '.server.lock').open('a')

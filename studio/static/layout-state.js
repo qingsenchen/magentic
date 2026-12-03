@@ -55,7 +55,7 @@ window.StudioLayoutState = (() => {
     if (typeof input.docked === "boolean") state.docked = input.docked;
     if (["chat", "inspector"].includes(input.activeTab))
       state.activeTab = input.activeTab;
-    if (["story", "media"].includes(input.libraryTab))
+    if (["story", "media", "assets"].includes(input.libraryTab))
       state.libraryTab = input.libraryTab;
     return state;
   }

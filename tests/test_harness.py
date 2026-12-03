@@ -77,6 +77,6 @@ class ProfileSmokeTest(unittest.TestCase):
                 else:self.fail('profile server did not start')
                 extension=next(p for p in value['plugins'] if p['id']=='style-guide')
                 self.assertEqual(extension['tools'],['get_style_guide'])
-                self.assertEqual(len(value['plugins']),9)
+                self.assertEqual(len(value['plugins']),10)
             finally:
                 proc.terminate();proc.wait(timeout=10)

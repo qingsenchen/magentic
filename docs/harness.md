@@ -89,3 +89,7 @@ JSON Profile 的 `plugins` 数组每项为 `{module, config?, enabled?}`。Pytho
 视频插件提供 `references` 服务，其他领域插件可注册引用类型并通过 `ctx.defer` 清理。Agent循环在提交前统一解析当前项目的元素ID，引用快照与聊天一同持久化；见 [元素引用](references.md)。
 
 制作流程插件提供可编辑方案、故事与镜头设计指导、操作确认和持久化制作编排，见 [制作工作流](production.md)。
+
+## 素材插件
+
+默认组合增加 `studio.plugins.assets`，在视频插件之后装载。统一管理角色、造型与固定素材版本，提供素材查询、建立及镜头绑定工具，注册 `asset` 拖入引用。完整数据和接口见 [统一素材](assets.md)。

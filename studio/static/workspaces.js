@@ -113,6 +113,7 @@
     el("mediaLibrary").hidden = tab !== "media";
     el("storyLibraryTab").classList.toggle("selected", tab === "story");
     el("mediaLibraryTab").classList.toggle("selected", tab === "media");
+    window.StudioAssets?.applyLibrary();
     el("libraryHint").textContent =
       tab === "story" ? "叙事镜头 · 不随剪辑重排" : "全部候选 · 预览后采用";
   }

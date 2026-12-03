@@ -22,6 +22,8 @@ def submit(app, identity, body):
         selected = body.get('selected_scene')
         if selected is not None and selected not in {s['id'] for s in p['scenes']}:
             raise ValueError('所选分镜不存在')
+        from .. import assets
+        assets.attach(app, con, p)
         attached = harness.service('references').resolve(p, body.get('references', []))
         if sessions.active(con, identity):
             raise app.APIError(409, '当前项目的 AI 正在处理上一条消息')

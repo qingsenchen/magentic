@@ -44,6 +44,8 @@ def view(con, app, identity):
     for scene in p['scenes']:
         row = con.execute('SELECT duration FROM media WHERE id=? AND project_id=?', (scene['media_id'], identity)).fetchone()
         scene['source_duration'] = row['duration'] if row else 5
+    from .. import assets
+    assets.attach(app, con, p)
     return p
 
 

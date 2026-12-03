@@ -30,7 +30,7 @@
   <select id="projectSelect" aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState">已保存到本机</span>
-  <div class="top-actions"><button id="openLayout" class="button small">布局</button><button id="openIdea" class="button primary small">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+  <div class="top-actions"><button id="openLayout" class="button small">布局</button><button id="openIdea" class="button primary small">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="openAssets" class="button small">素材库</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
 </header>
 <div class="workspace-bar">
   <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区">
@@ -49,17 +49,19 @@
   <aside class="library">
     <div class="panel-title"><h2>项目资源 <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
     <div class="project-caption"><span class="tiny-label">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80"></div>
-    <div class="resource-tabs"><button id="storyLibraryTab">故事</button><button id="mediaLibraryTab">素材</button></div><div class="library-tabs"><span id="libraryHint">故事镜头</span><span id="readyCount">0 已完成</span></div>
+    <div class="resource-tabs"><button id="storyLibraryTab">故事</button><button id="mediaLibraryTab">视频</button><button id="assetLibraryTab">资产</button></div><div class="library-tabs"><span id="libraryHint">故事镜头</span><span id="readyCount">0 已完成</span></div>
     <div id="sceneList" class="scene-list"></div><div id="mediaLibrary" class="media-library" hidden><label class="sr-only" for="mediaSearch">搜索素材</label><input id="mediaSearch" placeholder="搜索镜头或生成描述…"><label class="resource-filter"><input id="onlyAdopted" type="checkbox"> 只看已采用</label><div id="mediaLibraryItems"></div></div>
+    <div id="assetLibrary" class="asset-library" hidden></div>
     <div class="library-bottom"><button id="importScript" class="button subtle"><svg><use href="#i-script"/></svg>从文本添加分镜</button><button id="uploadVideo" class="button subtle">导入视频素材</button><input id="uploadInput" type="file" accept="video/*" hidden></div>
   </aside>
   <main class="editor">
     <section id="storyWorkspace" class="story-workspace" hidden>
       <div class="workspace-heading"><div><span class="eyebrow">STORY DEVELOPMENT</span><h1>先讲好一个故事</h1><p>组织情节与镜头意图，选片和剪辑在后续工作区完成。</p></div><button id="storyIdea" class="button primary small">✦ 从想法开始</button></div>
+      <div id="shotAssetsSummary" class="shot-assets-summary"></div>
       <div class="story-structure" id="storyStructure"></div>
       <div class="workspace-section-title"><h2>镜头计划</h2><button id="storyAddShot" class="button small">＋ 镜头</button></div><div id="storyBoard" class="story-board"></div>
     </section>
-    <section id="generationWorkspace" class="generation-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow">TAKES & SELECTION</span><h1 id="generationTitle">候选选片</h1><p>同一镜头反复尝试，预览对比后再采用。</p></div><button id="generationRecipe" class="button small">生成参数 ☷</button></div><div id="candidateDock"></div></section>
+    <section id="generationWorkspace" class="generation-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow">TAKES & SELECTION</span><h1 id="generationTitle">候选选片</h1><p>同一镜头反复尝试，预览对比后再采用。</p></div><button id="generationRecipe" class="button small">生成参数 ☷</button></div><div id="generationAssetsSummary" class="shot-assets-summary"></div><div id="candidateDock"></div></section>
     <section id="sourceWorkspace" class="source-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow">SOURCE PREVIEW</span><h1 id="sourceTitle">素材预览</h1></div><button id="returnCut" class="button small">返回时间线预览</button></div><video id="sourcePlayer" controls preload="metadata" playsinline></video><div class="source-actions"><span id="sourceMeta"></span><button id="sourceCompare" class="button small">A/B 对比</button><button id="sourceAdopt" class="button primary small">采用此版本</button></div></section>
     <section class="preview-section">
       <div class="preview-heading"><div><span class="eyebrow">预览监视器</span><h1 id="previewTitle">选择一个分镜</h1></div><button id="openCandidates" class="button small">候选与对比</button><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
@@ -248,6 +250,13 @@
     ><button class="button primary close-dialog">完成</button>
   </div>
 </dialog>
+<dialog id="assetsDialog" class="assets-dialog">
+  <div class="dialog-heading"><h2>统一素材库</h2><button class="icon-button" id="closeAssets" aria-label="关闭素材库">×</button></div>
+  <div class="assets-toolbar"><input id="assetsSearch" type="search" placeholder="搜索名称、描述、标签…" aria-label="搜索素材"><select id="assetsKind" aria-label="素材分类"></select><select id="assetsScope" aria-label="素材范围"><option value="">全部范围</option><option value="project">当前项目</option><option value="library">公共素材</option></select><label><input id="assetsArchived" type="checkbox">已归档</label><button id="newAsset" class="button">新建资产</button><button id="uploadAsset" class="button primary">上传参考图</button><input id="assetImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" hidden></div>
+  <div class="assets-browser"><div id="assetsGrid" class="assets-grid"></div><section id="assetDetail" class="asset-detail"><p>选择素材查看版本、来源与使用位置。</p></section></div>
+  <p id="assetError" class="asset-error" role="alert"></p>
+</dialog>
+<dialog id="bindingDialog" class="binding-dialog"><div class="dialog-heading"><h2 id="bindingTitle">镜头素材</h2><button id="closeBinding" class="icon-button" aria-label="关闭镜头素材">×</button></div><form id="bindingForm"></form><p id="bindingError" class="asset-error" role="alert"></p></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
 <script src="/candidates.js" defer></script>
@@ -259,6 +268,7 @@
 <script src="/layout-state.js" defer></script>
 <script src="/workspace-layout.js" defer></script>
 <script src="/workspaces.js" defer></script>
+<script src="/assets.js" defer></script>
 <script src="/chat-layout.js" defer></script>
 <script src="/chat-format.js" defer></script>
 <script src="/chat.js" defer></script>

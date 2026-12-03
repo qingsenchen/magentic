@@ -389,7 +389,7 @@ window.StudioWorkspaceLayout = (() => {
     else window.dispatchEvent(new Event("workspace-video-mode"));
   }
   function setLibraryTab(tab) {
-    if (!["story", "media"].includes(tab)) return;
+    if (!["story", "media", "assets"].includes(tab)) return;
     update((s) => {
       s.libraryTab = tab;
       s.visible.library = true;

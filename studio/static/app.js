@@ -9,6 +9,7 @@ let audioDragging = false;
 let referenceDragging = false;
 let agentLocked = false;
 let speech = null;
+let generatorCapabilities = [];
 const agentDisabledControls = new Map();
 let sequence = false, connected = true, provider = 'demo', uploading = false;
 const labels = {queued:'排队中',running:'生成中',complete:'已完成',failed:'失败',cancelled:'已移除'};
@@ -36,6 +37,7 @@ function toast(message, error = false) {
 const action = fn => async (...args) => { try { await fn(...args); } catch (err) { toast(err.message,true); } };
 
 function mergeMedia(incoming) {
+  project.bound_asset_versions = incoming.bound_asset_versions; project.assets = incoming.assets; project.shot_bindings = incoming.shot_bindings;
   for (const clip of project.audio_clips || []) {
     const remote = incoming.audio_clips?.find(c=>c.id===clip.id);
     const previous = lastServer?.audio_clips?.find(c=>c.id===clip.id);
@@ -55,6 +57,7 @@ function mergeMedia(incoming) {
   }
 }
 function accept(data, force = false) {
+  generatorCapabilities = data.generator_capabilities || [];
   projects = data.projects; jobs = data.jobs; provider = data.provider || provider; speech = data.speech || speech;
   if (!project || force || (!dirty && !savePromise)) project = data.project;
   else { mergeMedia(data.project); if (!savePromise && editable(lastServer) === editable(data.project)) project.revision = data.project.revision; }
@@ -392,7 +395,7 @@ window.StudioAgentBridge={
   async includeShot(id,include){if(agentLocked)throw Error('AI 正在处理');if(include&&!project.timeline_order.includes(id))project.timeline_order.push(id);else if(!include)project.timeline_order=project.timeline_order.filter(s=>s!==id);edit();render();await persist();},
   async generateCandidate(sceneId){if(agentLocked)throw Error('AI 正在处理，请稍后生成');await generate([sceneId]);},
   referenceDrag(value){referenceDragging=value;},
-  referenceContext(){return {projectId:project?.id,selected,project};},
+  referenceContext(){return {projectId:project?.id,selected,project,generatorCapabilities};},
   async prepare(){if(uploading)throw Error('请等待素材导入完成');await persist();if(!project)throw Error('项目尚未加载');return {project_id:project.id,revision:project.revision,selected_scene:selected};},
   lock(value){agentLocked=value;if(value){lockWorkspaceControls();}else{for(const [node,disabled] of agentDisabledControls)node.disabled=disabled;agentDisabledControls.clear();render();}},
   async sync(identity,preview){if(project?.id!==identity)return;if(dirty)throw Error('本地有未保存的编辑，请保存后再同步 AI 操作');const data=await api(`/api/state?project=${identity}`);shownScene=null;accept(data,true);if(preview)selectScene(preview);},
