@@ -97,11 +97,11 @@ video.example.com {
 
 当前服务为共享单人工作区，无用户隔离；代理认证用于限制访问，不会变成多租户系统。`--public-origin` 只配置来源校验，不提供认证。
 
-## 验证与边界
+## 测试与平台支持
 
-2026-12-03 本机 Ubuntu 24.04 x86_64 验证记录：36 项 Python 测试、7 项 Node 契约测试、专业工作区浏览器回归均通过；冻结后端的 3 项集成测试通过，包含独立模型解释器的启动及退出清理。Tauri debug 窗口搭配冻结后端完成合成视频生成与 H.264 播放；release 窗口完成工作区加载及正常关闭。已生成 Linux release deb。Windows/macOS 和 AppImage 尚未执行验收；本机无 Docker daemon 访问权限，因此容器配置尚未实际构建。本轮未重新运行真实 H3 权重推理。
+Linux x86_64 已检查原生窗口、冻结后端、测试视频播放和导出。Windows/macOS 与 AppImage 已配置构建，尚未完成平台验证；容器配置尚未经过实际构建。当前未配置代码签名与公证。
 
-![Linux release 窗口，独立演示工作区，无私人项目](screenshots/desktop-linux.png)
+![Linux 桌面窗口](screenshots/desktop-linux.png)
 
 ```bash
 ./scripts/check.sh

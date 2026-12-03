@@ -19,7 +19,7 @@ model_path/
 
 来源：[Abiray H3 NVFP4](https://modelscope.cn/models/Abiray/Minimax-H3-nvfp4-INT4-INT8-Convrot)、[Comfy-Org H3 组件](https://modelscope.cn/models/Comfy-Org/MiniMax-H3)。其他变体、单独模型名、Ref2VA 检查点或图像模型尚未适配；不要直接替换为不兼容权重。
 
-需要支持当前 H3 实现的 Python 环境、PyTorch / CUDA、comfy-kitchen、comfy-aimdo 和底层库依赖。当前本机环境为 Linux、RTX 5060 Ti 16GB、32GB 内存，Python 3.12、PyTorch 2.14.1+cu130；底层代码为 ComfyUI 0.46.0，提交 `de95f0946742173d5564df0bca354b5221bdffc2`。不同版本的内部 API 可能变化，需要重新验证。
+需要支持当前 H3 实现的 Python 环境、PyTorch / CUDA、comfy-kitchen、comfy-aimdo 和底层库依赖。已验证环境： Linux、RTX 5060 Ti 16GB、32GB 内存，Python 3.12、PyTorch 2.14.1+cu130；底层代码为 ComfyUI 0.46.0，提交 `de95f0946742173d5564df0bca354b5221bdffc2`。不同版本的内部 API 可能变化，需要重新验证。
 
 ## 启动
 
@@ -32,7 +32,7 @@ model_path/
 
 「模型配置 → 本机直接推理 → 视频」选择 H3，然后按现有分镜生成流程执行。`--provider local` 在未选择模型时明确报错，不回退到旧 ComfyUI 命令或演示视频。模型选择会保留在原数据目录。
 
-本机部署的启动入口为 `.local/start.sh`，清单为 `.local/local-models.json`。这两个文件属于本机配置，不提交到开源仓库。编译 CUDA 内核需要 Python 头文件时，可在启动脚本中配置本机 `CPATH`；不在公共代码中写死机器路径。
+编译 CUDA 内核需要 Python 头文件时，在启动环境中设置 `CPATH`。推理环境、权重和启动脚本由部署者管理。
 
 ## 生成参数与资源
 
@@ -50,12 +50,11 @@ magentic 没有复制 comfy 源码或打包权重。comfy 底层代码按其 GPL
 
 ## 验证
 
-自动化检查覆盖 H3 清单、组件缺失、尺寸和 offload 参数、动态初始化失败，以及纯本机后端未选择模型时的报错。通用进程取消、恢复、资源锁和素材归档由运行时测试覆盖。2026-12-03 已在上述本机环境完成真实 GPU 验收：
+自动化检查覆盖 H3 清单、组件缺失、尺寸和 offload 参数、动态初始化失败，以及纯本机后端未选择模型时的报错。通用进程取消、恢复、资源锁和素材归档由运行时测试覆盖。上述环境的 GPU 测试结果：
 
 - 20 步文生视频：原有 NVFP4 权重直接加载，生成雪地狐狸五秒视频，已抽帧检查画面。
 - 4 步首帧图生视频：通过工作台实际入队，已确认首帧同时进入文本视觉编码与 VAE 条件；约 112 秒完成并归档为新候选。4 步只用于流程测试，不作为画质推荐。
 - 两份成品均由 ffprobe 验证为 864×480、24fps、120 帧、5.000 秒 H.264 视频和 5.000 秒双声道 AAC 音频。
 - 首帧候选的素材元数据包含 H3 模型和 `first_frame` 实际输入记录；完成后推理进程已退出。
-- 验证期间 8188 没有监听服务；magentic 使用 `--provider local`，未配置旧生成脚本。未重下载或修改已有权重。
 
 这些结果验证当前机器和检查点组合，不保证其他 GPU、任意分辨率或其他权重变体兼容，也不代表已保证角色一致性或音频语义质量。

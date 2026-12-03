@@ -1,6 +1,7 @@
 /** Real browser locale switches, draft preservation, persistence and overflow. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
+const { once } = require("node:events");
 const fs = require("node:fs"),
   path = require("node:path"),
   http = require("node:http"),
@@ -146,7 +147,11 @@ const root = path.resolve(__dirname, "../..");
     console.log("i18n browser checks passed");
   } finally {
     await browser?.close();
-    server.kill();
+    if (server.exitCode === null) {
+      const exited = once(server, "exit");
+      server.kill();
+      await exited;
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 })().catch((e) => {

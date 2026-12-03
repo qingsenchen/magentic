@@ -168,7 +168,7 @@
               `<article class="story-shot ${s.id === selected ? "selected" : ""}" data-story-shot="${s.id}"><button class="story-shot-heading" data-select-shot="${s.id}" data-scene="${s.id}" draggable="true"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escape(s.title)}</strong><small>${window.StudioI18n.html("{0} 候选", [s.candidates?.length || 0])}</small></button><label>${window.StudioI18n.html("场景 / 章节")}<input data-shot-field="chapter" value="${escape(s.chapter || "")}" aria-label="${window.StudioI18n.html("场景或章节")}" maxlength="100" placeholder="${window.StudioI18n.html("例如：第一幕 · 雨夜街角")}" ${bridge.isLocked() ? "disabled" : ""}></label><p>${escape(s.prompt || window.StudioI18n.t("尚未填写画面描述"))}</p><label>${window.StudioI18n.html("叙事作用")}<textarea data-shot-field="purpose" maxlength="1000" placeholder="${window.StudioI18n.html("这一镜埋下什么线索、推动什么变化？")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.purpose || "")}</textarea></label><label>${window.StudioI18n.html("镜头语言")}<textarea data-shot-field="camera" maxlength="1000" placeholder="${window.StudioI18n.html("景别、机位、运镜、构图…")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.camera || "")}</textarea></label><div class="story-shot-actions"><button class="button small" data-shot-properties="${s.id}">${window.StudioI18n.html("画面描述与参数")}</button><button class="button small" data-shot-generate="${s.id}">${window.StudioI18n.html("进入选片 →")}</button></div></article>`,
           )
           .join("") ||
-        `<div class="workspace-empty">${window.StudioI18n.html("从一个想法开始，或添加第一镜。")}</div>`;
+        `<div class="workspace-empty">${window.StudioI18n.html("创建方案，或添加第一个镜头。")}</div>`;
     }
     renderMedia();
     applyView();

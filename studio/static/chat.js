@@ -133,7 +133,7 @@
       .filter((event) => ["assistant", "tool_result"].includes(event.kind))
       .map((event) =>
         event.kind === "assistant"
-          ? `<div class="chat-assistant"><span class="chat-author">✦ MAGENTIC</span>
+          ? `<div class="chat-assistant"><span class="chat-author">magentic</span>
            <div class="chat-prose">${window.StudioChatFormat.render(event.content.text)}</div></div>`
           : toolMarkup(event),
       )
@@ -153,11 +153,11 @@
   }
 
   function welcomeMarkup() {
-    return `<div class="chat-welcome"><div class="ai-orbit">✦</div><h3>${window.StudioI18n.html("一个想法，开始一部短片")}</h3>
-      <p>${window.StudioI18n.html("告诉我一个想法，我会补全故事起伏、伏笔与镜头语言。先确认方案，再为你制作。也可以拖入片段，继续精修。")}</p>
+    return `<div class="chat-welcome"><h3>${window.StudioI18n.html("项目助手")}</h3>
+      <p>${window.StudioI18n.html("讨论故事、修改分镜或调整剪辑。拖入片段可指定操作对象。")}</p>
       <button class="chat-example" data-message="${window.StudioI18n.html("先阅读当前项目，给我分镜改进建议，不要开始生成。")}">${window.StudioI18n.html("分析当前分镜 ↗")}</button>
       <button class="chat-example" data-message="${window.StudioI18n.html("新增一个5秒的收尾镜头，先只创建分镜，不生成视频。")}">${window.StudioI18n.html("添加一个收尾镜头 ↗")}</button>
-      <div class="chat-plugin-note">${window.StudioI18n.html("插件驱动 · 项目工具已连接")}</div></div>`;
+      </div>`;
   }
 
   function render(data) {

@@ -70,7 +70,7 @@ For a reverse proxy set `STORY_PUBLIC_ORIGIN=https://video.example.com`, forward
 
 ## Checks and platform limits
 
-Verified on Ubuntu 24.04 x86_64 on 2026-12-03: 36 Python tests, 7 Node contracts, workspace browser regression, and 3 frozen-backend integration tests passed. The native debug WebView with the frozen backend generated and played H.264 test footage. The release window loaded and closed successfully, and a release deb was built. Windows/macOS and AppImage remain unverified. Docker could not be built because the local daemon denies access. Real H3 weight inference was not rerun in this packaging change.
+Linux x86_64 has been checked with the native WebView and frozen backend, including test-video playback and export. Windows/macOS and AppImage are configured but remain unverified. The container configuration has not been build-tested. Code signing and notarization are not configured.
 
 ![Linux release app with isolated demo data](screenshots/desktop-linux.png)
 
@@ -83,4 +83,4 @@ cd desktop && npm run check
 
 The frozen contract tests exercise authentication, origin checks, preferences, restart, parent exit, real FFmpeg generation and MP4 export. Native H.264/AAC playback, seeking, file import and downloads require separate OS checks. Linux needs GStreamer decoder plugins; successful FFmpeg export alone does not prove WebView playback. Windows/macOS CI configuration does not constitute device acceptance. Existing H3 NVFP4 support remains based on the Linux NVIDIA installation.
 
-See the [Chinese guide](desktop.zh-CN.md) for a complete deployment example and the [design rationale](desktop-server-plan.zh-CN.md).
+See the [Chinese guide](desktop.zh-CN.md) for a complete deployment example and the [design rationale](desktop-architecture.md).

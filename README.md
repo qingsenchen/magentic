@@ -1,85 +1,20 @@
-<div align="center">
-
 # magentic
 
-**An open-source workspace for agent-assisted video creation.**
+Video generation and editing with local models or model APIs. Available as a Web app and a Tauri desktop app.
 
-Develop a story, generate multiple takes, choose the right footage, and assemble the cut in your browser.
+[English](README.md) · [简体中文](README.zh-CN.md)
 
-**English** · [简体中文](README.zh-CN.md)
+![Editing workspace](docs/screenshots/edit.png)
 
-[Quick start](#quick-start) · [Workspaces](#four-workspaces-one-project) · [Connect your models](#connect-your-models) · [Documentation](#documentation)
+The screenshots use generated test footage and a mock conversation. See [screenshot setup](docs/screenshots/README.md).
 
-</div>
+magentic combines story planning, shot generation, take comparison, editing, and dialogue tracks. You can edit directly or ask the assistant to operate project tools. Generation, export, and deletion requested through the assistant require confirmation.
 
-![magentic editing workspace: media library, preview, video and audio tracks, and AI conversation](docs/screenshots/edit.png)
-
-> Actual application screenshots using an isolated demo project. Videos are FFmpeg-generated geometric test clips, audio is a test tone, and the conversation comes from a local mock model. These are interface examples, not AI generation quality samples. The interface supports English and Simplified Chinese. Choose a language in the top bar; it is remembered in your browser. The screenshots below show the Chinese interface.
-
-## What is magentic?
-
-magentic brings story planning, video generation, take selection, and basic editing into one local workspace. Its agent can help develop a simple idea into a reviewable production plan, operate project tools, and prepare generation and export actions for your confirmation.
-
-The workflow keeps three things distinct:
-
-**Story shots → candidate takes → the final cut.**
-
-A shot can have many generated takes. Comparing them does not change your edit. The first successful take is adopted automatically; later takes stay in the candidate library until you choose one. The cut has its own order, so you can rearrange or exclude shots while keeping the story and its footage.
-
-**Status:** v0.1.0, local single-user MVP. magentic is a shot-level editor with fixed video/source-audio/dialogue tracks. It is still under active development.
-
-## Four workspaces, one project
-
-| Workspace | What you do |
-| --- | --- |
-| **Create / 创作** | Write the premise, hook, foreshadowing, twist, and payoff. Organize shots by scene or chapter and define each shot's purpose and camera language. |
-| **Generate / 生成** | Generate more takes for a shot, compare any two in A/B players, inspect their prompts and seeds, and adopt a version. |
-| **Edit / 剪辑** | Browse and search footage, preview source takes, arrange the cut, trim clips, mute source audio, and export. |
-| **Sound / 声音** | Add dialogue or narration, choose reference voices, inspect waveforms, and adjust timing, trims, volume, and mute. |
-
-Each workspace remembers its panel sizes, order, visibility, library tab, and AI/property tab. Drag dividers to resize, drag panel headings to exchange positions, or use the layout settings. AI and properties can share a tab group or appear as separate panels. Layouts persist in the same browser and origin across reloads and server restarts.
-
-<details>
-<summary><strong>Create workspace — story structure and shot intent</strong></summary>
-
-![Story structure, narrative shot cards, and an AI discussion](docs/screenshots/create.png)
-
-</details>
-
-<details>
-<summary><strong>Generate workspace — inline A/B comparison and take selection</strong></summary>
-
-![Two candidate takes compared inside the generation workspace](docs/screenshots/generate.png)
-
-</details>
-
-<details>
-<summary><strong>Sound workspace — dialogue waveforms and audio properties</strong></summary>
-
-![Source audio and dialogue tracks with the audio inspector](docs/screenshots/sound.png)
-
-</details>
-
-## Capabilities
-
-- **Agent-assisted production:** editable story and shot plans, visible tool results, persistent conversations, and confirmation cards for agent-requested generation, export, and deletion.
-- **Explicit editing context:** drag shots, source-audio clips, or dialogue references into chat to identify what the agent should change.
-- **Take management:** retain generated versions, compare their metadata and playback, adopt an earlier take, and download individual results. A/B players support a common start and seek; playback is not frame-locked.
-- **Story/cut separation:** timeline reordering does not reorder the story. Removing a shot from the cut keeps its story entry and candidates. Each shot can currently appear in the cut once.
-- **Media and editing:** import local video, trim on a 24 fps grid, reorder clips, preview the cut, and export H.264 + AAC MP4 at 864 × 480 / 24 fps.
-- **Independent dialogue:** V1 picture, A1 source audio, and A2 dialogue; IndexTTS 2.5 integration, reference-voice upload, waveform display, timing, trim, volume, and mute controls.
-- **Local persistence:** SQLite projects, media, job snapshots, logs, conversations, and a serial generation queue. Closing the browser does not stop queued work.
-- **Extensible agent harness:** replaceable Python plugins for sessions, models, tools, prompts, and the execution loop; no frontend build step or runtime CDN.
-
-## Unified assets
-
-Manage characters, looks, locations, props, styles, reference images, video takes, dialogue, and voices in one library. Assets can belong to a project or a shared library. Shots pin explicit versions; editing a character keeps earlier shots unchanged. Upload and confirm a shot frame before using a capable first-frame adapter. The local Diffusers adapter can generate frames for review; face identity is not enforced automatically. See [asset library](docs/assets.md).
+The project is in early development. The editor works at shot level, with one video track, source audio, and a dialogue track.
 
 ## Quick start
 
-Two launch forms share the same business core: a **Tauri desktop app with a local workspace**, and a **Web service with a workspace on its host machine**. The desktop window manages its own local service. See [desktop builds and Web deployment](docs/desktop.md).
-
-Source installations require **Python 3.10+, FFmpeg** (including `ffprobe` and `libx264`), and the lightweight `psutil` dependency installed by `pip install .`. Model inference environments remain separate.
+Requires Python 3.10+ and FFmpeg with `ffprobe` and `libx264`.
 
 ```bash
 # Ubuntu / Debian
@@ -90,147 +25,116 @@ cd magentic
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
-./run.sh --provider demo
+magentic --provider demo
 ```
 
-Open [http://127.0.0.1:8189](http://127.0.0.1:8189). The demo video backend produces five-second geometric test clips without a GPU or model weights. It does not provide a text model or real speech; configure those separately to use the agent and dialogue generation.
+Open [localhost:8189](http://127.0.0.1:8189). Demo mode creates five-second test clips without model weights or a GPU. Configure a text model to use the assistant, and a speech backend for dialogue generation.
 
-The same installation also provides a CLI:
+For LAN access, add `--host 0.0.0.0`. All visitors share the same workspace. The service has no built-in authentication or user isolation; restrict access at the network or reverse proxy.
+
+The desktop app starts its own local service and stores projects on the current computer. The Web app stores them on the server. Build and deployment instructions: [Desktop and Web](docs/desktop.md).
+
+## Workspaces
+
+| Workspace | Tools |
+| --- | --- |
+| Create | Story structure, scenes, shot descriptions, and camera notes |
+| Generate | Multiple takes per shot, A/B preview, prompts, seeds, and take selection |
+| Edit | Media library, cut order, trimming, source-audio mute, and MP4 export |
+| Sound | Reference voices, dialogue generation, waveforms, timing, and volume |
+
+Drag panel dividers to resize the layout. Panels can be reordered or combined into tabs. Each workspace saves its layout. Shots and audio clips can be dragged into chat as references.
+
+A shot can have multiple takes. The first successful take is selected automatically; later takes remain in the library until selected. Story order and cut order are separate, so removing a shot from the cut keeps its story entry and footage.
+
+<details>
+<summary>More screenshots</summary>
+
+![Story workspace](docs/screenshots/create.png)
+![Take comparison](docs/screenshots/generate.png)
+![Dialogue tracks](docs/screenshots/sound.png)
+
+</details>
+
+## Models
+
+Text, image, video, and speech backends are configured separately. Model environments and weights are installed outside the application.
+
+| Type | Available backends |
+| --- | --- |
+| Text | OpenAI-compatible Chat Completions APIs with tool calls; local GGUF through llama.cpp |
+| Image | Local Diffusers text-to-image |
+| Video | Local MiniMax H3 NVFP4, Wan T2V/I2V, or an executable adapter |
+| Speech | Local IndexTTS 2.5 or an executable adapter |
+
+Remote image, video, and speech API adapters are not built in yet. H3 has been tested on Linux with NVIDIA hardware; the other local engines currently have synthetic integration tests. See [backend support](docs/backend-modes.md).
+
+### Text
+
+Open **Model settings**, add a provider, enter its Base URL, API key, and model ID, then select a default model. Planning, storyboard, and editing roles can use different models. The default provider preset is [Moark](https://moark.com); other providers can be selected or entered manually. Connection tests send a short request to the provider.
+
+### Local inference
+
+Register Python environments and weights in a [model manifest](examples/local-models.json):
 
 ```bash
-python3 -m pip install .
-magentic --provider demo --data-dir ~/.local/share/magentic
+magentic --provider local --local-models /absolute/path/to/local-models.json
 ```
 
-For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, then open `http://<server-lan-ip>:8189` from another device. LAN clients share the same projects and model settings. There is no authentication or user isolation; the current server is not intended for public internet hosting.
+Select models under **Model settings → Direct local inference**. Workers load a model for each request, share a resource lock, and exit when done. The runtime provides dependency checks, logs, and cancellation.
 
-## Connect your models
+H3 uses the comfy model library for checkpoint loading and offload, without a ComfyUI server or node workflow. See [H3 setup](docs/h3-local.md), [local runtime](docs/local-runtime.md), and [IndexTTS setup](docs/dialogue.md).
 
-magentic is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, H3 / Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
-
-Text, images, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
-
-### Direct local inference
-
-magentic can own inference subprocesses and import model libraries directly, without starting ComfyUI, Ollama, or an IndexTTS web server. Register local Python environments and complete weights in [a model manifest](examples/local-models.json):
+### Command adapters
 
 ```bash
-./run.sh --provider demo --local-models /absolute/path/to/local-models.json
+magentic --provider command --generator-script /absolute/path/to/generate-video.sh
 ```
 
-Open **模型配置 → 本机直接推理** to check dependencies, select models by type, inspect logs, or stop a run. Models load per request; managed workers share a resource lock and exit after inference. Generated images enter the asset library unconfirmed.
+The adapter receives `--prompt`, `--seed`, `--steps`, and `-o`. It must wait for generation, write a five-second video, and exit with code 0. See the [example](examples/command-adapter.sh) and [adapter contract](docs/providers.md).
 
-The `minimax_h3` engine loads existing H3 NVFP4 checkpoints using the operator-installed comfy model library, **without a ComfyUI server or node workflow**. Model installation is separate; other adapters currently have synthetic test coverage only. See [H3 setup](docs/h3-local.md) and [runtime configuration and limits](docs/local-runtime.md).
+## Project data
 
-### Agent / text model
+The Web service uses `data/` by default. Set `--data-dir` or `STORY_DATA_DIR` to change it. The directory contains SQLite data, media, voices, logs, conversations, and provider credentials. Stop the service before backing up the entire directory. Media paths are absolute; moving the directory requires updating them.
 
-Open **模型配置** in the top bar, add a provider, enter its Base URL, API key if required, and model name, then select a default agent model. You can override it for the planning, storyboard, and editing roles.
-
-New providers default to [Moark](https://moark.com) with Base URL `https://api.moark.com/v1`; enter your own API key and model ID. Existing configurations are preserved. The model must support OpenAI-compatible Chat Completions tool calls. Other presets include DeepSeek, SiliconFlow, Volcengine Ark, OpenRouter, and local/custom compatible endpoints. Model discovery is optional; connection testing makes a short real request and may incur provider charges.
-
-Try: “Add an ending shot, but don't generate it yet,” or “Trim the second shot to 1–4 seconds and mute it.” For a full video, use **想法成片** to review the proposed story and shots before starting production. See [model configuration](docs/agent-models.md) and [production workflow](docs/production.md).
-
-### Video generation
-
-Connect a blocking executable adapter to your deployed generator, such as a MiniMax H3 / ComfyUI workflow:
-
-```bash
-./run.sh --provider command \
-  --generator-script /absolute/path/to/generate-video.sh
-```
-
-magentic invokes it with this argument contract:
-
-```text
-generate-video.sh --prompt "A cinematic scene…" --seed 42 --steps 20 -o /absolute/output.mp4
-```
-
-The adapter must wait for completion, write a five-second video, and return exit code 0. It owns model loading, offload, and inference settings. magentic owns the queue, output validation, candidate library, and logs. Model weights are not bundled or downloaded automatically. See the [adapter example](examples/command-adapter.sh) and [backend contract](docs/providers.md).
-
-### Dialogue / speech
-
-The default real-speech integration is **IndexTTS 2.5**. Install its inference environment and weights, configure the speech Python/repository/model paths or a speech adapter, and upload a 1–60 second reference voice. See [speech setup](docs/dialogue.md) for the commands and adapter contract.
-
-The app reports when speech is unconfigured; it does not silently substitute test audio. Video and speech jobs share one serial queue. Reordering the cut does not automatically move dialogue, which uses absolute sequence timing; review it before export.
-
-## Storage and operation
-
-Project data lives in `data/` by default. Change it with `--data-dir` or `STORY_DATA_DIR`. It contains the database, media, voices, job logs, conversations, and provider credentials. Browser layout preferences are stored separately in localStorage; localhost and a LAN IP have different layouts.
-
-To back up, stop the service and copy the entire data directory. Media paths in the database are absolute, so relocation needs care. Provider keys are local plaintext files in `credentials/`, with private directory/file permissions; API responses do not return saved keys. Treat backups as sensitive data.
-
-On Linux, restarting with the same data directory attempts to reconnect to running generation subprocesses. Interrupted agent conversations are marked interrupted and are not replayed automatically. After a crash, check the generator's queue before retrying work. Video imports are limited to 1 GB and one hour per file.
-
-## Architecture and extensions
-
-```text
-Browser workspaces → HTTP API → SQLite projects + serial jobs
-                         │
-                         ├─ Agent harness → model provider + plugin tools
-                         ├─ Local runtime → isolated model-library workers
-                         ├─ Video adapter → deployed generator
-                         ├─ Speech worker → IndexTTS / speech adapter
-                         └─ FFmpeg → media conversion + final export
-```
-
-The harness is an independent Python implementation inspired by [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It uses service injection, events, and disposable plugin registrations; it is not compatible with Cordis or dsh plugin packages.
-
-```bash
-# Use an explicit plugin composition, including the sample style-guide plugin
-./run.sh --agent-profile examples/agent-profile.json
-```
-
-Plugins are trusted server-side Python modules configured by the operator. See [harness development](docs/harness.md) and [contribution guidelines](CONTRIBUTING.md).
+Provider keys are stored as plaintext files in `credentials/` with private permissions. Saved keys are not returned by the API. Browser layout and language preferences are stored separately; desktop preferences live in the application data directory.
 
 ## Development
 
+The backend is Python with SQLite and FFmpeg. The frontend uses plain HTML, CSS, and JavaScript. Agent sessions, models, prompts, and tools are Python plugins. Tauri manages the desktop window and backend lifecycle.
+
 ```bash
-# Python integration tests, JS syntax, Node contracts, and patch checks
+python -m pip install -e .
 ./scripts/check.sh
 ```
 
-Development checks require Node.js in addition to Python and FFmpeg. Tests use temporary data, mock text models, and synthetic media; they do not download weights or call a GPU. Optional browser checks require Playwright and Chromium:
-
-```bash
-npm install --prefix /tmp/magentic-browser playwright
-MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
-  CHROME_PATH=/path/to/chromium \
-  node tests/frontend/workspaces.browser.cjs
-```
-
-To regenerate the screenshots with an isolated demo project, use the same environment variables with `node scripts/capture-screenshots.cjs`. See [screenshot notes](docs/screenshots/README.md).
-
-## Interface languages
-
-Use the language selector in the top bar to switch between English and Simplified Chinese without reloading. The first visit follows your browser language (Chinese → Simplified Chinese; other languages → English); an explicit choice takes precedence on later visits. Project text, prompts, dialogue, asset names, and AI replies keep their original language. UI language and speech synthesis language are separate settings. Unsaved forms and chat drafts remain in memory during switching. Raw inference logs and unknown plugin/service errors are shown verbatim.
-
-See [Internationalization](docs/i18n.md) to add UI copy or another language.
+Checks require Node.js and FFmpeg. Tests use temporary workspaces, mock models, and test media. See [CONTRIBUTING.md](CONTRIBUTING.md) for browser checks and extension conventions.
 
 ## Documentation
 
 | Guide | Contents |
 | --- | --- |
-| [Desktop and Web](docs/desktop.md) | Native builds, local data, containers, and reverse proxy |
-| [Assets](docs/assets.md) | Shared/project assets, version pins, shot references, and frame review |
-| [Workspaces](docs/workspaces.md) | Task views, docking, separate story/cut order, and layout persistence |
-| [Candidate takes](docs/candidates.md) | Generation history, comparison, and explicit adoption |
-| [Agent models](docs/agent-models.md) | Providers, model aliases, and role bindings |
-| [Production](docs/production.md) | Idea → review → generation → final confirmation → export |
-| [Backend modes](docs/backend-modes.md) | Remote APIs, local inference, capability routing, and current support |
-| [Direct local inference](docs/local-runtime.md) | Model manifests, isolated workers, offload, cancellation, and limits |
-| [Video backends](docs/providers.md) | Command adapter and generation contract |
-| [Dialogue](docs/dialogue.md) | IndexTTS 2.5 setup and audio tracks |
-| [Harness](docs/harness.md) | Plugin lifecycle, services, tools, and extension points |
-| [Element references](docs/references.md) | Drag-to-chat context and reference types |
-| [Architecture](docs/architecture.md) | Storage, HTTP endpoints, and runtime boundaries |
+| [Desktop and Web](docs/desktop.md) | Builds, data directories, containers, and reverse proxy |
+| [Workspaces](docs/workspaces.md) | Layouts, docking, story and cut order |
+| [Assets](docs/assets.md) | Characters, reference images, version pins, and frame review |
+| [Takes](docs/candidates.md) | Generation history and selection |
+| [Models](docs/agent-models.md) | Providers and role bindings |
+| [Production](docs/production.md) | Story plans, approvals, generation, and export |
+| [Plugins](docs/harness.md) | Services, tools, and plugin lifecycle |
+| [Architecture](docs/architecture.md) | Storage, HTTP API, and runtime |
+| [Internationalization](docs/i18n.md) | UI languages and translation development |
 | [Roadmap](docs/roadmap.md) | Planned work |
 
-Detailed guides are currently in Chinese. Issues, documentation improvements, and focused pull requests are welcome.
+Most technical guides are in Chinese.
 
-## Current limits
+## Limitations
 
-No arbitrary multitrack editing, transitions, captions, keyframes, repeated independent instances of the same shot, or guaranteed character consistency. Docking supports panel ordering and an AI/properties tab group, not a general nested docking system or floating multi-monitor windows. There are no accounts, collaboration, a distributed worker, or inference sandboxing.
+- Fixed V1 video, A1 source-audio, and A2 dialogue tracks. No transitions, subtitles, keyframes, or repeated instances of the same shot.
+- Export is H.264/AAC MP4 at 864 × 480, 24 fps. Imports are limited to 1 GB and one hour per file.
+- Dialogue uses absolute sequence timing and does not move automatically when video is reordered.
+- Reference assets help organize generation; character or face consistency is not guaranteed.
+- Jobs run serially. There are no accounts, collaboration, or distributed workers.
 
 ## License
 
-[MIT](LICENSE) for the project code. Model weights and generated/imported media have their own licenses and usage conditions.
+[MIT](LICENSE). Models, third-party dependencies, and media retain their respective licenses.

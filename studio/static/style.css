@@ -401,12 +401,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .ai-model-info{font-size:9px;color:#9c96ab;padding:3px 17px 13px;border-bottom:1px solid var(--line);line-height:1.7}
 .chat-messages{overflow:auto;flex:1;min-height:150px;padding:20px 16px;overflow-wrap:anywhere}
 .chat-welcome{padding:28px 5px;color:#a09baa}
-.ai-orbit{width:44px;height:44px;border:1px solid #514063;background:#34293f;color:#c8a3f7;border-radius:11px;display:grid;place-items:center;font-size:25px;margin-bottom:22px}
 .chat-welcome h3{font-size:16px;color:#e1dbe9;font-weight:500;margin-bottom:13px}
 .chat-welcome p{font-size:11px;line-height:1.9;margin-bottom:24px}
 .chat-example{background:#2a2831;border:1px solid #403848;color:#c2b3d5;text-align:left;padding:12px;width:100%;border-radius:5px;margin-bottom:9px;font-size:11px}
 .chat-example:hover{background:#352d42;border-color:var(--accent-border)}
-.chat-plugin-note{font-size:9px;color:#8f859f;margin-top:25px}
 .chat-composer{border-top:1px solid var(--line);padding:13px 14px 9px;background:#24242b}
 .chat-context{font-size:9px;color:#b0a0c5;padding-bottom:9px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .chat-composer form{border:1px solid #554665;border-radius:7px;background:#1c1b22;padding:8px}
@@ -492,7 +490,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .preview-reference{position:absolute;top:12px;left:105px;z-index:3;background:#292431e6;color:#dac4f1;border:1px solid #625071;border-radius:4px;font-size:10px;padding:5px 8px;cursor:grab}
 .scene-item[draggable=true],#chatContext{cursor:grab}
 
-/* One idea, two deliberate checkpoints: story approval and final cut review. */
+/* Production plan and export review dialogs. */
 .production-status{margin:10px 14px 0;padding:10px;border:1px solid #5a4670;background:#30283b;border-radius:5px;display:flex;gap:6px;flex-wrap:wrap;font-size:10px}
 .production-status strong{color:#dec7fc}.production-status span{width:100%;color:#b8acbf;line-height:1.6}.production-status a{color:#dec7fc;text-decoration:underline}
 .approval-cards{padding:0 14px;max-height:28vh;overflow:auto;flex-shrink:0}
@@ -554,11 +552,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .chat-tool pre{font-size:11px;max-height:300px;padding:13px;line-height:1.6}
 .chat-thinking{font-size:12px}.chat-error{font-size:12px}
 .chat-welcome{max-width:650px;margin:clamp(8px,5vh,70px) auto 0;padding:12px 6px}
-.chat-welcome .ai-orbit{width:50px;height:50px;margin-bottom:22px}
 .chat-welcome h3{font-size:24px;font-weight:550;line-height:1.5;letter-spacing:-.3px;margin:0 0 15px}
 .chat-welcome p{font-size:13px;line-height:1.9;color:#ada5b9;margin-bottom:25px}
 .chat-example{font-size:12px;padding:14px 15px;border-radius:7px}
-.chat-plugin-note{font-size:10px}
 .chat-composer{padding:14px 20px 13px;border-top:0;background:linear-gradient(#1e1f24,#24232b);flex-shrink:0}
 .chat-composer>*{max-width:820px;margin-left:auto;margin-right:auto}
 .chat-context{font-size:10px;padding:0 2px 8px}
