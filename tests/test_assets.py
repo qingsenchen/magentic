@@ -48,19 +48,25 @@ class AssetTest(unittest.TestCase):
         image = self.upload(pid)
         other = self.project()
         route = f'/api/projects/{pid}/assets'
-        char = self.create(pid, kind='character', name='小林', description='原始角色', metadata={'reference_version_ids': [image['version_id']]})
+        biography = '# 小林\n\n修理店学徒，习惯**先观察再行动**。\n'
+        char = self.create(pid, kind='character', name='小林', description='原始角色', metadata={'reference_version_ids': [image['version_id']], 'biography': biography})
         look = self.create(pid, kind='look', name='工作装', metadata={'character_version_id': char['version_id']})
         binding = {'characters': [{'version_id': char['version_id'], 'look_version_id': look['version_id']}], 'frame_version_id': image['version_id'], 'mode': 'first_frame'}
         bind_route = f'/api/projects/{pid}/scenes/{sid}/bindings'
         code, result = self.request('PUT', bind_route, {'revision': p['revision'], 'binding': binding})
         self.assertEqual(code, 200, result)
         self.assertEqual(self.request('PUT', bind_route, {'revision': p['revision'], 'binding': binding})[0], 409)
-        code, result = self.request('PUT', route + '/' + char['asset_id'], {'revision': 1, 'name': '小林新版', 'description': '更新脸部参考', 'metadata': {}})
+        code, result = self.request('PUT', route + '/' + char['asset_id'], {'revision': 1, 'name': '小林新版', 'description': '更新脸部参考', 'metadata': {'biography': '独立开设了修理店。'}})
         self.assertEqual(code, 200, result)
         code, detail = self.request('GET', route + '/' + char['asset_id'])
         self.assertEqual(len(detail['versions']), 2)
         self.assertEqual(detail['versions'][1]['name'], '小林')
         self.assertEqual(detail['versions'][1]['description'], '原始角色')
+        self.assertEqual(detail['versions'][1]['metadata']['biography'], biography)
+        self.assertEqual(detail['versions'][0]['metadata']['biography'], '独立开设了修理店。')
+        self.assertEqual(self.request('PUT', route + '/' + char['asset_id'], {'revision': 1, 'name': '过期编辑'})[0], 409)
+        for kind, value in [('character', 12), ('character', '长'*20001), ('location', '不应属于场景')]:
+            self.assertEqual(self.request('POST', route, {'kind': kind, 'name': '无效小传', 'metadata': {'biography': value}})[0], 400)
         self.assertTrue(any(u['kind'] == 'shot' for u in detail['usages']))
         state = self.request('GET', '/api/state?project=' + pid)[1]
         self.assertEqual(state['project']['shot_bindings'][sid]['characters'][0]['version_id'], char['version_id'])
@@ -86,6 +92,7 @@ class AssetTest(unittest.TestCase):
         self.assertEqual(recipe['asset_inputs']['applied'], [])
         pinned = next(v for v in recipe['asset_inputs']['versions'] if v['id'] == char['version_id'])
         self.assertEqual(pinned['name'], '小林')
+        self.assertEqual(pinned['metadata']['biography'], biography)
         self.assertEqual(next(a for a in state['project']['assets'] if a['kind'] == 'video')['versions'][0]['metadata']['inputs']['binding']['mode'], 'text')
         self.assertNotIn('first_frame_path', str(state['project']['assets']))
 
@@ -104,7 +111,7 @@ class AssetTest(unittest.TestCase):
         self.assertEqual(self.request('POST', f'/api/projects/{pid}/assets/{second["asset_id"]}/archive', {'revision': 1})[0], 200)
         self.assertEqual(self.request('POST', f'/api/projects/{pid}/asset-upload', b'not an image', {'Content-Type': 'application/octet-stream'})[0], 400)
         _, plugins = self.request('GET', '/api/agent/plugins')
-        self.assertEqual(set(next(p for p in plugins['plugins'] if p['id'] == 'asset-library')['tools']), {'list_assets', 'get_asset', 'create_asset', 'bind_shot_assets'})
+        self.assertEqual(set(next(p for p in plugins['plugins'] if p['id'] == 'asset-library')['tools']), {'list_assets', 'get_asset', 'create_asset', 'update_asset', 'bind_shot_assets'})
 
     def test_command_adapter_passes_actual_frame_as_argv(self):
         recipe = {'prompt': '人物', 'seed': '42', 'steps': 20, 'asset_inputs': {'first_frame_path': '/tmp/a frame.png'}}
@@ -169,6 +176,24 @@ class FrameContractTest(unittest.TestCase):
                     p['assets'] = tools['assets']
                     refs = harness.service('references').resolve(p, [{'kind': 'asset', 'id': image['asset_id']}])
                     self.assertEqual(refs[0]['snapshot']['kind'], 'image')
+                    self.assertNotIn(str(temp), json.dumps(refs))
+                    character = harness.execute('create_asset', {'kind': 'character', 'name': '小林',
+                        'description': '短发', 'biography': '# 小林\n\n修理店学徒。',
+                        'reference_version_ids': [image['version_id']]}, {'project_id': pid})
+                    updated = harness.execute('update_asset', {'asset_id': character['asset_id'], 'revision': 1,
+                        'biography': '## 近况\n\n开了一家修理店。'}, {'project_id': pid})
+                    detail = harness.execute('get_asset', {'asset_id': character['asset_id']}, {'project_id': pid})
+                    self.assertEqual(detail['versions'][0]['metadata']['biography'], '## 近况\n\n开了一家修理店。')
+                    self.assertEqual(detail['versions'][0]['metadata']['reference_version_ids'], [image['version_id']])
+                    self.assertEqual(detail['description'], '短发')
+                    with self.assertRaises(server.APIError):
+                        harness.execute('update_asset', {'asset_id': character['asset_id'], 'revision': 1, 'name': '过期'}, {'project_id': pid})
+                    with server.db() as con:
+                        p = server.project(con, pid)
+                        assets.attach(app, con, p)
+                    refs = harness.service('references').resolve(p, [{'kind': 'asset', 'id': character['asset_id']}])
+                    self.assertEqual(refs[0]['snapshot']['versions'][0]['id'], updated['version_id'])
+                    self.assertIn('开了一家修理店', refs[0]['snapshot']['versions'][0]['metadata']['biography'])
                     self.assertNotIn(str(temp), json.dumps(refs))
                 finally:
                     harness.close()

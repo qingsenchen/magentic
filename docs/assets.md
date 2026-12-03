@@ -14,6 +14,16 @@
 
 角色参考管理有助于准备一致的镜头。素材库「生成定帧」可使用已注册的本机 Diffusers 文生图引擎，结果进入素材库待确认；配置见 [本机直接推理](local-runtime.md)。当前未向图片引擎传入独立的多图身份条件。尚不支持角色一致性控制、人脸识别或自动审片。定帧确认由用户完成，Agent 没有代确认工具。
 
+## 角色与小传
+
+角色是素材库中的 `character` 类型，与参考图、造型、默认音色和镜头绑定共用素材系统。打开右上角「更多操作 → 素材库」，分类选择「角色」即可集中查看；新建资产会沿用所选分类。角色卡片优先显示关联参考图，也可从左侧资产列表打开详情。
+
+编辑角色时，「描述」用于简短识别信息，「角色小传」用于较长设定。小传使用自由格式 Markdown，支持编辑、预览和最多 20000 字，不要求填写固定的人物背景、性格或成长阶段。可先建空角色，以后再补内容。详情按素材版本显示小传，搜索也包含当前版本的小传。
+
+小传保存在 `library_versions.metadata_json` 的 `biography` 字段中，无需新增角色表或搬迁已有素材。旧角色没有该字段时显示「暂无小传」。修改会创建新版本，旧镜头和生成快照继续保留原小传；项目角色仅当前项目可用，公共角色可跨项目复用。
+
+角色可以拖入对话，智能体从素材引用或 `get_asset` 中读取小传。`create_asset` 与 `update_asset` 接受可选 `biography`，后者需要素材 revision，并保留未指定的描述、参考图、音色等属性。小传是创作依据，不自动作为身份条件传给视频模型。
+
 ## 固定版本与归档
 
 「编辑为新版本」保留旧版本的名字、描述、文件和参考关系。镜头不会自动升级，可打开镜头素材主动选择其他版本。详情显示历史版本及使用位置，公共角色在其他项目更新也不改变已有镜头。
@@ -65,7 +75,7 @@ generate-video.sh --prompt "…" --seed 42 --steps 20 -o /absolute/result.mp4 \
 | `POST /api/projects/:id/asset-versions/:version/confirm` | 以素材 revision 确认图片版本 |
 | `PUT /api/projects/:id/scenes/:scene/bindings` | 以项目 revision 保存 binding |
 
-Agent 插件提供 `list_assets`、`get_asset`、`create_asset`、`bind_shot_assets`，并注册 `asset` 元素引用。只传白名单文本元数据，不向文本模型发送图片或文件路径；不开放本地任意路径读取。自定义 profile 需将 `studio.plugins.assets` 放在 video 插件之后。
+Agent 插件提供 `list_assets`、`get_asset`、`create_asset`、`update_asset`、`bind_shot_assets`，并注册 `asset` 元素引用。只传白名单文本元数据，不向文本模型发送图片或文件路径；不开放本地任意路径读取。自定义 profile 需将 `studio.plugins.assets` 放在 video 插件之后。
 
 浏览器回归：
 

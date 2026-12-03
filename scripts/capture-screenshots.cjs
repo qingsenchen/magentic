@@ -215,7 +215,7 @@ const footage = process.argv.slice(2).map((file) => {
       const character = await api(`/api/projects/${project.id}/assets`, {
         kind: "character", name: "阿栗 · 红狐狸", tags: ["主角", "红狐狸"],
         description: "赤褐色毛发、黑色耳尖与四肢、蓬松长尾。用固定参考版本组织镜头。",
-        metadata: { reference_version_ids: [referenceFiles[0].version_id, referenceFiles[2].version_id] },
+        metadata: { reference_version_ids: [referenceFiles[0].version_id, referenceFiles[2].version_id], biography: "## 阿栗\n\n住在雪林边缘的红狐狸，对陌生人谨慎，熟悉林中每一条小路。\n\n每天清晨绕过面包店，带走留在门口的面包。它把面包掰成碎屑，喂给一只暂时无法飞行的小鸟。\n\n动作轻巧，习惯停步倾听；不使用拟人化对白。" },
       });
       const location = await api(`/api/projects/${project.id}/assets`, {
         kind: "location", name: "清晨雪林", tags: ["外景", "冬日"], description: "积雪松林，柔和冷色天光，保留自然细节。",

@@ -79,6 +79,8 @@ Browse images, footage, voices, and creative assets in one library. Shots pin sp
 
 ![Asset library with character references and usage details](docs/screenshots/assets.png)
 
+Characters are versioned assets with freeform Markdown biographies, reference images, looks, and a default voice. Filter the library by Character to manage them together, or reference a character in chat to work with its notes.
+
 ### Give the assistant a specific clip to work on
 
 Drag shots, source audio, dialogue, or assets into chat as references. Expand the conversation to discuss the story and planned changes.

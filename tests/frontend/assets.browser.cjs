@@ -95,10 +95,21 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await page
       .locator('#assetEditor [name="description"]')
       .fill("短发，圆脸，稳定角色参考");
+    const biography = '# 小林\n\n修理店学徒，习惯**先观察再行动**。\n';
+    await page.locator('#characterBiographyEditor textarea').fill(biography);
+    await page.evaluate(()=>window.StudioI18n.setLocale("en"));
+    assert.equal(await page.locator('#characterBiographyEditor textarea').inputValue(), biography);
+    assert.match(await page.locator('#characterBiographyEditor .markdown-toolbar').innerText(), /Character biography/);
+    await page.evaluate(()=>window.StudioI18n.setLocale("zh-CN"));
     await page.locator('#assetEditor [name="references"]').check();
     await page.locator('#assetEditor [type="submit"]').click();
     await page.waitForSelector("#editAsset");
     assert.match(await page.locator("#assetDetail").innerText(), /小林/);
+    assert.match(await page.locator(".character-biography").innerText(), /修理店学徒/);
+    assert.equal(await page.locator(".character-biography strong").innerText(), "先观察再行动");
+    await page.fill('#assetsSearch', '修理店学徒');
+    assert.equal(await page.locator('#assetsGrid .asset-card').count(), 1);
+    await page.fill('#assetsSearch', '');
     await page.click("#closeAssets");
     await page.click("[data-workspace=create]");
     await page.click("#shotAssetsSummary [data-open-binding]");
@@ -138,6 +149,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.click("#openAssets");
     await page.click(`[data-asset="${character.id}"]`);
     await page.click("#editAsset");
+    assert.equal(await page.locator('#characterBiographyEditor textarea').inputValue(), biography);
+    await page.locator('#characterBiographyEditor textarea').fill('# 小林\n\n独立开设了修理店。');
     await page.locator('#assetEditor [name="name"]').fill("小林新版");
     await page.locator('#assetEditor [type="submit"]').click();
     await page.waitForFunction(() =>
@@ -146,6 +159,9 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
         .textContent.includes("v2 · 小林新版"),
     );
     state = await api("/api/state");
+    assert.match(state.project.assets.find(a => a.id === character.id).versions[0].metadata.biography, /独立开设/);
+    assert.equal(state.project.bound_asset_versions.find(v => v.id === originalId).metadata.biography, biography);
+    assert.match(await page.locator('.character-biography').last().innerText(), /修理店学徒/);
     assert.equal(
       state.project.shot_bindings[sid].characters[0].version_id,
       originalId,

@@ -201,9 +201,16 @@ def attach(app, con, project):
 
 
 def _metadata(con, project_id, kind, metadata):
-    if not isinstance(metadata, dict) or set(metadata) - {'reference_version_ids', 'character_version_id', 'voice_id', 'view'}:
+    if not isinstance(metadata, dict) or set(metadata) - {'reference_version_ids', 'character_version_id', 'voice_id', 'view', 'biography'}:
         raise ValueError('素材属性只支持参考图、角色、音色和视角')
     clean = {}
+    if 'biography' in metadata:
+        biography = metadata['biography']
+        if kind != 'character':
+            raise ValueError('只有角色素材支持角色小传')
+        if not isinstance(biography, str) or len(biography) > 20000:
+            raise ValueError('角色小传需要文本，最多 20000 字')
+        clean['biography'] = biography
     refs = metadata.get('reference_version_ids', [])
     if not isinstance(refs, list) or len(refs) > 12 or any(not isinstance(v, str) for v in refs) or len(set(refs)) != len(refs):
         raise ValueError('每个素材最多关联 12 个不重复参考图')

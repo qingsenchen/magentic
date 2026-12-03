@@ -49,6 +49,10 @@
       return `<img src="${esc(version.file.url)}" alt="${esc(asset.name)}" loading="lazy">`;
     if (asset.kind === "video" && version.metadata.source_id)
       return `<img src="/media/${esc(version.metadata.source_id)}/thumb" alt="${esc(asset.name)}" loading="lazy">`;
+    if (asset.kind === "character") {
+      const reference = listVersions("image").find(v => (version.metadata.reference_version_ids || []).includes(v.id) && v.file);
+      if (reference) return `<img src="${esc(reference.file.url)}" alt="${esc(asset.name)}" loading="lazy">`;
+    }
     return `<span class="asset-type-art">${esc(kinds[asset.kind])}</span>`;
   };
   const date = (value) => new Date(value * 1000).toLocaleString(window.StudioI18n.locale);
@@ -104,7 +108,7 @@
         (el("assetsArchived").checked || !a.archived) &&
         (!el("assetsKind").value || a.kind === el("assetsKind").value) &&
         (!el("assetsScope").value || a.scope === el("assetsScope").value) &&
-        `${a.name} ${a.description} ${a.tags.join(" ")}`
+        `${a.name} ${a.description} ${a.tags.join(" ")} ${a.kind === "character" ? a.versions[0].metadata.biography || "" : ""}`
           .toLowerCase()
           .includes(query),
     );
@@ -145,7 +149,7 @@
               ? `<video class="asset-preview" src="${esc(file.url)}" controls preload="metadata"></video>`
               : `<audio src="${esc(file.url)}" controls preload="metadata"></audio>`;
         const references = v.metadata.reference_version_ids || [];
-        return `<article class="asset-version"><h4>v${v.number} · ${esc(v.name)} <small>${date(v.created)}</small></h4>${preview}${referencePreviews ? `<div class="asset-reference-previews">${referencePreviews}</div>` : ""}<p>${esc(v.description)}</p>${file ? `<p class="field-hint">${file.width ? `${file.width} × ${file.height} · ` : ""}${file.duration ? window.StudioI18n.t("{0} 秒 · ", [file.duration.toFixed(2)]) : ""}${(file.size / 1024 / 1024).toFixed(2)} MB${file.missing ? window.StudioI18n.t(" · 文件缺失") : ""}</p>` : ""}${references.length ? `<p>${window.StudioI18n.html("参考：{0}", [references.map((id) => esc(versionName(id))).join("、")])}</p>` : ""}${v.metadata.character_version_id ? `<p>${window.StudioI18n.html("角色：{0}", [esc(versionName(v.metadata.character_version_id))])}</p>` : ""}${v.metadata.source ? `<p class="field-hint">${window.StudioI18n.html("来源：{0}{1}", [esc(v.metadata.source), v.metadata.prompt ? ` · ${esc(v.metadata.prompt)}` : ""])}</p>` : ""}${v.metadata.inputs?.versions?.length ? `<p class="field-hint">${window.StudioI18n.html("生成时参考：{0}；实际图像输入：{1}", [v.metadata.inputs.versions.map((r) => esc(`${r.name} v${r.number}`)).join("、"), esc((v.metadata.inputs.applied || []).join("、") || window.StudioI18n.t("无（仅文本生成）"))])}</p>` : ""}${item.kind === "image" ? `<p>${v.confirmed_at ? window.StudioI18n.t("✓ 已确认 · {0}", [date(v.confirmed_at)]) : `<button class="button small" data-confirm-version="${v.id}" ${item.archived ? "disabled" : ""}>${window.StudioI18n.html("确认此定帧 / 参考图")}</button>`}</p>` : ""}</article>`;
+        return `<article class="asset-version"><h4>v${v.number} · ${esc(v.name)} <small>${date(v.created)}</small></h4>${preview}${referencePreviews ? `<div class="asset-reference-previews">${referencePreviews}</div>` : ""}<p>${esc(v.description)}</p>${item.kind === "character" ? `<section class="character-biography"><h4>${window.StudioI18n.html("角色小传")}</h4><div class="chat-prose">${v.metadata.biography ? window.StudioChatFormat.render(v.metadata.biography, { headingLevels: true }) : `<p class="field-hint">${window.StudioI18n.html("暂无小传")}</p>`}</div></section>` : ""}${file ? `<p class="field-hint">${file.width ? `${file.width} × ${file.height} · ` : ""}${file.duration ? window.StudioI18n.t("{0} 秒 · ", [file.duration.toFixed(2)]) : ""}${(file.size / 1024 / 1024).toFixed(2)} MB${file.missing ? window.StudioI18n.t(" · 文件缺失") : ""}</p>` : ""}${references.length ? `<p>${window.StudioI18n.html("参考：{0}", [references.map((id) => esc(versionName(id))).join("、")])}</p>` : ""}${v.metadata.character_version_id ? `<p>${window.StudioI18n.html("角色：{0}", [esc(versionName(v.metadata.character_version_id))])}</p>` : ""}${v.metadata.source ? `<p class="field-hint">${window.StudioI18n.html("来源：{0}{1}", [esc(v.metadata.source), v.metadata.prompt ? ` · ${esc(v.metadata.prompt)}` : ""])}</p>` : ""}${v.metadata.inputs?.versions?.length ? `<p class="field-hint">${window.StudioI18n.html("生成时参考：{0}；实际图像输入：{1}", [v.metadata.inputs.versions.map((r) => esc(`${r.name} v${r.number}`)).join("、"), esc((v.metadata.inputs.applied || []).join("、") || window.StudioI18n.t("无（仅文本生成）"))])}</p>` : ""}${item.kind === "image" ? `<p>${v.confirmed_at ? window.StudioI18n.t("✓ 已确认 · {0}", [date(v.confirmed_at)]) : `<button class="button small" data-confirm-version="${v.id}" ${item.archived ? "disabled" : ""}>${window.StudioI18n.html("确认此定帧 / 参考图")}</button>`}</p>` : ""}</article>`;
       })
       .join("");
     el("assetDetail").innerHTML =
@@ -188,7 +192,7 @@
     const meta = item?.versions[0].metadata || {};
     const scope = item?.scope || el("assetsScope").value || "project";
     el("assetDetail").innerHTML =
-      `<form id="assetEditor"><h3>${item ? window.StudioI18n.t("编辑为新版本") : window.StudioI18n.t("新建创作资产")}</h3><label>${window.StudioI18n.html("类型")}<select name="kind" ${item ? "disabled" : ""}>${(item ? [item.kind] : creativeKinds).map((k) => `<option value="${k}" ${k === item?.kind ? "selected" : ""}>${kinds[k]}</option>`).join("")}</select></label><label>${window.StudioI18n.html("范围")}<select name="scope" ${item ? "disabled" : ""}><option value="project" ${scope === "project" ? "selected" : ""}>${window.StudioI18n.html("当前项目")}</option><option value="library" ${scope === "library" ? "selected" : ""}>${window.StudioI18n.html("公共素材")}</option></select></label><label>${window.StudioI18n.html("名称")}<input name="name" required maxlength="100" value="${esc(item?.name || "")}"></label><label>${window.StudioI18n.html("描述")}<textarea name="description" maxlength="4000" rows="4">${esc(item?.description || "")}</textarea></label><label>${window.StudioI18n.html("标签（逗号分隔）")}<input name="tags" value="${esc(item?.tags.join(", ") || "")}"></label><label id="lookCharacterField">${window.StudioI18n.html("所属角色")}<select name="character_version_id"><option value="">${window.StudioI18n.html("请选择")}</option>${listVersions(
+      `<form id="assetEditor"><h3>${item ? window.StudioI18n.t("编辑为新版本") : window.StudioI18n.t("新建创作资产")}</h3><label>${window.StudioI18n.html("类型")}<select name="kind" ${item ? "disabled" : ""}>${(item ? [item.kind] : creativeKinds).map((k) => `<option value="${k}" ${k === item?.kind ? "selected" : ""}>${kinds[k]}</option>`).join("")}</select></label><label>${window.StudioI18n.html("范围")}<select name="scope" ${item ? "disabled" : ""}><option value="project" ${scope === "project" ? "selected" : ""}>${window.StudioI18n.html("当前项目")}</option><option value="library" ${scope === "library" ? "selected" : ""}>${window.StudioI18n.html("公共素材")}</option></select></label><label>${window.StudioI18n.html("名称")}<input name="name" required maxlength="100" value="${esc(item?.name || "")}"></label><label>${window.StudioI18n.html("描述")}<textarea name="description" maxlength="4000" rows="4">${esc(item?.description || "")}</textarea></label><div id="characterBiographyEditor"></div><label>${window.StudioI18n.html("标签（逗号分隔）")}<input name="tags" value="${esc(item?.tags.join(", ") || "")}"></label><label id="lookCharacterField">${window.StudioI18n.html("所属角色")}<select name="character_version_id"><option value="">${window.StudioI18n.html("请选择")}</option>${listVersions(
         "character",
       )
         .map(
@@ -214,7 +218,13 @@
           .join("") ||
         `<p class="field-hint">${window.StudioI18n.html("先上传角色正面、侧面或镜头参考图。")}</p>`}</div></fieldset><div class="asset-actions"><button type="submit" class="button primary">${window.StudioI18n.html("保存{0}", [item ? window.StudioI18n.t("新版本") : ""])}</button><button type="button" id="cancelAssetEditor" class="button">${window.StudioI18n.html("取消")}</button></div></form>`;
     const form = el("assetEditor");
+    const biography = window.StudioMarkdownEditor.mount(el("characterBiographyEditor"), {
+      value: meta.biography || "", title: "角色小传", maxLength: 20000,
+      placeholder: "自由记录角色经历、性格或其他设定。",
+    });
+    biography.input.name = "biography";
     const updateFields = () => {
+      el("characterBiographyEditor").hidden = form.elements.kind.value !== "character";
       el("lookCharacterField").hidden = form.elements.kind.value !== "look";
       el("characterVoiceField").hidden =
         form.elements.kind.value !== "character";
@@ -232,6 +242,7 @@
         const metadata = { reference_version_ids: values.getAll("references") };
         if (kind === "look")
           metadata.character_version_id = values.get("character_version_id");
+        if (kind === "character") metadata.biography = values.get("biography");
         if (kind === "character" && values.get("voice_id"))
           metadata.voice_id = values.get("voice_id");
         const payload = {
@@ -257,7 +268,13 @@
       })();
     };
   }
-  el("newAsset").onclick = () => editor(null);
+  el("newAsset").onclick = () => {
+    editor(null);
+    if (creativeKinds.includes(el("assetsKind").value)) {
+      el("assetEditor").elements.kind.value = el("assetsKind").value;
+      el("assetEditor").elements.kind.onchange();
+    }
+  };
   el("uploadAsset").onclick = () => el("assetImageInput").click();
   el("assetImageInput").onchange = run(async () => {
     checkLock();
