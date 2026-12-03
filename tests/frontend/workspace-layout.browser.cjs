@@ -72,6 +72,7 @@ const root = path.resolve(__dirname, "../..");
     }));
     if (widths.library < 250 || widths.chat < 490 || widths.timeline < 390)
       throw Error("splitters failed " + JSON.stringify(widths));
+    await page.click("#headerMore > summary");
     await page.click("#openLayout");
     await page.locator("#layoutDocked").uncheck();
     await page.locator("[data-layout-visible=inspector]").check();
@@ -108,6 +109,7 @@ const root = path.resolve(__dirname, "../..");
       ))
     )
       throw Error("restore mutated preferences");
+    await page.click("#headerMore > summary");
     await page.click("#openLayout");
     await page.locator("#layout-preview").uncheck();
     await page.locator("#layoutDialog .close-dialog").last().click();
@@ -122,6 +124,7 @@ const root = path.resolve(__dirname, "../..");
     await page.waitForSelector("#aiPanel");
     if (await page.locator(".preview-section").isVisible())
       throw Error("restart lost preferences");
+    await page.click("#headerMore > summary");
     await page.click("#openLayout");
     await page.locator("#layout-preview").check();
     await page.locator("#layoutDialog .close-dialog").last().click();
@@ -162,6 +165,7 @@ const root = path.resolve(__dirname, "../..");
         );
     }
     await page.setViewportSize({ width: 1800, height: 1100 });
+    await page.click("#headerMore > summary");
     await page.click("#openLayout");
     await page.click("#resetLayout");
     await page.locator("#layoutDialog .close-dialog").last().click();

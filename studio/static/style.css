@@ -1747,3 +1747,41 @@ html[lang="en"] .workspace-modes button{min-width:70px}
 .brand{display:flex;align-items:center;justify-content:center;width:40px;min-width:40px;flex:0 0 40px;border-radius:6px}
 .brand-icon{display:block;width:40px;height:40px;object-fit:contain}
 .brand:hover{background:var(--accent-soft)}
+
+/* Primary actions stay in the toolbar; settings share one disclosure. */
+.topbar{flex-wrap:nowrap}
+.top-actions{flex-wrap:nowrap;gap:8px;margin-left:auto}
+.header-more{position:relative;flex:none}
+.header-more>summary{list-style:none;width:34px;height:34px;border:1px solid transparent;border-radius:5px}
+.header-more>summary::-webkit-details-marker{display:none}
+.header-more[open]>summary{background:var(--accent-soft);border-color:var(--accent-border)}
+.header-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:100;width:260px;max-width:calc(100vw - 24px);padding:6px;background:#292a30;border:1px solid #45464f;border-radius:8px;box-shadow:0 12px 36px #0006}
+.header-menu-section{display:grid;padding-bottom:6px}
+.header-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border:0;background:none;border-radius:4px;font-size:12px}
+.header-menu button:hover,.header-menu button:focus-visible{background:#35323e}
+.header-menu button svg{width:16px;height:16px;color:var(--muted)}
+.header-language{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-top:1px solid var(--line);font-size:12px}
+.header-language select{min-width:100px;max-width:145px;padding:5px 7px}
+.header-menu .engine-pill{display:flex;align-items:center;gap:5px;white-space:normal;border-top:1px solid var(--line);padding:10px;font-size:10px}
+.header-menu .engine-pill #providerLabel{white-space:normal;overflow-wrap:anywhere;flex:1;min-width:0}
+.header-menu .engine-pill b{display:none}
+.chat-panel-toggle{flex:none;margin-right:12px;color:var(--muted);border:1px solid transparent;border-radius:4px}
+.chat-panel-toggle[aria-expanded="true"]{color:var(--accent-text)}
+@media(max-width:760px){
+  .topbar{flex-wrap:wrap;min-height:64px;padding:8px 12px;gap:6px}
+  .top-actions{margin-left:auto}
+  .top-actions>.button{padding:7px 9px;font-size:11px}
+  .topbar #projectSelect{max-width:min(140px,32vw)}
+  .header-menu{width:240px}
+  .chat-panel-toggle{margin-right:8px}
+}
+@media(max-width:430px){
+  .topbar #projectSelect{max-width:105px}
+  .topbar .save-state{display:none}
+  .top-actions{width:100%;justify-content:flex-end}
+}
+@media(max-width:760px){
+  .workspace-modes{flex-basis:100%}
+  .workspace-bar .dock-tabs{width:auto;flex:1}
+  .workspace-bar .chat-panel-toggle{margin-left:auto}
+}

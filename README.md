@@ -43,6 +43,8 @@ The desktop app starts its own local service and stores projects on the current 
 | Edit | Media library, cut order, trimming, source-audio mute, and MP4 export |
 | Sound | Reference voices, dialogue generation, waveforms, timing, and volume |
 
+The toolbar keeps production and export actions visible. Open **More actions** for the asset library, models, layout, and language. The assistant toggle is in the workspace bar.
+
 Drag panel dividers to resize the layout. Panels can be reordered or combined into tabs. Each workspace saves its layout. Shots and audio clips can be dragged into chat as references.
 
 A shot can have multiple takes. The first successful take is selected automatically; later takes remain in the library until selected. Story order and cut order are separate, so removing a shot from the cut keeps its story entry and footage.

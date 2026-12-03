@@ -103,6 +103,7 @@ class Llama:
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
     await page.waitForSelector(".timeline-clip");
+    await page.click("#headerMore > summary");
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     await page.waitForSelector('[data-check-model="fixture-text"]');
@@ -136,6 +137,7 @@ class Llama:
     );
     await page.fill("#chatInput", "SLOW_TEST");
     await page.click("#chatSend");
+    await page.click("#headerMore > summary");
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     await page.waitForSelector("[data-stop-local]");
@@ -156,6 +158,7 @@ class Llama:
         .querySelector("#chatModelInfo")
         .textContent.includes("本机直接推理"),
     );
+    await page.click("#headerMore > summary");
     await page.click("#headerModels");
     await page.click("#openLocalModels");
     assert.equal(

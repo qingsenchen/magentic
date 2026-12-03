@@ -1,6 +1,9 @@
 /* English UI catalog. Chinese source text is the stable translation key. */
 window.StudioMessages = {
   "en": {
+    "更多操作": "More actions",
+    "工作区设置": "Workspace settings",
+    "显示或隐藏 AI 助手": "Show or hide AI assistant",
     "排队中": "Queued",
     "生成中": "Generating",
     "已完成": "Complete",

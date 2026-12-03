@@ -51,9 +51,23 @@ const root = path.resolve(__dirname, "../..");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
     await page.waitForSelector(".scene-item", { state: "attached" });
+    assert.equal(await page.locator(".top-actions > button").count(), 2);
+    assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
+    await page.focus("#headerMore > summary");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#openLayout").isVisible(), true);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
+    assert.equal(await page.locator("#headerMore > summary").evaluate(node => node === document.activeElement), true);
+    await page.click("#headerMore > summary");
+    await page.click("#projectSelect");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     const original = await page.locator("#projectName").inputValue();
     await page.fill("#chatInput", "未发送的故事想法 <保持原文>");
+    await page.click("#headerMore > summary");
     await page.selectOption("#languageSelect", "en");
+    await page.keyboard.press("Escape");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
     assert.equal(
       await page.locator('[data-workspace="create"]').innerText(),
@@ -76,7 +90,9 @@ const root = path.resolve(__dirname, "../..");
         }[mode],
       );
     }
+    await page.click("#headerMore > summary");
     await page.click("#headerModels");
+    assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.click("#addProvider");
     await page.fill("#providerName", "不翻译的供应商");
     await page.fill("#providerKey", "test-unsaved-key");
@@ -102,6 +118,7 @@ const root = path.resolve(__dirname, "../..");
       /Planner Agent/,
     );
     await page.evaluate(() => document.getElementById("modelsDialog").close());
+    await page.click("#headerMore > summary");
     await page.click("#openAssets");
     await page.click("#newAsset");
     await page.fill("#assetEditor input[name=name]", "角色草稿");
@@ -117,7 +134,9 @@ const root = path.resolve(__dirname, "../..");
     );
     assert.equal(await page.locator("#lookCharacterField").isVisible(), true);
     await page.evaluate(() => document.getElementById("assetsDialog").close());
+    await page.click("#headerMore > summary");
     await page.selectOption("#languageSelect", "en");
+    await page.keyboard.press("Escape");
     await page.click("[data-workspace=create]");
     await page.screenshot({
       path: path.join(root, ".local/i18n-create-en.png"),
@@ -129,6 +148,10 @@ const root = path.resolve(__dirname, "../..");
     for (const width of [1920, 1440, 1100, 800, 390]) {
       await page.setViewportSize({ width, height: 1050 });
       await page.waitForTimeout(80);
+      await page.click("#headerMore > summary");
+      const menu = await page.locator(".header-menu").boundingBox();
+      assert.ok(menu.x >= 0 && menu.x + menu.width <= width + 1, `menu bounds at ${width}`);
+      await page.keyboard.press("Escape");
       assert.ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
