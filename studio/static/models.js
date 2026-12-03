@@ -10,6 +10,11 @@
     const value=await response.json();if(!response.ok)throw Error(value.error || '请求失败');return value;
   }
   const current = () => data?.providers.find(p=>p.id===selected);
+  const icon = preset => `<svg class="provider-icon" aria-hidden="true"><use href="/provider-icons.svg#${data.presets.some(p=>p.id===preset)?preset:'custom'}"></use></svg>`;
+  function orderedProviders() {
+    const rank = id => {const index=data.presets.findIndex(p=>p.id===id);return index<0?data.presets.length:index;};
+    return [...data.providers].sort((a,b)=>rank(a.preset)-rank(b.preset)||a.name.localeCompare(b.name,'zh-CN'));
+  }
   function mark() {changed=true;notify('有未保存的修改');report('');}
   function lock(value) {
     busy=value;
@@ -18,7 +23,7 @@
   }
   function options(placeholder) {
     let result=`<option value="">${placeholder}</option>`;
-    for(const provider of data.providers.filter(p=>p.enabled)) for(const model of provider.models) {
+    for(const provider of orderedProviders().filter(p=>p.enabled)) for(const model of provider.models) {
       const value=provider.id+':'+model.alias;
       result+=`<option value="${esc(value)}">${esc(provider.name)} / ${esc(model.alias)} · ${esc(model.model_name)}</option>`;
     }
@@ -32,7 +37,21 @@
     for(const role of data.roles)el('role-'+role.id).value=encodeChoice(data.settings.roles[role.id]);
   }
   function list() {
-    el('providerList').innerHTML=data.providers.length?data.providers.map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}"><strong>${esc(p.name)}</strong><span>${p.enabled?'已启用':'已停用'} · ${p.models.length} 个模型 ${p.has_api_key?'· 已存密钥':''}</span></button>`).join(''):'<p class="field-hint">还没有供应商。点击 + 开始配置。</p>';
+    el('providerList').innerHTML=data.providers.length?orderedProviders().map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}">${icon(p.preset)}<span class="provider-item-text"><strong>${esc(p.name)}</strong><small>${p.enabled?'已启用':'已停用'} · ${p.models.length} 个模型 ${p.has_api_key?'· 已存密钥':''}</small></span></button>`).join(''):'<p class="field-hint">还没有供应商。点击 + 开始配置。</p>';
+  }
+  function renderPicker() {
+    const preset=data.presets.find(p=>p.id===el('providerPreset').value);
+    el('providerPresetValue').innerHTML=icon(preset?.id)+`<span>${esc(preset?.name||'自定义兼容接口')}</span>`;
+    el('providerPresetMenu').innerHTML=data.presets.map(p=>`<button type="button" role="option" aria-selected="${p.id===preset?.id}" data-preset="${p.id}" tabindex="-1">${icon(p.id)}<span>${esc(p.name)}</span><span class="preset-check" aria-hidden="true">${p.id===preset?.id?'✓':''}</span></button>`).join('');
+  }
+  function closePicker(focus=false) {
+    el('providerPresetMenu').hidden=true;el('providerPresetToggle').setAttribute('aria-expanded','false');
+    if(focus)el('providerPresetToggle').focus();
+  }
+  function openPicker() {
+    if(busy)return;
+    el('providerPresetMenu').hidden=false;el('providerPresetToggle').setAttribute('aria-expanded','true');
+    (el('providerPresetMenu').querySelector('[aria-selected="true"]')||el('providerPresetMenu').firstElementChild)?.focus();
   }
   function addRow(model={}) {
     const row=document.createElement('div');row.className='provider-model-row';
@@ -44,6 +63,7 @@
     const p=current(), initial=p||data.presets.find(p=>p.id===data.default_preset);list();el('providerHeading').textContent=p?'编辑供应商':'添加供应商';
     el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
     el('providerPreset').value=p?.preset||initial?.id||'custom';el('providerName').value=initial?.name||'';el('providerURL').value=initial?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
+    closePicker();renderPicker();
     el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?'已保存 · 留空保留':'未配置';
     el('providerKey').placeholder=p?.has_api_key?'已保存，输入可替换':'本地无鉴权服务可留空';
     el('providerModelRows').innerHTML='';for(const model of p?.models||[])addRow(model);if(!p?.models.length)addRow();
@@ -59,7 +79,7 @@
   }
   async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
   async function open() {
-    try{data=await request('/api/model-providers');show(data.providers[0]?.id||null);renderBindings();el('modelsDialog').showModal();}catch(error){alert(error.message);}
+    try{data=await request('/api/model-providers');show(orderedProviders()[0]?.id||null);renderBindings();el('modelsDialog').showModal();}catch(error){alert(error.message);}
   }
   el('openModels').onclick=open;el('headerModels').onclick=open;
   el('addProvider').onclick=()=>{if(canLeave())show(null);};
@@ -68,9 +88,25 @@
   el('providerForm').addEventListener('input',formEdited);el('providerForm').addEventListener('change',formEdited);
   el('providerPreset').onchange=()=>{
     const preset=data.presets.find(p=>p.id===el('providerPreset').value);if(!preset)return;
+    renderPicker();
     el('providerName').value=preset.id==='custom'?'':preset.name;el('providerURL').value=preset.base_url;
     el('providerModelRows').innerHTML='';for(const m of preset.models)addRow(m);if(!preset.models.length)addRow();mark();
   };
+  el('providerPresetToggle').onclick=()=>el('providerPresetMenu').hidden?openPicker():closePicker();
+  el('providerPresetToggle').onkeydown=event=>{if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();openPicker();}};
+  el('providerPresetMenu').onclick=event=>{
+    const option=event.target.closest('[data-preset]');if(!option||busy)return;
+    el('providerPreset').value=option.dataset.preset;el('providerPreset').dispatchEvent(new Event('change',{bubbles:true}));closePicker(true);
+  };
+  el('providerPresetMenu').onkeydown=event=>{
+    const options=[...el('providerPresetMenu').children],index=options.indexOf(document.activeElement);
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePicker(true);}
+    else if(event.key==='Tab')closePicker();
+    else if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+      event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?options.length-1:(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;options[next].focus();
+    }
+  };
+  document.addEventListener('click',event=>{if(!el('providerPicker').contains(event.target))closePicker();});
   el('addModelRow').onclick=()=>{addRow();mark();};
   el('providerForm').onsubmit=event=>{event.preventDefault();run(async()=>{
     const before=new Set(data.providers.map(p=>p.id));const body=payload();
@@ -97,7 +133,7 @@
     const roles={};for(const role of data.roles)roles[role.id]=decodeChoice(el('role-'+role.id).value);
     data=await request('/api/agent-models',{default:decodeChoice(el('defaultAgentModel').value),roles},'PUT');renderBindings();report('Agent 默认模型和角色分工已保存');
   });
-  el('modelsDialog').addEventListener('close',()=>{el('providerKey').value='';});
+  el('modelsDialog').addEventListener('close',()=>{closePicker();el('providerKey').value='';});
   el('modelsDialog').addEventListener('cancel',event=>{if(busy||!canLeave())event.preventDefault();});
   el('modelsDialog').querySelector('.close-dialog').onclick=()=>{if(!busy&&canLeave())el('modelsDialog').close();};
 })();

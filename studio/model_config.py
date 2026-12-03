@@ -13,16 +13,18 @@ import urllib.request
 import uuid
 
 DEFAULT_PRESET = 'moark'
+# Curated order for common usage, independent of the new-provider default.
+# This is a product ordering, not a live market-share ranking.
 PRESETS = [
-    {'id': 'moark', 'name': 'Moark', 'base_url': 'https://api.moark.com/v1', 'models': []},
-    {'id': 'custom', 'name': '自定义兼容接口', 'base_url': '', 'models': []},
     {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1',
      'models': [{'alias': 'chat', 'model_name': 'deepseek-chat'},
                 {'alias': 'reasoner', 'model_name': 'deepseek-reasoner', 'is_reasoning': True}]},
+    {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'models': []},
     {'id': 'siliconflow', 'name': '硅基流动', 'base_url': 'https://api.siliconflow.cn/v1', 'models': []},
     {'id': 'volcano', 'name': '火山方舟', 'base_url': 'https://ark.cn-beijing.volces.com/api/v3', 'models': []},
-    {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'models': []},
+    {'id': 'moark', 'name': 'Moark', 'base_url': 'https://api.moark.com/v1', 'models': []},
     {'id': 'local', 'name': '本地兼容服务', 'base_url': 'http://127.0.0.1:8000/v1', 'models': []},
+    {'id': 'custom', 'name': '自定义兼容接口', 'base_url': '', 'models': []},
 ]
 ROLES = [{'id': 'planner', 'name': '策划 Agent', 'description': '理解需求，规划故事和制作步骤'},
          {'id': 'storyboard', 'name': '分镜 Agent', 'description': '拆分镜头，组织画面与声音提示词'},

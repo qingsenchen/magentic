@@ -363,11 +363,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .models-dialog select{width:100%;padding:11px;background:#1b1d22;color:var(--ink);border:1px solid #454b56;border-radius:4px;min-width:0}
 .models-dialog .field label{line-height:1.6}
 .models-dialog .field label span{display:block;margin:3px 0 0}
-.provider-item{width:100%;border:1px solid transparent;background:none;border-radius:4px;text-align:left;padding:12px 9px;margin-bottom:7px}
+.provider-item{display:flex;align-items:center;gap:10px;width:100%;border:1px solid transparent;background:none;border-radius:4px;text-align:left;padding:12px 9px;margin-bottom:7px}
 .provider-item:hover{background:#303139}
 .provider-item.active{border-color:var(--accent-border);background:var(--accent-soft)}
 .provider-item strong{display:block;font-size:12px;font-weight:500;word-break:break-word}
-.provider-item span{display:block;font-size:9px;color:var(--muted);margin-top:7px}
+.provider-item-text{min-width:0;flex:1}.provider-item small{display:block;font-size:9px;color:var(--muted);margin-top:5px}
 .clear-key{margin-top:10px}
 .model-tools{display:flex;gap:7px}
 .provider-model-row{display:grid;grid-template-columns:minmax(80px,1fr) minmax(120px,1.5fr) 92px auto 26px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:4px;padding:12px 10px;margin-top:10px}
@@ -1737,3 +1737,15 @@ body[data-workmode="sound"] .dialogue-clip svg {
 .local-models-dialog{width:min(920px,94vw);max-height:90vh;overflow:auto;padding:24px}
 .local-model-group{border-top:1px solid #3b3545;padding:12px 0}.local-model-group>label{display:grid;gap:8px}.local-model-group select{background:#1c1c23;border:1px solid #49414f;color:inherit;padding:9px;border-radius:5px;width:100%}
 .local-model-card,.local-run{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#24212c;border:1px solid #3a3443;border-radius:6px;margin:10px 0;overflow-wrap:anywhere}.local-model-card>div,.local-run>div{min-width:0;flex:1}.local-model-card small,.local-run small{display:block;color:#b3a7c2;margin:6px 0}.local-model-card p,.local-run p{margin:6px 0}.local-model-runs pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#17151c;padding:14px}.local-image-parameters{display:flex;gap:16px}.local-image-parameters label{display:grid;gap:6px;min-width:0}.local-image-parameters input{width:100%;box-sizing:border-box}.local-models-dialog #localModelMessage,#localImageError{color:#efacba}
+
+/* Shared local brand sprite; picker keeps the saved preset value independent of order. */
+.provider-icon{display:block;width:22px;height:22px;flex:0 0 22px;color:var(--ink)}
+.provider-picker{position:relative}
+.provider-picker-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:42px;padding:9px 11px;background:#1b1d22;color:var(--ink);border:1px solid #454b56;border-radius:4px;text-align:left}
+#providerPresetValue{display:flex;align-items:center;gap:10px;min-width:0}
+.provider-preset-menu{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:5;max-height:300px;overflow:auto;padding:5px;background:#25262d;border:1px solid #484950;border-radius:5px;box-shadow:0 10px 26px #0008}
+.provider-preset-menu[hidden]{display:none}
+.provider-preset-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:3px;background:transparent;color:var(--ink);text-align:left;font-size:12px}
+.provider-preset-menu button:hover,.provider-preset-menu button:focus-visible{background:#36343f;outline:1px solid var(--accent-border);outline-offset:-1px}
+.provider-preset-menu button[aria-selected=true]{background:var(--accent-soft)}
+.preset-check{margin-left:auto;color:var(--accent-text)}
