@@ -13,12 +13,7 @@ const http = require("node:http"),
     title: "面包的秘密",
     summary: "10秒温暖故事：先制造误解，再让细节揭示善意。",
     mode: "replace",
-    story: {
-      hook: "狐狸每天偷面包，它要做什么？",
-      setup: "第一镜里，狐狸小心把面包掰成小块。",
-      twist: "原来不是偷吃，而是照顾受伤的小鸟。",
-      payoff: "第二镜拉远揭示小鸟，回收碎面包的线索。",
-    },
+    story: { markdown: "# 面包的秘密\n\n狐狸把面包掰碎，喂给树下的小鸟。" },
     shots: [
       {
         title: "误解",
@@ -159,11 +154,14 @@ const http = require("node:http"),
     if ((await page.locator(".scene-item").count()) !== 3)
       throw Error("project changed before approval");
     await page.click("[data-approval-open]");
-    await page.waitForSelector("#planContent .story-structure");
+    await page.waitForSelector("#planScriptEditor textarea");
+    await page.locator('#planScriptEditor textarea').fill('# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n');
+    if (await page.locator('[data-plan-field="story.hook"]').count()) throw Error('fixed narrative fields remain');
     await page
       .locator(".plan-overview [data-plan-field=title]")
       .fill("面包的秘密 · 用户确认");
     await page.evaluate(()=>window.StudioI18n.setLocale("en"));
+    if (await page.locator('#planScriptEditor textarea').inputValue() !== '# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n') throw Error('locale switch lost Markdown');
     if(await page.locator(".plan-overview [data-plan-field=title]").inputValue() !== "面包的秘密 · 用户确认")throw Error("locale switch lost plan edits");
     if(!await page.locator("[data-plan-start]").textContent().then(text=>text.includes("Confirm and produce")))throw Error("plan labels not translated");
     await page.evaluate(()=>window.StudioI18n.setLocale("zh-CN"));
@@ -203,7 +201,7 @@ const http = require("node:http"),
       path: path.join(dir, "production-complete.png"),
       fullPage: true,
     });
-    if (!calls[0].messages[0].content.includes("伏笔"))
+    if (!calls[0].messages[0].content.includes("Markdown"))
       throw Error("story guidance missing");
     await page.setViewportSize({ width: 390, height: 844 });
     if (

@@ -11,29 +11,20 @@
     mediaSignature = "";
   const context = () => bridge.referenceContext();
   const escape = escapeHTML;
-  const storyFields = {
-    get summary() { return window.StudioI18n.t("故事概述"); },
-    get hook() { return window.StudioI18n.t("开场钩子"); },
-    get setup() { return window.StudioI18n.t("伏笔"); },
-    get twist() { return window.StudioI18n.t("反转"); },
-    get payoff() { return window.StudioI18n.t("回收与落点"); },
-  };
   const descriptions = {
-    get create() { return window.StudioI18n.t("故事结构 · 镜头意图"); },
+    get create() { return window.StudioI18n.t("文稿编辑 · 镜头计划"); },
     get generate() { return window.StudioI18n.t("生成候选 · 对比选片"); },
     get edit() { return window.StudioI18n.t("素材浏览 · 剪辑成片"); },
     get sound() { return window.StudioI18n.t("对白 · 原声 · 音量与时序"); },
   };
-  el("storyStructure").innerHTML = Object.entries(storyFields)
-    .map(
-      ([key, label]) =>
-        `<label class="story-field ${key === "summary" ? "story-summary" : ""}" data-story-kind="${key}"><span>${label}</span><textarea data-story-field="${key}" maxlength="2000" placeholder="${label}…"></textarea></label>`,
-    )
-    .join("");
-  el("storyStructure").oninput = (event) => {
-    const key = event.target.dataset.storyField;
-    if (key) bridge.editStory({ [key]: event.target.value });
-  };
+  let scriptEditor;
+  function mountScript() {
+    scriptEditor = window.StudioMarkdownEditor.mount(el("scriptEditor"), {
+      value: context().project?.story?.markdown || "",
+      onChange: markdown => bridge.editStory({ markdown }),
+    });
+  }
+  mountScript();
   el("storyIdea").onclick = () => el("openIdea").click();
   el("storyAddShot").onclick = () => el("addScene").click();
   el("storyLibraryTab").onclick = () => layout.setLibraryTab("story");
@@ -136,14 +127,7 @@
     el("toggleCutShot").querySelector("use").setAttribute("href", inCut ? "#i-unlink" : "#i-plus");
     el("toggleCutShot").disabled = !shot || bridge.isLocked();
     el("sourceAdopt").disabled = bridge.isLocked() || !source;
-    for (const [key] of Object.entries(storyFields)) {
-      const input = el("storyStructure").querySelector(
-        `[data-story-field="${key}"]`,
-      );
-      if (document.activeElement !== input)
-        input.value = project.story?.[key] || "";
-      input.disabled = bridge.isLocked();
-    }
+    scriptEditor.update(project.story?.markdown || "", bridge.isLocked());
     const signature = JSON.stringify([
       project.id,
       project.scenes.map((s) => [
@@ -167,7 +151,7 @@
         project.scenes
           .map(
             (s, index) =>
-              `<article class="story-shot ${s.id === selected ? "selected" : ""}" data-story-shot="${s.id}"><button class="story-shot-heading" data-select-shot="${s.id}" data-scene="${s.id}" draggable="true"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escape(s.title)}</strong><small>${window.StudioI18n.html("{0} 候选", [s.candidates?.length || 0])}</small></button><label>${window.StudioI18n.html("场景 / 章节")}<input data-shot-field="chapter" value="${escape(s.chapter || "")}" aria-label="${window.StudioI18n.html("场景或章节")}" maxlength="100" placeholder="${window.StudioI18n.html("例如：第一幕 · 雨夜街角")}" ${bridge.isLocked() ? "disabled" : ""}></label><p>${escape(s.prompt || window.StudioI18n.t("尚未填写画面描述"))}</p><label>${window.StudioI18n.html("叙事作用")}<textarea data-shot-field="purpose" maxlength="1000" placeholder="${window.StudioI18n.html("这一镜埋下什么线索、推动什么变化？")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.purpose || "")}</textarea></label><label>${window.StudioI18n.html("镜头语言")}<textarea data-shot-field="camera" maxlength="1000" placeholder="${window.StudioI18n.html("景别、机位、运镜、构图…")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.camera || "")}</textarea></label><div class="story-shot-actions"><button class="button small" data-shot-properties="${s.id}">${window.StudioI18n.html("画面描述与参数")}</button><button class="button small" data-shot-generate="${s.id}">${window.StudioI18n.html("进入选片 →")}</button></div></article>`,
+              `<article class="story-shot ${s.id === selected ? "selected" : ""}" data-story-shot="${s.id}"><button class="story-shot-heading" data-select-shot="${s.id}" data-scene="${s.id}" draggable="true"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escape(s.title)}</strong><small>${window.StudioI18n.html("{0} 候选", [s.candidates?.length || 0])}</small></button><label>${window.StudioI18n.html("场景 / 章节")}<input data-shot-field="chapter" value="${escape(s.chapter || "")}" aria-label="${window.StudioI18n.html("场景或章节")}" maxlength="100" placeholder="${window.StudioI18n.html("例如：第一幕 · 雨夜街角")}" ${bridge.isLocked() ? "disabled" : ""}></label><p>${escape(s.prompt || window.StudioI18n.t("尚未填写画面描述"))}</p><label>${window.StudioI18n.html("镜头用途")}<textarea data-shot-field="purpose" maxlength="1000" placeholder="${window.StudioI18n.html("这一镜要展示或表达什么？")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.purpose || "")}</textarea></label><label>${window.StudioI18n.html("镜头语言")}<textarea data-shot-field="camera" maxlength="1000" placeholder="${window.StudioI18n.html("景别、机位、运镜、构图…")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.camera || "")}</textarea></label><div class="story-shot-actions"><button class="button small" data-shot-properties="${s.id}">${window.StudioI18n.html("画面描述与参数")}</button><button class="button small" data-shot-generate="${s.id}">${window.StudioI18n.html("进入选片 →")}</button></div></article>`,
           )
           .join("") ||
         `<div class="workspace-empty">${window.StudioI18n.html("创建方案，或添加第一个镜头。")}</div>`;
@@ -247,11 +231,7 @@
   });
   window.addEventListener("language-change", () => {
     storySignature = mediaSignature = "";
-    for (const [key, label] of Object.entries(storyFields)) {
-      const input = el("storyStructure").querySelector(`[data-story-field="${key}"]`);
-      input.previousElementSibling.textContent = label;
-      input.placeholder = label + "…";
-    }
+    window.StudioI18n.preserve(el("scriptEditor"), mountScript);
     render();
     if(source) {
       const shot=context().project.scenes.find(s=>s.id===source.sceneId);

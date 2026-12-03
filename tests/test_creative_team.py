@@ -82,7 +82,7 @@ class CreativeTeamTest(unittest.TestCase):
     def test_llm_handoffs_models_styles_fresh_state_and_confirmation(self):
         seen, run, state, production = self.exercise([
             lambda _: self.call('handoff_agent', agent_id='writer', styles=['anime'], task='设计故事伏笔'),
-            lambda b: self.call('update_story', revision=self.project(b)['revision'], setup='纸鹤留下了一条线索'),
+            lambda b: self.call('update_story', revision=self.project(b)['revision'], markdown='# 场景\n纸鹤留下了一条线索'),
             lambda _: self.call('handoff_agent', agent_id='art', styles=['donghua'], task='整理视觉风格'),
             lambda b: self.call('generate_scenes', revision=self.project(b)['revision'], scene_ids=[self.project(b)['scenes'][0]['id']]),
         ])
@@ -91,7 +91,7 @@ class CreativeTeamTest(unittest.TestCase):
         self.assertIn('风格顾问：日漫', seen[1]['messages'][0]['content'])
         self.assertIn('风格顾问：国漫', seen[3]['messages'][0]['content'])
         self.assertNotIn('风格顾问：日漫', seen[3]['messages'][0]['content'])
-        self.assertEqual(self.project(seen[3])['story']['setup'], '纸鹤留下了一条线索')
+        self.assertEqual(self.project(seen[3])['story']['markdown'], '# 场景\n纸鹤留下了一条线索')
         self.assertEqual(state['jobs'], [])
         self.assertEqual(production['approvals'][0]['status'], 'pending')
         active = [e['content']['agent_id'] for e in run['events'] if e['kind'] == 'agent_active']

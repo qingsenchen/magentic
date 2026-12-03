@@ -4,7 +4,7 @@
 
 | 工作区 | 左侧资源 | 中央 | 右侧默认 |
 | --- | --- | --- | --- |
-| 创作 | 故事镜头，按场景 / 章节分组 | 故事概述、开场、伏笔、反转、回收，以及镜头计划的叙事作用与镜头语言 | AI |
+| 创作 | 故事镜头，按场景 / 章节分组 | Markdown 故事 / 剧本编辑器，以及镜头计划的用途与镜头语言 | AI |
 | 生成 | 故事镜头，显示候选数量和任务状态 | 当前镜头的 A/B 播放器、生成参数与候选卡片，直接选片 | AI，可切属性修改生成参数 |
 | 剪辑 | 素材库，搜索全部候选，可只看已采用 | 源素材或已采用片段预览，下方独立剪辑顺序 | AI / 属性标签组 |
 | 声音 | 素材库 | 视频参考、加高的原声和对白轨道 | 音频属性 |
@@ -29,7 +29,7 @@
 
 ## 开发边界
 
-- `editorial.py` 管理数据库新增字段、故事字段和剪辑 ID 校验；`cut_scenes(project)` 是导出和音频时长的统一剪辑解释器。
+- `editorial.py` 管理数据库新增字段、Markdown 文稿和剪辑 ID 校验；`cut_scenes(project)` 是导出和音频时长的统一剪辑解释器。
 - `server.py` 读写 `story_json` 与可空的 `timeline_json`；旧项目 `timeline_json=NULL` 时从镜头顺序推导。保存后写入明确列表，空列表代表空剪辑。
 - `workspaces.js` 组织故事、素材和源预览视图，通过 `StudioAgentBridge` 提交编辑；不自己操作生成进程。
 - `workspace-layout.js` 管理面板大小、位置、合并与工作区切换，通过 `workspace-layout` 事件向视图提供 `{mode, libraryTab, docked}`。
@@ -38,7 +38,7 @@
 
 公开布局接口：`setMode('create'|'generate'|'edit'|'sound')`、`setLibraryTab('story'|'media')`、`getMode()`、`getState()`，以及原有 `toggle(open)` / `setFocus(value)`。`getState()` 返回副本，不能通过修改副本写布局。
 
-Agent 视频插件提供 `update_story` 与 `set_timeline`，`update_scene` 支持 `chapter`、`purpose` 和 `camera`。批准制作方案时将故事结构和镜头意图写入项目；生成快照会合入镜头语言，防止只在界面展示却未进入生成指令。导出确认摘要与实际剪辑使用同一列表。
+Agent 视频插件提供 `update_story` 与 `set_timeline`，`update_scene` 支持 `chapter`、`purpose` 和 `camera`。批准制作方案时将 Markdown 文稿和镜头意图写入项目；生成快照会合入镜头语言，防止只在界面展示却未进入生成指令。导出确认摘要与实际剪辑使用同一列表。
 
 ## 验证
 

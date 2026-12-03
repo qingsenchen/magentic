@@ -92,17 +92,13 @@ def validate_plan(value):
     mode = value.get("mode", "replace")
     if mode not in ("append", "replace"):
         raise ValueError("方案应用方式需要为 append 或 replace")
-    story = value.get("story", {})
-    if not isinstance(story, dict) or set(story) - {"hook", "setup", "twist", "payoff"}:
-        raise ValueError("故事结构格式错误")
-    if any(not isinstance(text, str) or len(text) > 1000 for text in story.values()):
-        raise ValueError("故事结构的每项说明最多1000字")
+    story = editorial.validate_story(value.get("story", {}))
     return dict(
         title=title.strip(),
         summary=summary.strip(),
         shots=clean,
         mode=mode,
-        story={key: story.get(key, "").strip() for key in ("hook", "setup", "twist", "payoff")},
+        story=story,
     )
 
 
@@ -305,7 +301,7 @@ class ProductionService:
             p["scenes"], p["audio_clips"] = [], []
             p['timeline_order'] = []
         offset = sum(s["trim_end"] - s["trim_start"] for s in editorial.cut_scenes(p))
-        p['story'] = dict(summary=plan['summary'], **plan['story'])
+        p['story'] = dict(plan['story'])
         scenes, clips = [], []
         for shot in plan["shots"]:
             prompt = shot["prompt"] + ("\n镜头语言：" + shot["camera"] if shot["camera"] else "")

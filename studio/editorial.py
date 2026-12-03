@@ -5,7 +5,7 @@ remove shots from the cut or reorder it without deleting/reordering the story.
 """
 import json
 
-STORY_FIELDS = ('summary', 'hook', 'setup', 'twist', 'payoff')
+MAX_SCRIPT_LENGTH = 100000
 
 
 def initialize(con):
@@ -17,22 +17,22 @@ def initialize(con):
 
 
 def hydrate(project):
-    project['story'] = json.loads(project.pop('story_json', '{}'))
+    stored_story = json.loads(project.pop('story_json', '{}'))
+    # Preserve existing writing when opening projects created with structured fields.
+    project['story'] = stored_story if 'markdown' in stored_story else {
+        'markdown': '\n\n'.join(text for text in stored_story.values() if isinstance(text, str) and text)}
     stored = project.pop('timeline_json', None)
     project['timeline_order'] = (json.loads(stored) if stored is not None
                                  else [s['id'] for s in project['scenes']])
 
 
 def validate_story(value):
-    if not isinstance(value, dict) or set(value) - set(STORY_FIELDS):
-        raise ValueError('故事结构格式错误')
-    result = {}
-    for key in STORY_FIELDS:
-        text = value.get(key, '')
-        if not isinstance(text, str) or len(text) > 2000:
-            raise ValueError('故事结构的每项说明最多 2000 字')
-        result[key] = text.strip()
-    return result
+    if not isinstance(value, dict) or set(value) - {'markdown'}:
+        raise ValueError('剧本需要 Markdown 文本')
+    text = value.get('markdown', '')
+    if not isinstance(text, str) or len(text) > MAX_SCRIPT_LENGTH:
+        raise ValueError('剧本最多 100000 字')
+    return {'markdown': text}
 
 
 def validate_order(value, scenes):

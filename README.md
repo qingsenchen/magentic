@@ -57,9 +57,9 @@ A shot can have multiple takes. The first successful take is selected automatica
 
 ### Shape the story before generating shots
 
-Develop the hook, setup, twist, and payoff. Give each shot a narrative purpose and camera notes.
+Write stories, scripts, tutorials, or production notes in Markdown. Use your own structure, preview the document, and plan shots as needed.
 
-![Story structure and shot planning](docs/screenshots/create.png)
+![Markdown writing and shot planning](docs/screenshots/create.png)
 
 ### Keep more than one take
 
@@ -87,7 +87,7 @@ Video, source audio, and dialogue have separate tracks. Edit dialogue text, refe
 
 ### Review the plan before production
 
-Edit the story structure, shot descriptions, and camera notes before applying a plan or confirming generation.
+Edit the Markdown script, shot descriptions, and camera notes before applying a plan or confirming generation.
 
 ![Editable production plan and human confirmation](docs/screenshots/production-plan.png)
 

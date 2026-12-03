@@ -11,12 +11,7 @@ def plan(dialogue=""):
         title="面包的秘密",
         summary="10秒短片，用面包线索完成温暖反转。",
         mode="replace",
-        story=dict(
-            hook="狐狸偷面包",
-            setup="狐狸把面包掰碎",
-            twist="它在喂受伤的小鸟",
-            payoff="小鸟重新飞起",
-        ),
+        story=dict(markdown="# 面包的秘密\n\n狐狸把面包掰碎，喂给树下的小鸟。\n"),
         shots=[
             dict(
                 title="误解",
@@ -39,7 +34,7 @@ def plan(dialogue=""):
 class PlanValidationTest(unittest.TestCase):
     def test_story_camera_and_bounds(self):
         clean = validate_plan(plan())
-        self.assertIn("掰碎", clean["story"]["setup"])
+        self.assertIn("掰碎", clean["story"]["markdown"])
         self.assertIn("拉远", clean["shots"][1]["camera"])
         for bad in (
             dict(plan(), shots=[]),

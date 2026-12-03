@@ -92,14 +92,6 @@
 .timeline-actions #generateAll { background: #33303d; border-color: #6b567f; color: #dec9f5; }
 .timeline-actions #generateAll:hover { background: #443951; }
 
-.story-field[data-story-kind="hook"] { border-top: 2px solid #8eb9ec; }
-.story-field[data-story-kind="setup"] { border-top: 2px solid #e3b87d; }
-.story-field[data-story-kind="twist"] { border-top: 2px solid #c99cad; }
-.story-field[data-story-kind="payoff"] { border-top: 2px solid #83c9b7; }
-.story-field[data-story-kind="hook"] > span { color: var(--video-color); }
-.story-field[data-story-kind="setup"] > span { color: var(--voice-color); }
-.story-field[data-story-kind="twist"] > span { color: #dbb2c2; }
-.story-field[data-story-kind="payoff"] > span { color: var(--source-color); }
 .generation-workspace .eyebrow { color: var(--video-color); }
 .story-workspace .eyebrow { color: var(--accent-text); }
 
@@ -110,3 +102,17 @@
   .workspace-bar .dock-tabs { flex: none; width: auto; margin: 0 0 6px auto; }
   .workspace-bar .chat-panel-toggle { margin: 0 2px 6px 0; }
 }
+
+/* Freeform writing surface shared with the production review. */
+.markdown-editor { min-width: 0; border: 1px solid var(--border, #403949); border-radius: 8px; background: #222329; overflow: hidden; }
+.markdown-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #393940; }
+.markdown-toolbar > span { font-size: 12px; font-weight: 600; margin-right: auto; }
+.markdown-toolbar [role="group"] { display: flex; gap: 4px; }
+.markdown-toolbar .button { min-width: 30px; }
+.markdown-source { display: block; width: 100%; min-height: 360px; padding: 24px; border: 0; border-radius: 0; outline-offset: -2px; resize: vertical; background: #1e1f24; color: #dfdfe7; font: 14px/1.9 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; }
+.markdown-preview { min-height: 360px; padding: 24px; overflow-wrap: anywhere; background: #1e1f24; }
+.markdown-preview h1 { font-size: 24px; }.markdown-preview h2 { font-size: 20px; }.markdown-preview h3 { font-size: 17px; }
+.markdown-preview pre { overflow: auto; }
+.markdown-footer { display: flex; justify-content: space-between; padding: 8px 14px; font-size: 10px; color: #9b9ba8; border-top: 1px solid #393940; }
+#planScriptEditor { margin: 16px 0 24px; }
+@media(max-width:700px) { .markdown-source,.markdown-preview { padding: 16px; min-height: 300px; }.markdown-toolbar { gap: 6px; } }

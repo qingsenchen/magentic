@@ -8,7 +8,7 @@ Actual application screenshots at 1680 × 1050, captured in an isolated temporar
 | --- | --- |
 | [edit.png](edit.png) | Editing overview / 素材、视频预览、时间线与助手 |
 | [edit-en.png](edit-en.png) | English editing overview / 英文剪辑界面 |
-| [create.png](create.png) | Story structure and shot planning / 故事结构与镜头计划 |
+| [create.png](create.png) | Markdown writing and shot planning / Markdown 文稿与镜头计划 |
 | [generate.png](generate.png) | Side-by-side take comparison / 中文候选对比 |
 | [generate-en.png](generate-en.png) | English take comparison / 英文候选对比 |
 | [sound.png](sound.png) | Dialogue tracks and properties / 对白音轨与声音参数 |

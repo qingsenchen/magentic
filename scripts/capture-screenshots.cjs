@@ -41,7 +41,7 @@ const footage = process.argv.slice(2).map((file) => {
             tool_calls: [{
               id: "delegate-writer", type: "function",
               function: { name: "handoff_agent", arguments: JSON.stringify({
-                agent_id: "writer", styles: [], task: "检查伏笔与反转，整理可审阅的故事方案。",
+                agent_id: "writer", styles: [], task: "检查文稿与镜头安排，整理可审阅的制作方案。",
               }) },
             }],
           }
@@ -49,7 +49,7 @@ const footage = process.argv.slice(2).map((file) => {
         ? {
             role: "assistant",
             content:
-              planning ? "制作方案已准备好。请检查故事结构、每镜的叙事作用与镜头语言，再决定是否开始制作。" : "## 让细节在最后一镜揭示真相\n\n故事与镜头计划已经在创作区，可以继续修改。\n\n- **开场**：狐狸叼走面包，先留下一个疑问。\n- **伏笔**：它把面包掰成细小碎屑。\n- **反转**：镜头拉远，揭示树下受伤的小鸟。\n\n下一步可以进入生成工作区，对比同一镜头的多个候选，再选择采用版本。",
+              planning ? "制作方案已准备好。请检查剧本、镜头用途与镜头语言，再决定是否开始制作。" : "## 文稿与镜头已整理\n\n故事以 Markdown 保存在创作区，可以自由编辑。\n\n- 面包店：跟随狐狸离开。\n- 雪林：记录它停步、掰碎面包的动作。\n- 树下：拉远交代小鸟与周围环境。\n\n下一步可以进入生成工作区，对比同一镜头的多个候选，再选择采用版本。",
           }
         : {
             role: "assistant",
@@ -152,13 +152,7 @@ const footage = process.argv.slice(2).map((file) => {
     if (!ready) throw Error("Screenshot server did not start");
     let { project } = await api("/api/state");
     project.name = "面包的秘密";
-    project.story = {
-      summary: "一只狐狸每天叼走面包。跟随它走进雪林，发现一份被误解的善意。",
-      hook: "狐狸为什么每天都要来拿面包？",
-      setup: "它没有吃面包，而是小心掰成细小碎屑。",
-      twist: "树下藏着一只受伤的小鸟，狐狸一直在照顾它。",
-      payoff: "镜头拉远揭示小鸟，面包师轻轻放下第二块面包。",
-    };
+    project.story = { markdown: "# 面包的秘密\n\n一只狐狸每天叼走面包。跟随它走进雪林，发现一份被误解的善意。\n\n## 清晨 · 面包店\n\n狐狸叼起门口的面包，穿过薄雾。\n\n## 雪林\n\n它在树下停步，把面包掰成碎屑，放在受伤的小鸟身旁。\n\n**画面**：以暖光与雪林冷色形成呼应。\n" };
     const shots = [
       [
         "门口的疑问",
@@ -184,9 +178,9 @@ const footage = process.argv.slice(2).map((file) => {
     ];
     productionPlan = {
       title: project.name,
-      summary: project.story.summary,
+      summary: "跟随狐狸走进雪林，用三个镜头记录一份善意。",
       mode: "replace",
-      story: Object.fromEntries(["hook", "setup", "twist", "payoff"].map((key) => [key, project.story[key]])),
+      story: { ...project.story },
       shots: shots.map(([title, , prompt, camera, purpose]) => ({ title, prompt, camera, purpose, dialogue: "" })),
     };
     project.scenes.forEach((s, i) =>
@@ -303,7 +297,7 @@ const footage = process.argv.slice(2).map((file) => {
       "PUT",
     );
     await api(`/api/projects/${project.id}/chat`, {
-      message: "帮我检查这个温暖的小故事，说明伏笔与反转如何安排。",
+      message: "帮我检查这个温暖的小故事，说明文稿与镜头如何衔接。",
       role: "planner",
       revision: project.revision,
       selected_scene: project.scenes[0].id,
@@ -406,7 +400,7 @@ const footage = process.argv.slice(2).map((file) => {
     // Request a proposal through the actual chat/tool loop, leaving it unapproved.
     project = (await api("/api/state?project=" + project.id)).project;
     await api(`/api/projects/${project.id}/chat`, {
-      message: "请提交制作方案：面包的秘密，保留伏笔、反转和镜头语言，等待我确认。",
+      message: "请提交制作方案：面包的秘密，保留剧本内容和镜头语言，等待我确认。",
       role: "planner", revision: project.revision, selected_scene: project.scenes[0].id,
     });
     for (let i = 0; i < 100; i++) {
@@ -422,7 +416,7 @@ const footage = process.argv.slice(2).map((file) => {
     await page.click('[data-dock-tab="chat"]');
     await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
     await page.click("[data-approval-open]");
-    await page.waitForSelector("#planContent .story-structure");
+    await page.waitForSelector("#planScriptEditor textarea");
     await capture("production-plan");
     await page.locator(".plan-confirmation").scrollIntoViewIfNeeded();
     await capture("production-confirm");

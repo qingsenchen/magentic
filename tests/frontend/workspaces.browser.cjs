@@ -87,8 +87,13 @@ const root = path.resolve(__dirname, "../.."),
       throw Error("edit lacks media library");
     await page.click("[data-workspace=create]");
     await page
-      .locator("[data-story-field=setup]")
-      .fill("面包被掰成了细小的碎屑");
+      .locator("#scriptEditor textarea")
+      .fill("# 咖啡冲泡指南\n\n**准备器具**\n\n- 滤杯\n- 咖啡豆\n\n<script>alert(1)</script>");
+    if (await page.locator("[data-story-field]").count()) throw Error("fixed story fields remain");
+    await page.click("#scriptEditor .markdown-toggle");
+    if (!(await page.locator("#scriptEditor .markdown-preview h1").textContent()).includes("咖啡")) throw Error("Markdown heading not rendered");
+    if (await page.locator("#scriptEditor .markdown-preview script").count()) throw Error("script HTML executed");
+    await page.click("#scriptEditor .markdown-toggle");
     await page
       .locator("[data-story-shot]")
       .first()
@@ -202,8 +207,8 @@ const root = path.resolve(__dirname, "../.."),
     await page.reload();
     await page.waitForSelector("#storyWorkspace");
     if (
-      (await page.locator("[data-story-field=setup]").inputValue()) !==
-      "面包被掰成了细小的碎屑"
+      (await page.locator("#scriptEditor textarea").inputValue()) !==
+      "# 咖啡冲泡指南\n\n**准备器具**\n\n- 滤杯\n- 咖啡豆\n\n<script>alert(1)</script>"
     )
       throw Error("story lost on reload");
     const saved = (await api("/api/state?project=" + identity)).project;

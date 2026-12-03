@@ -15,7 +15,7 @@ SHOT = dict(
         "prompt": TEXT,
         "dialogue": TEXT,
         "camera": dict(type="string", description="景别、机位、运镜、构图与切换理由"),
-        "purpose": dict(type="string", description="本镜叙事作用、埋下或回收的线索"),
+        "purpose": dict(type="string", description="本镜用途或表达的内容"),
     },
     required=["title", "prompt", "camera", "purpose"],
     additionalProperties=False,
@@ -23,18 +23,15 @@ SHOT = dict(
 STORY = dict(
     type="object",
     properties={
-        "hook": dict(type="string", description="开场吸引观众的疑问或冲突"),
-        "setup": dict(type="string", description="可被观众看到的伏笔、在哪镜出现"),
-        "twist": dict(type="string", description="反转如何改变观众理解；不适用时说明原因"),
-        "payoff": dict(type="string", description="线索回收、情绪落点、结尾"),
+        "markdown": dict(type="string", description="自由格式的 Markdown 故事、剧本、解说或制作说明，不套用固定叙事模板"),
     },
-    required=["hook", "setup", "twist", "payoff"],
+    required=["markdown"],
     additionalProperties=False,
 )
 PLAN_TOOL = function(
     "propose_production",
     "根据用户想法提交可编辑的故事与制作方案，等待界面确认。不会直接修改项目或生成。"
-    "每镜固定5秒，1～12镜；对白要简短。默认自行补全钩子、伏笔、合理反转和回收，设计景别运镜。"
+    "每镜固定5秒，1～12镜；对白要简短。文稿使用 Markdown，按题材与用户意图自由组织。"
     "mode=replace会替换当前时间线，append会追加。",
     dict(
         title=TEXT,
@@ -132,8 +129,8 @@ def setup(ctx):
         "production-guidance",
         """用户只需提供一个想法。对于“帮我做一个视频”等完整制作需求，先 get_project/get_dialogue 读取当前状态，
 再 propose_production 提交完整可审阅方案。不要先逐镜修改时间线，也不要在方案批准前生成。
-主动承担编剧与导演工作，默认补全开场钩子、冲突递进、可视化伏笔、合理反转与线索回收。
-伏笔应先在具体镜头可见，反转要由此前线索支撑，不凭空加入新事实；商业展示、教程等不适合反转时用主题呼应并说明。
+这是通用视频管理软件，支持剧情、教程、产品展示、纪录等内容。按用户意图自由编写 Markdown 故事、剧本或制作说明。
+不强制开场、伏笔、反转、回收等固定叙事模板，不擅自为用户内容增加剧情。
 镜头语言要具体到景别、视角、运镜、视觉重点与剪辑节奏，将执行描述写入prompt/camera，用purpose解释叙事功能。
 简短旁白配合画面，不用对白替代所有叙事；每镜5秒，对白尽量20字以内。未指定时默认20秒4镜，统一角色外观、地点、道具与风格。
 不向用户追问专业术语，采用合理默认并在summary说明；用户有明确时长/风格/剧情时优先遵循。

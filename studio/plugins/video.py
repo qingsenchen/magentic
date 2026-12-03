@@ -1,5 +1,6 @@
 """Video workspace tools: project edits, generation queue and preview effects."""
 import time
+from .. import editorial
 from ..references import workspace_registry
 
 NAME = 'video-workspace'
@@ -29,8 +30,8 @@ TOOLS = [
              {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
     function('set_timeline', '设置剪辑顺序，可省略暂不采用的镜头，不会删除故事镜头。',
              {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
-    function('update_story', '编辑故事概述、开场、伏笔、反转与回收。',
-             {'summary': TEXT, 'hook': TEXT, 'setup': TEXT, 'twist': TEXT, 'payoff': TEXT, 'revision': REV}, ['revision']),
+    function('update_story', '编辑完整的 Markdown 故事、剧本或制作说明，保留用户选择的文体与结构。',
+             {'markdown': TEXT, 'revision': REV}, ['markdown', 'revision']),
     function('generate_scenes', '将指定分镜加入视频生成队列；仅在用户要求生成时调用。成功入队不代表视频已完成。',
              {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
     function('export_video', '按 timeline_order 内的镜头、裁切和静音导出整片，剪辑中的镜头需有有效素材。仅在用户要求导出时调用。', {'revision': REV}, ['revision']),
@@ -92,7 +93,7 @@ def execute(app, identity, name, args):
             p['scenes'].append(scene)
             p['timeline_order'].append(scene['id'])
         elif name == 'update_story':
-            p['story'].update({k: v for k, v in args.items() if k != 'revision'})
+            p['story'] = editorial.validate_story({'markdown': args['markdown']})
         elif name == 'set_timeline':
             p['timeline_order'] = args['scene_ids']
         elif name == 'reorder_scenes':

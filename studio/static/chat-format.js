@@ -25,7 +25,7 @@ window.StudioChatFormat = (() => {
       })
       .join("");
   }
-  function render(text) {
+  function render(text, { headingLevels = false } = {}) {
     const lines = String(text ?? "")
       .replace(/\r\n/g, "\n")
       .split("\n");
@@ -62,11 +62,12 @@ window.StudioChatFormat = (() => {
         closeList();
         continue;
       }
-      const heading = line.match(/^#{1,4}\s+(.+)$/);
+      const heading = line.match(/^(#{1,6})\s+(.+)$/);
       if (heading) {
         flushParagraph();
         closeList();
-        output += `<h4>${inline(heading[1])}</h4>`;
+        const level = headingLevels ? heading[1].length : 4;
+        output += `<h${level}>${inline(heading[2])}</h${level}>`;
         continue;
       }
       const item = line.match(/^\s*(?:([-*])|\d+[.)])\s+(.+)$/);

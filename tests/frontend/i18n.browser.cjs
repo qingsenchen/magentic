@@ -85,7 +85,7 @@ const root = path.resolve(__dirname, "../..");
       assert.equal(
         await page.locator(".workspace-description").innerText(),
         {
-          create: "Story structure · Shot purpose",
+          create: "Writing · Shot planning",
           generate: "Generate takes · Compare selections",
           edit: "Browse assets · Edit film",
           sound: "Dialogue · Original audio · Volume and timing",

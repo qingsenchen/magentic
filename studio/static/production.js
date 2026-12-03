@@ -23,12 +23,6 @@
     get failed() { return window.StudioI18n.t("制作遇到问题"); },
     get cancelled() { return window.StudioI18n.t("本次制作已取消"); },
   };
-  const storyLabels = {
-    get hook() { return window.StudioI18n.t("开场 · 用什么吸引观众"); },
-    get setup() { return window.StudioI18n.t("伏笔 · 先埋下的线索"); },
-    get twist() { return window.StudioI18n.t("转折 · 如何改变理解"); },
-    get payoff() { return window.StudioI18n.t("回收 · 结尾如何回应"); },
-  };
   let projectId = null;
   let data = null;
   let selectedCard = null;
@@ -105,15 +99,9 @@
         )
         .join("");
       el("planContent").innerHTML =
-        `<div class="plan-overview">${field("title", window.StudioI18n.t("影片名称"), plan.title, false)}${field("summary", window.StudioI18n.t("创作方向与默认安排"), plan.summary)}</div><h3>${window.StudioI18n.html("故事如何抓住观众")}</h3><div class="story-structure">${Object.entries(
-          storyLabels,
-        )
-          .map(([key, label]) =>
-            field("story." + key, label, plan.story?.[key] || ""),
-          )
-          .join(
-            "",
-          )}</div><h3>${window.StudioI18n.html("逐镜检查 · 每镜生成 5 秒")}</h3><div id="planShots">${plan.shots.map((shot, index) => `<section class="plan-shot" data-shot="${index}"><h4>${window.StudioI18n.html("镜头 {0} ", [String(index + 1).padStart(2, "0")])}<span>${index * 5}–${(index + 1) * 5}s</span></h4>${field("title", window.StudioI18n.t("这一镜的名称"), shot.title, false)}${field("purpose", window.StudioI18n.t("为什么拍这一镜 · 线索与情绪"), shot.purpose || "")}${field("prompt", window.StudioI18n.t("观众会看到、听到什么"), shot.prompt)}${field("camera", window.StudioI18n.t("怎么拍 · 景别、构图、运镜"), shot.camera || "")}${field("dialogue", window.StudioI18n.t("对白或旁白 · 无需则留空"), shot.dialogue || "")}</section>`).join("")}</div><section class="plan-confirmation"><h3>${window.StudioI18n.html("确认后如何制作")}</h3><div class="field"><label for="planMode">${window.StudioI18n.html("应用到当前项目")}</label><select id="planMode"><option value="replace" ${plan.mode === "replace" ? "selected" : ""}>${window.StudioI18n.html("替换当前时间线（历史素材保留）")}</option><option value="append" ${plan.mode === "append" ? "selected" : ""}>${window.StudioI18n.html("追加到当前时间线")}</option></select></div><div class="field"><label for="planVoice">${window.StudioI18n.html("对白参考音色")}</label><select id="planVoice"><option value="">${window.StudioI18n.html("不选择")}</option>${voices}</select><p class="field-hint">${data.speech.ready ? window.StudioI18n.t("如有对白请选择已上传的音色。") : window.StudioI18n.t("IndexTTS 2.5 尚未部署；可以先应用方案，配置完成后再生成。")}</p></div><p>${window.StudioI18n.html("「确认并开始制作」会生成本方案的 {0} 个视频片段及其中的对白，使用当前后端与串行任务队列。生成完成后再检查并确认导出。", [plan.shots.length])}</p><div class="plan-decision-buttons"><button class="button" data-request-rewrite>${window.StudioI18n.html("让 AI 修改方案")}</button><button class="button" data-plan-apply>${window.StudioI18n.html("仅应用方案")}</button><button class="button primary" data-plan-start>${window.StudioI18n.html("确认并开始制作")}</button></div></section><p id="planError" class="workflow-error" role="status"></p>`;
+        `<div class="plan-overview">${field("title", window.StudioI18n.t("影片名称"), plan.title, false)}${field("summary", window.StudioI18n.t("创作方向与默认安排"), plan.summary)}</div><div id="planScriptEditor"></div><h3>${window.StudioI18n.html("逐镜检查 · 每镜生成 5 秒")}</h3><div id="planShots">${plan.shots.map((shot, index) => `<section class="plan-shot" data-shot="${index}"><h4>${window.StudioI18n.html("镜头 {0} ", [String(index + 1).padStart(2, "0")])}<span>${index * 5}–${(index + 1) * 5}s</span></h4>${field("title", window.StudioI18n.t("这一镜的名称"), shot.title, false)}${field("purpose", window.StudioI18n.t("镜头用途"), shot.purpose || "")}${field("prompt", window.StudioI18n.t("观众会看到、听到什么"), shot.prompt)}${field("camera", window.StudioI18n.t("怎么拍 · 景别、构图、运镜"), shot.camera || "")}${field("dialogue", window.StudioI18n.t("对白或旁白 · 无需则留空"), shot.dialogue || "")}</section>`).join("")}</div><section class="plan-confirmation"><h3>${window.StudioI18n.html("确认后如何制作")}</h3><div class="field"><label for="planMode">${window.StudioI18n.html("应用到当前项目")}</label><select id="planMode"><option value="replace" ${plan.mode === "replace" ? "selected" : ""}>${window.StudioI18n.html("替换当前时间线（历史素材保留）")}</option><option value="append" ${plan.mode === "append" ? "selected" : ""}>${window.StudioI18n.html("追加到当前时间线")}</option></select></div><div class="field"><label for="planVoice">${window.StudioI18n.html("对白参考音色")}</label><select id="planVoice"><option value="">${window.StudioI18n.html("不选择")}</option>${voices}</select><p class="field-hint">${data.speech.ready ? window.StudioI18n.t("如有对白请选择已上传的音色。") : window.StudioI18n.t("IndexTTS 2.5 尚未部署；可以先应用方案，配置完成后再生成。")}</p></div><p>${window.StudioI18n.html("「确认并开始制作」会生成本方案的 {0} 个视频片段及其中的对白，使用当前后端与串行任务队列。生成完成后再检查并确认导出。", [plan.shots.length])}</p><div class="plan-decision-buttons"><button class="button" data-request-rewrite>${window.StudioI18n.html("让 AI 修改方案")}</button><button class="button" data-plan-apply>${window.StudioI18n.html("仅应用方案")}</button><button class="button primary" data-plan-start>${window.StudioI18n.html("确认并开始制作")}</button></div></section><p id="planError" class="workflow-error" role="status"></p>`;
+      const script = window.StudioMarkdownEditor.mount(el("planScriptEditor"), { value: plan.story?.markdown || "" });
+      script.input.dataset.planField = "story.markdown";
     } else {
       el("planContent").innerHTML =
         `<p>${escape(window.StudioI18n.t(card.payload.detail || card.payload.message || ""))}</p>${card.payload.items ? `<ul>${card.payload.items.map((title) => `<li>${escape(title)}</li>`).join("")}</ul>` : ""}<p class="field-hint">${card.kind === "production_export" ? window.StudioI18n.t("请先在工作台顺序预览，并调整对白起点、出点与音量。确认后按最新时间线导出 MP4。") : window.StudioI18n.t("确认后执行以上具体操作，取消则不执行。项目变更后需要重新准备操作。")}</p><div class="plan-decision-buttons"><button class="button" data-close-review>${window.StudioI18n.html("返回检查")}</button><button class="button primary" data-action-approve>${window.StudioI18n.html("确认执行")}</button></div><p id="planError" class="workflow-error" role="status"></p>`;
@@ -129,12 +117,7 @@
       title: read(root, "title"),
       summary: read(root, "summary"),
       mode: el("planMode").value,
-      story: Object.fromEntries(
-        Object.keys(storyLabels).map((key) => [
-          key,
-          read(root, "story." + key),
-        ]),
-      ),
+      story: { markdown: root.querySelector('[data-plan-field="story.markdown"]').value },
       shots: [...root.querySelectorAll("[data-shot]")].map((node) =>
         Object.fromEntries(
           ["title", "purpose", "prompt", "camera", "dialogue"].map((key) => [
@@ -227,7 +210,7 @@
       const [config, local] = await Promise.all([request("/api/model-providers"), request("/api/local-models")]);
       const choice = config.settings.roles.planner || config.settings.default;
       if (!choice && !local.bindings.text) throw Error(window.StudioI18n.t("请先配置导演或默认模型，也可选择本机文本模型"));
-      const message = window.StudioI18n.t("请根据这个想法为我制作视频：{0}\n期望：{1}秒，{2}，{3}。请主动完成编剧与导演设计，加入适合题材的伏笔、合理转折和呼应，设计镜头语言；先调用 propose_production 提交方案让我确认，不要直接改动时间线或生成。", [el("filmIdea").value.trim(), el("filmDuration").value, window.StudioI18n.t(el("filmStyle").value), el("filmDialogue").checked ? window.StudioI18n.t("加入简短对白或旁白") : window.StudioI18n.t("不需要对白或旁白")]);
+      const message = window.StudioI18n.t("请根据这个想法为我制作视频：{0}\n期望：{1}秒，{2}，{3}。请按我的意图编写 Markdown 文稿并安排镜头，不套用固定叙事模板；先调用 propose_production 提交方案让我确认，不要直接改动时间线或生成。", [el("filmIdea").value.trim(), el("filmDuration").value, window.StudioI18n.t(el("filmStyle").value), el("filmDialogue").checked ? window.StudioI18n.t("加入简短对白或旁白") : window.StudioI18n.t("不需要对白或旁白")]);
       window.dispatchEvent(
         new CustomEvent("production-idea", { detail: { message } }),
       );
