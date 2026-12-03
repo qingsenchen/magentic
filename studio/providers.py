@@ -5,6 +5,8 @@ from pathlib import Path
 
 
 def generate_command(settings, snapshot, output):
+    if settings['provider'] == 'local':
+        raise ValueError('请在模型配置 → 本机直接推理中选择视频模型')
     if settings['provider'] == 'demo':
         return [sys.executable, str(Path(__file__).with_name('demo.py')),
                 '--output', str(output), '--seed', snapshot['seed']]

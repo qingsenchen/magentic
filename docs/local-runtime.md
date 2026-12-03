@@ -2,7 +2,7 @@
 
 ShapeMove 自己启动独立 Python 进程、导入推理库并读取本机权重。这个模式不需要启动 ComfyUI、Ollama 或 IndexTTS HTTP 服务。推理仍使用 llama.cpp、Diffusers、PyTorch、IndexTTS 等外部开源库；它们与第三方在线服务是不同的依赖。
 
-这是第一版运行时与适配器。尚未提供模型商店、自动下载、环境安装、常驻模型缓存或通用权重转换。自动化测试使用合成推理库验证真实进程、Agent 工具和媒体归档链路，尚未验证真实权重的 GPU 推理质量、速度或显存需求。
+这是第一版运行时与适配器。尚未提供模型商店、自动下载、环境安装、常驻模型缓存或通用权重转换。自动化测试使用合成推理库验证真实进程、Agent 工具和媒体归档链路，各引擎的真实硬件验证情况分别记录；H3 配置与验证见 [H3 直接推理](h3-local.md)，其他引擎仍只有合成测试覆盖。
 
 ## 已接入的引擎
 
@@ -10,13 +10,14 @@ ShapeMove 自己启动独立 Python 进程、导入推理库并读取本机权�
 | --- | --- | --- |
 | `llama_cpp` | 对话、结构化工具调用 | 本地 GGUF；模型训练与 chat format 必须支持工具调用，不能假设所有 GGUF 都适合 Agent |
 | `diffusers_image` | 提示词 → PNG 定帧 | 含 `model_index.json` 的完整 Diffusers 文生图目录；不支持参考图或单文件检查点 |
+| `minimax_h3` | 提示词、可选已确认首帧 → 5 秒带生成音频的 MP4 | H3 FL2VA NVFP4 + Qwen3-VL NVFP4 AWQ + 视频 / 音频 VAE，使用 comfy 底层模型库，不执行工作流 |
 | `wan_video` | 提示词 → 5 秒静音 MP4 | Wan 2.1 文生视频的完整 Diffusers 目录，`_class_name=WanPipeline` |
 | `wan_i2v` | 已确认首帧 + 提示词 → 5 秒静音 MP4 | Wan 2.1 图生视频目录，`_class_name=WanImageToVideoPipeline`；不接受缺失首帧的任务 |
 | `indextts25` | 台词 + 参考音色 → WAV | IndexTTS 2.5 源码 / Python 环境与完整 checkpoints，包含 `config.yaml` |
 
-视频按 81 帧、16fps 生成，再由 FFmpeg 转为编辑器使用的 5 秒、24fps H.264。定帧进入统一素材库，初始未确认，用户检查并确认后才能绑定为视频首帧。视频仍进入候选版本；对白复用已有音轨和波形流程。
+Wan 视频按 81 帧、16fps 生成，再由 FFmpeg 转为编辑器使用的 5 秒、24fps H.264。H3 按自身的 124 帧网格联合生成音视频，保留前 120 帧并裁为五秒。定帧进入统一素材库，初始未确认，用户检查并确认后才能绑定为视频首帧。视频仍进入候选版本；对白复用已有音轨和波形流程。
 
-**现有 MiniMax H3 的 ComfyUI NVFP4 权重不能直接用这些 Wan 适配器加载。** 本版本未实现 H3 原生推理或 FP4 权重转换；已有命令 / ComfyUI 接入继续可用。`dtype` 仅支持 float16、bfloat16、float32，不能将它设置为 FP4 来完成量化。
+**已有 H3 NVFP4 权重请使用 `minimax_h3` 引擎。** 它复用管理员安装的 comfy 底层模型、量化与 offload 库，不启动 ComfyUI 服务、不读取节点工作流。Wan 引擎仍不能加载 H3。H3 的量化由权重元数据决定，不接受 `dtype` 作为量化开关；其他引擎的 `dtype` 支持 float16、bfloat16、float32。
 
 ## 注册本地模型
 
@@ -60,7 +61,7 @@ cp examples/local-models.json .local/local-models.json
 
 `python` 保留虚拟环境路径，不解析到其基础解释器。GGUF 的 `gpu_layers=0` 使用 CPU；GPU 加速需要适配本机 CUDA 的 llama-cpp-python 构建，并调整层数。该配置不承诺任何模型都能放入当前显存。
 
-图片 / 视频的 `offload=true` 调用 Diffusers 的 `enable_model_cpu_offload()`，需要 Accelerate 和可用 CUDA；这是模型组件 offload，无法保证最大单个组件一定适合显存。CPU 模式需设 `offload=false, device=cpu, dtype=float32`，速度与兼容性由模型决定。Wan 图生视频模型较大，16GB 显卡与 32GB 内存不保证能够运行。
+Diffusers 图片 / Wan 视频的 `offload=true` 调用 Diffusers 的 `enable_model_cpu_offload()`，需要 Accelerate 和可用 CUDA；这是模型组件 offload，无法保证最大单个组件一定适合显存。CPU 模式需设 `offload=false, device=cpu, dtype=float32`，速度与兼容性由模型决定。Wan 图生视频模型较大，16GB 显卡与 32GB 内存不保证能够运行。
 
 IndexTTS 使用 `repo_path` 将其源码加入导入路径，并在源码目录中运行，直接导入 `indextts.infer_v2_5.IndexTTS2`。需要按该版本官方说明准备其全部额外依赖与缓存；仅有 `config.yaml` 不代表权重齐全。
 
@@ -97,4 +98,4 @@ IndexTTS 使用 `repo_path` 将其源码加入导入路径，并在源码目录�
 4. 媒体写入指定 `output`，正常返回后交给现有队列校验 / 归档。能力声明必须与实际使用的参考输入一致。
 5. 用合成库测试失败、取消和重启，再单独记录真实模型验证环境。新引擎不要求修改故事、素材或时间线数据格式。
 
-检查入口：`./scripts/check.sh` 与 `tests/frontend/local-models.browser.cjs`。测试不下载模型、不使用真实 GPU，不代表已完成模型性能验收。
+检查入口：`./scripts/check.sh` 与 `tests/frontend/local-models.browser.cjs`。自动化测试不下载模型、不使用真实 GPU；真实硬件验收另行记录。

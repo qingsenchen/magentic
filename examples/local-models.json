@@ -19,6 +19,23 @@
       "options": { "dtype": "float16", "offload": true, "width": 768, "height": 512 }
     },
     {
+      "id": "h3-nvfp4",
+      "name": "MiniMax H3 · NVFP4",
+      "engine": "minimax_h3",
+      "python": "/absolute/path/to/h3-env/bin/python",
+      "repo_path": "/absolute/path/to/ComfyUI",
+      "model_path": "/absolute/path/to/ComfyUI/models",
+      "timeout": 7200,
+      "options": {
+        "width": 864,
+        "height": 480,
+        "offload": true,
+        "reserve_vram_gb": 3.5,
+        "async_offload": 2,
+        "fast_disk": false
+      }
+    },
+    {
       "id": "local-wan-t2v",
       "name": "Wan 2.1 文生视频",
       "engine": "wan_video",

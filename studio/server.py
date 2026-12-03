@@ -742,7 +742,7 @@ def main():
     parser.add_argument('--host', default='127.0.0.1', help='监听地址；局域网使用 0.0.0.0 或本机局域网 IP')
     parser.add_argument('--port', type=int, default=8189)
     parser.add_argument('--data-dir', type=Path, default=DATA)
-    parser.add_argument('--provider', choices=['demo', 'command'], default=SETTINGS['provider'])
+    parser.add_argument('--provider', choices=['demo', 'command', 'local'], default=SETTINGS['provider'])
     parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
     parser.add_argument('--generator-capabilities', default=os.environ.get('STORY_GENERATOR_CAPABILITIES', ''), help='适配器实际支持的能力，首帧为 first_frame；需支持 --first-frame 参数')
     parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')

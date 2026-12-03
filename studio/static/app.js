@@ -176,9 +176,9 @@ function render() {
     $('sceneSeed').value = scene?.seed || '';
     $('sceneSteps').value = scene?.steps || 20;
   }
-  $('providerLabel').textContent=localVideo ? localVideo : provider==='demo'?'演示后端':'命令生成后端';
+  $('providerLabel').textContent=localVideo ? localVideo : provider==='demo'?'演示后端':provider==='local'?'请选择本机模型':'命令生成后端';
   $('providerBadge').textContent=localVideo ? '内置' : provider==='demo'?'DEMO':'LOCAL';
-  $('generationProvider').textContent=localVideo ? '本机直接推理 · ' + localVideo : provider==='demo'?'演示模式 · 测试画面，不调用 AI 模型':'命令后端 · 本机生成';
+  $('generationProvider').textContent=localVideo ? '本机直接推理 · ' + localVideo : provider==='demo'?'演示模式 · 测试画面，不调用 AI 模型':provider==='local'?'请在模型配置中选择本机视频模型':'命令后端 · 本机生成';
   for (const [id,key] of [['trimStart','trim_start'],['trimEnd','trim_end']]) if (document.activeElement!==$(id)) $(id).value=scene?.[key] ?? (key==='trim_end'?5:0);
   $('sceneMuted').checked=!!scene?.muted;
   $('player').muted=!!scene?.muted;

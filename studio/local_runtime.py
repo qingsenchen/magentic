@@ -15,10 +15,11 @@ import sys
 import time
 import uuid
 
-from .local_engines import ENGINES
+from .local_engines import ENGINES, H3_COMPONENTS
 
 WORKER = Path(__file__).with_name('local_worker.py')
 OPTION_KEYS = {'dtype', 'offload', 'device', 'width', 'height', 'guidance_scale', 'context_size', 'gpu_layers', 'chat_format', 'max_tokens', 'temperature'}
+H3_OPTION_KEYS = {'width', 'height', 'offload', 'reserve_vram_gb', 'async_offload', 'fast_disk'}
 
 
 def initialize(con):
@@ -53,8 +54,18 @@ def load_manifest(path):
         if not isinstance(name, str) or not 1 <= len(name) <= 100:
             raise ValueError('本地模型名称需要 1～100 字')
         options = item.get('options', {})
-        if not isinstance(options, dict) or set(options) - OPTION_KEYS:
+        if not isinstance(options, dict) or set(options) - (H3_OPTION_KEYS if engine == 'minimax_h3' else OPTION_KEYS):
             raise ValueError('本地模型推理选项无效')
+        if engine == 'minimax_h3':
+            if options.get('offload', True) is not True:
+                raise ValueError('H3 FP4 引擎需要开启 offload')
+            reserve = options.get('reserve_vram_gb', 3.5)
+            if type(reserve) not in (int, float) or not math.isfinite(reserve) or not 1 <= reserve <= 32:
+                raise ValueError('H3 预留显存需要 1～32 GB')
+            if type(options.get('async_offload', 2)) is not int or not 1 <= options.get('async_offload', 2) <= 4:
+                raise ValueError('H3 offload 流数需要 1～4')
+            if type(options.get('fast_disk', False)) is not bool:
+                raise ValueError('fast_disk 需要布尔值')
         if options.get('dtype', 'float16') not in ('float16', 'float32', 'bfloat16') or options.get('device', 'cuda') not in ('cpu', 'cuda'):
             raise ValueError('dtype 或 device 无效')
         if type(options.get('offload', True)) is not bool:
@@ -64,7 +75,8 @@ def load_manifest(path):
             if value is not None and (type(value) is not int or not low <= value <= high):
                 raise ValueError('本地模型选项越界：' + key)
         for key in ('width', 'height'):
-            if key in options and options[key] % (16 if engine.startswith('wan') else 8):
+            alignment = 32 if engine == 'minimax_h3' else 16 if engine.startswith('wan') else 8
+            if key in options and options[key] % alignment:
                 raise ValueError('画面尺寸需要符合引擎对齐要求')
         for key in ('temperature', 'guidance_scale'):
             value = options.get(key, 1)
@@ -96,6 +108,13 @@ def configured(profile):
     fmt = ENGINES[profile['engine']]['format']
     if fmt == 'gguf':
         valid = weights.is_file() and weights.suffix.lower() == '.gguf'
+    elif fmt == 'minimax_h3':
+        if not profile.get('repo_path') or not (Path(profile['repo_path']) / 'comfy' / 'sd.py').is_file():
+            return False, '请配置含 H3 / NVFP4 支持的 comfy 底层推理库目录；不需要启动 ComfyUI 服务'
+        missing = [name for name, relative in H3_COMPONENTS.items() if not (weights / relative).is_file()]
+        if missing:
+            return False, 'H3 缺少权重组件：' + ', '.join(missing)
+        valid = True
     elif fmt == 'diffusers':
         valid = weights.is_dir() and (weights / 'model_index.json').is_file()
         if valid:

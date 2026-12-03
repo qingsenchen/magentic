@@ -101,7 +101,7 @@ For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, th
 
 ## Connect your models
 
-ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
+ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, H3 / Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
 
 Text, images, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
 
@@ -115,7 +115,7 @@ ShapeMove can own inference subprocesses and import model libraries directly, wi
 
 Open **模型配置 → 本机直接推理** to check dependencies, select models by type, inspect logs, or stop a run. Models load per request; managed workers share a resource lock and exit after inference. Generated images enter the asset library unconfirmed.
 
-This first release has synthetic integration/browser coverage, **not real-weight GPU validation**. It does not install models or load existing H3 ComfyUI FP4 checkpoints directly. Keep the command adapter for those checkpoints. See [local runtime setup, limits, and extension guide](docs/local-runtime.md).
+The `minimax_h3` engine loads existing H3 NVFP4 checkpoints using the operator-installed comfy model library, **without a ComfyUI server or node workflow**. Model installation is separate; other adapters currently have synthetic test coverage only. See [H3 setup](docs/h3-local.md) and [runtime configuration and limits](docs/local-runtime.md).
 
 ### Agent / text model
 
