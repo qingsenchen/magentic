@@ -102,6 +102,8 @@ class Llama:
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");
     await page.click("#headerMore > summary");
     await page.click("#headerModels");

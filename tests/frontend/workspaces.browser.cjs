@@ -82,6 +82,8 @@ const root = path.resolve(__dirname, "../.."),
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");
     if (!(await page.locator("#mediaLibrary").isVisible()))
       throw Error("edit lacks media library");

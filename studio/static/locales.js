@@ -1,6 +1,20 @@
 /* English UI catalog. Chinese source text is the stable translation key. */
 window.StudioMessages = {
   "en": {
+    "回到对话": "Back to chat",
+    "打开工作区": "Open workspace",
+    "需要时再打开": "Open when needed",
+    "文稿": "Script",
+    "选片": "Takes",
+    "从你的想法开始": "Start with your idea",
+    "告诉我你想做什么视频，或先一起整理素材。需要文稿、选片、剪辑和声音时，再打开相应工具。": "Tell me what video you want to make, or start by organizing your footage. Open writing, takes, editing, and sound tools when you need them.",
+    "先连接一个 AI 模型，就能开始对话。可以使用 API，也可以选择本机模型。": "Connect an AI model to start chatting. Use an API or choose a local model.",
+    "我想做一个视频，请先帮我梳理想法，一次讨论一个问题。": "I want to make a video. Help me develop the idea, one question at a time.",
+    "一起梳理想法": "Explore an idea",
+    "我有一份文稿，想先编辑它，再考虑镜头安排。": "I have a script. I want to edit it before planning shots.",
+    "从一份文稿开始": "Start with a script",
+    "我有现成的视频素材，请帮我从整理和剪辑开始。": "I have existing video footage. Help me start with organizing and editing it.",
+    "整理已有视频": "Organize existing footage",
     "描述视频内容，设置时长、风格和对白。助手会准备文稿与镜头方案，确认后开始生成。": "Describe the video and set its duration, style, and dialogue. Review the proposed script and shots before generation.",
     "例如：制作一段咖啡冲泡教程，或介绍一款新产品…": "For example: create a coffee brewing tutorial or introduce a new product\u2026",
     "文稿与镜头": "Script and shots",

@@ -50,6 +50,8 @@ test("layout persistence validates order, dimensions, visibility and legacy migr
   assert.equal(migrated.focused, true);
 });
 test("workspaces validate independently and migrate the previous layout", () => {
+  assert.equal(model.loadWorkspaces({ getItem: () => null }).home, true);
+  assert.equal(model.loadWorkspaces({ getItem() { throw Error("blocked"); } }).home, true);
   const storage = {
     getItem: (key) =>
       key === model.KEY
@@ -58,6 +60,7 @@ test("workspaces validate independently and migrate the previous layout", () => 
   };
   const migrated = model.loadWorkspaces(storage);
   assert.equal(migrated.layouts.edit.widths.chat, 620);
+  assert.equal(migrated.home, false);
   assert.equal(migrated.layouts.create.visible.timeline, false);
   assert.equal(migrated.layouts.sound.activeTab, "inspector");
   migrated.active = "generate";
@@ -69,4 +72,8 @@ test("workspaces validate independently and migrate the previous layout", () => 
   assert.equal(restored.active, "generate");
   assert.equal(restored.layouts.generate.widths.chat, 580);
   assert.equal(restored.layouts.create.widths.chat, 460);
+  const previous = { ...migrated }; delete previous.home;
+  assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(previous) }).home, false);
+  migrated.home = true;
+  assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(migrated) }).home, true);
 });

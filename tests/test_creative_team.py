@@ -133,6 +133,15 @@ class CreativeTeamTest(unittest.TestCase):
         self.assertEqual(state['project']['name'], '自动协作')
         self.assertEqual(len([e for e in run['events'] if e['kind'] == 'agent_active']), 1)
 
+    def test_workspace_request_is_a_persisted_ui_intent_without_project_changes(self):
+        _, run, state, _ = self.exercise([
+            lambda _: self.call('open_workspace', workspace='create'),
+        ])
+        result = next(e['content'] for e in run['events'] if e['kind'] == 'tool_result')
+        self.assertEqual(result['result'], {'workspace_request': 'create'})
+        self.assertEqual(state['project']['revision'], 0)
+        self.assertEqual(state['jobs'], [])
+
 
 class CreativePluginTest(unittest.TestCase):
     def test_profile_extension_validation_and_disposal(self):

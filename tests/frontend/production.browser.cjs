@@ -138,6 +138,8 @@ const http = require("node:http"),
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8195");
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".scene-item", { state: "attached" });
     if (await page.locator("#chatRole").count()) throw Error("chat should not expose a role selector");
     await page.click("#openIdea");

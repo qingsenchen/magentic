@@ -18,6 +18,7 @@
         })[character],
     );
   const toolNames = {
+    get open_workspace() { return window.StudioI18n.t("打开工作区"); },
     get handoff_agent() { return window.StudioI18n.t("智能体交接"); },
     get get_project() { return window.StudioI18n.t("读取项目"); },
     get rename_project() { return window.StudioI18n.t("重命名项目"); },
@@ -48,6 +49,7 @@
     localModelConfig = null;
   let signature = "", lastData = null;
   let seenPreviews = new Set();
+  let seenWorkspaceRequests = new Set();
   const references = window.StudioReferences.mount({
     getWorkspace: () => bridge().referenceContext(),
     setDragging: (value) => bridge().referenceDrag(value),
@@ -105,6 +107,7 @@
         request("/api/local-models"),
       ]);
       renderModelInfo();
+      if (lastData && !lastData.runs.length) { signature = ""; render(lastData); }
     } catch (error) {
       element("chatModelInfo").textContent = error.message;
     }
@@ -155,14 +158,18 @@
   }
 
   function welcomeMarkup() {
-    return `<div class="chat-welcome"><h3>${window.StudioI18n.html("项目助手")}</h3>
-      <p>${window.StudioI18n.html("讨论故事、修改分镜或调整剪辑。拖入片段可指定操作对象。")}</p>
-      <button class="chat-example" data-message="${window.StudioI18n.html("先阅读当前项目，给我分镜改进建议，不要开始生成。")}">${window.StudioI18n.html("分析当前分镜 ↗")}</button>
-      <button class="chat-example" data-message="${window.StudioI18n.html("新增一个5秒的收尾镜头，先只创建分镜，不生成视频。")}">${window.StudioI18n.html("添加一个收尾镜头 ↗")}</button>
+    const ready = localModelConfig?.bindings.text || config?.settings.roles.planner || config?.settings.default;
+    return `<div class="chat-welcome"><h3>${window.StudioI18n.html("从你的想法开始")}</h3>
+      <p>${window.StudioI18n.html("告诉我你想做什么视频，或先一起整理素材。需要文稿、选片、剪辑和声音时，再打开相应工具。")}</p>
+      ${config && !ready ? `<div class="chat-setup"><p>${window.StudioI18n.html("先连接一个 AI 模型，就能开始对话。可以使用 API，也可以选择本机模型。")}</p><button class="button primary small" data-setup-model>${window.StudioI18n.html("配置模型")}</button></div>` : ""}
+      <button class="chat-example" data-message="${window.StudioI18n.html("我想做一个视频，请先帮我梳理想法，一次讨论一个问题。")}">${window.StudioI18n.html("一起梳理想法")}</button>
+      <button class="chat-example" data-message="${window.StudioI18n.html("我有一份文稿，想先编辑它，再考虑镜头安排。")}">${window.StudioI18n.html("从一份文稿开始")}</button>
+      <button class="chat-example" data-message="${window.StudioI18n.html("我有现成的视频素材，请帮我从整理和剪辑开始。")}">${window.StudioI18n.html("整理已有视频")}</button>
       </div>`;
   }
 
   function render(data) {
+    const initial = !signature;
     lastData = data;
     const messages = element("chatMessages");
     const wasNearBottom =
@@ -191,6 +198,11 @@
     for (const run of data.runs) {
       for (const event of run.events) {
         const result = event.content;
+        const requestKey = `${run.id}:${event.seq}`;
+        if (event.kind === "tool_result" && result.ok && result.result?.workspace_request && !seenWorkspaceRequests.has(requestKey)) {
+          seenWorkspaceRequests.add(requestKey);
+          if (!initial) window.StudioWorkspaceLayout.openWorkspace(result.result.workspace_request);
+        }
         if (
           event.kind === "tool_result" &&
           result.ok &&
@@ -198,7 +210,7 @@
           !seenPreviews.has(event.seq)
         ) {
           seenPreviews.add(event.seq);
-          preview = result.result.preview_scene_id;
+          if (!initial) preview = result.result.preview_scene_id;
         }
       }
     }
@@ -217,6 +229,7 @@
       const preview = render(data);
       if ((wasRunning || running || preview) && oldSignature !== signature) {
         await bridge().sync(target, preview);
+        if (preview) window.StudioWorkspaceLayout.openWorkspace("edit");
       }
     } catch (error) {
       element("chatStatus").textContent = error.message;
@@ -279,6 +292,7 @@
   element("modelsDialog").addEventListener("close", loadConfig);
   window.addEventListener("local-models-changed", loadConfig);
   element("chatMessages").onclick = (event) => {
+    if (event.target.closest("[data-setup-model]")) { element("headerModels").click(); return; }
     const button = event.target.closest("[data-message]");
     if (button) {
       element("chatInput").value = button.dataset.message;
@@ -305,6 +319,8 @@
       projectId = context.projectId;
       signature = "";
       seenPreviews = new Set();
+      seenWorkspaceRequests = new Set();
+      lastData = null;
       references.setProject(projectId);
       lock(false);
       element("chatInput").value = drafts.get(projectId) || "";

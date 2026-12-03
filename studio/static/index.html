@@ -6,7 +6,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workspace-theme.css">
 </head>
-<body>
+<body class="chat-home">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -37,6 +37,7 @@
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目" data-i18n-title="新建项目" data-i18n-aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState" data-i18n="已保存到本机">已保存到本机</span>
   <div class="top-actions">
+    <button id="returnConversation" class="button small" hidden data-i18n="回到对话">回到对话</button>
     <button id="openIdea" class="button primary small" data-i18n="制作方案">制作方案</button>
     <button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg><span data-i18n="导出整片">导出整片</span></button>
     <details id="headerMore" class="header-more">
@@ -47,6 +48,7 @@
           <button id="headerModels"><svg><use href="#i-settings"/></svg><span data-i18n="模型配置">模型配置</span></button>
           <button id="openLayout"><svg><use href="#i-list"/></svg><span data-i18n="布局">布局</span></button>
         </div>
+        <div class="header-menu-section"><span class="field-hint" data-i18n="打开工作区">打开工作区</span><button data-open-workspace="create" data-i18n="文稿编辑">文稿编辑</button><button data-open-workspace="generate" data-i18n="候选选片">候选选片</button><button data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button data-open-workspace="sound" data-i18n="声音">声音</button></div>
         <label class="header-language" for="languageSelect"><span data-i18n="界面语言">界面语言</span><select id="languageSelect" class="language-select" aria-label="界面语言" data-i18n-aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label>
         <div class="engine-pill"><i></i><span id="providerLabel" data-i18n="生成后端">生成后端</span><b id="providerBadge">LOCAL</b></div>
       </div>
@@ -144,6 +146,7 @@
     <div class="ai-selector"><span id="chatAgentStatus" class="chat-agent-status" data-i18n="导演统筹 · 自动分工">导演统筹 · 自动分工</span><button id="chatModelConfig" class="text-link" data-i18n="配置模型">配置模型</button></div>
     <div id="productionStatus" class="production-status" hidden></div><div id="approvalCards" class="approval-cards" aria-live="polite"></div><div class="ai-model-info" id="chatModelInfo"><span data-i18n="读取模型配置…">读取模型配置…</span></div>
     <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite" data-i18n-aria-label="AI 对话记录"></div>
+    <div class="chat-workspace-links"><span data-i18n="需要时再打开">需要时再打开</span><button class="text-link" data-open-workspace="create" data-i18n="文稿">文稿</button><button class="text-link" data-open-workspace="generate" data-i18n="选片">选片</button><button class="text-link" data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button class="text-link" data-open-workspace="sound" data-i18n="声音">声音</button></div>
     <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目" data-i18n-title="拖入输入框引用当前项目"><span data-i18n="当前项目">当前项目</span></div><div id="chatDropHint" class="chat-drop-hint"><span data-i18n="拖入分镜、原声或对白，指定 AI 操作对象">拖入分镜、原声或对白，指定 AI 操作对象</span></div><form id="chatForm"><div id="chatReferences" class="chat-references" aria-label="引用的元素" data-i18n-aria-label="引用的元素"></div><label class="sr-only" for="chatInput" data-i18n="向 AI 发送消息">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或拖入片段让我修改…" rows="4" data-i18n-placeholder="描述你的想法，或拖入片段让我修改…"></textarea><div class="chat-send-row"><span data-i18n="Enter 发送 · Shift+Enter 换行">Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit" data-i18n="发送 ↑">发送 ↑</button></div></form><p id="chatStatus" data-i18n="AI 可直接编辑项目；生成和导出会加入任务队列。">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
   </aside>
 </div>

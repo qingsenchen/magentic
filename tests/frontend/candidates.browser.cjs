@@ -80,6 +80,8 @@ const base = "http://127.0.0.1:8198";
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".scene-item", { state: "attached" });
     await page.click("#openCandidates");
     if ((await page.locator(".candidate-card").count()) !== 2)

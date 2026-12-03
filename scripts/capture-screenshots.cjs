@@ -357,7 +357,13 @@ const footage = process.argv.slice(2).map((file) => {
       await page.screenshot({ path: path.join(output, `${name}.png`) });
       console.log("Captured " + name + ".png");
     }
+    await api("/api/projects", { name: "新项目" });
     await page.goto(base);
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.waitForSelector(".chat-welcome");
+    await capture("conversation");
+    await page.selectOption("#projectSelect", project.id);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");
     await page.waitForSelector(".chat-assistant");
     for (const mode of ["create", "generate", "edit", "sound"]) {

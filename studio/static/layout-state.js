@@ -87,11 +87,13 @@ window.StudioLayoutState = (() => {
     return state;
   }
   function loadWorkspaces(storage) {
-    const result = { version: 2, active: "edit", layouts: {} };
+    const result = { version: 2, active: "edit", home: true, layouts: {} };
     for (const mode of MODES) result.layouts[mode] = modeDefault(mode);
     try {
       const saved = JSON.parse(storage.getItem(WORKSPACES_KEY) || "null");
       if (saved?.version === 2) {
+        // Existing users keep their workspace; new installations start in chat.
+        result.home = saved.home === true;
         if (MODES.includes(saved.active)) result.active = saved.active;
         for (const mode of MODES)
           if (saved.layouts?.[mode])
@@ -102,6 +104,7 @@ window.StudioLayoutState = (() => {
       ) {
         result.layouts.edit = load(storage);
         result.layouts.edit.docked = false;
+        result.home = false;
       }
     } catch {}
     return result;

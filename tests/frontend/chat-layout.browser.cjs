@@ -42,6 +42,8 @@ const root = path.resolve(__dirname, "../..");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("http://127.0.0.1:8196");
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".scene-item", { state: "attached" });
     await page.click("#storyLibraryTab");
     const panel = page.locator("#aiPanel");

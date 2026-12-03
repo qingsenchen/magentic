@@ -12,6 +12,10 @@ magentic combines story planning, shot generation, take comparison, editing, and
 
 Chat needs no working-mode selection. A director routes tasks to writing, storyboarding, art, editing, and sound specialists, combining Japanese animation, Chinese animation, Hollywood, or Hong Kong drama guidance when relevant. Handoffs appear in the conversation.
 
+First visits start with a conversation. Describe your idea or existing footage; open the writing, takes, editing, and sound workspaces as needed. Return to chat at any time. Your chosen view and panel layouts are saved.
+
+![Conversation entry](docs/screenshots/conversation.png)
+
 The project is in early development. The editor works at shot level, with one video track, source audio, and a dialogue track.
 
 ## Quick start

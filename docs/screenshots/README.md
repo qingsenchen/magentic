@@ -6,6 +6,7 @@ Actual application screenshots at 1680 × 1050, captured in an isolated temporar
 
 | File | View / 界面 |
 | --- | --- |
+| [conversation.png](conversation.png) | Conversation entry / 对话首页 |
 | [edit.png](edit.png) | Editing overview / 素材、视频预览、时间线与助手 |
 | [edit-en.png](edit-en.png) | English editing overview / 英文剪辑界面 |
 | [create.png](create.png) | Markdown writing and shot planning / Markdown 文稿与镜头计划 |
@@ -42,6 +43,6 @@ MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
   node scripts/capture-screenshots.cjs /path/to/fox-take-a.mp4 /path/to/fox-take-b.mp4
 ```
 
-Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 13 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
+Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 14 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
 
 Without video arguments it uses FFmpeg test patterns and skips the reference-binding screenshot, which requires extracted image references. The native desktop image is captured separately. README images are displayed directly; click an image to inspect it at full size.

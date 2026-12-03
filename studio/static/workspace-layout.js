@@ -39,6 +39,7 @@ window.StudioWorkspaceLayout = (() => {
     }
   }
   function effective() {
+    if (workspaces.home) return ["chat"];
     if (state.focused && state.visible.chat) return ["chat"];
     const activeDock = state.visible[state.activeTab]
       ? state.activeTab
@@ -58,7 +59,9 @@ window.StudioWorkspaceLayout = (() => {
   function render() {
     const ids = effective(),
       mobile = innerWidth <= 760,
-      focus = state.focused && state.visible.chat;
+      focus = workspaces.home || (state.focused && state.visible.chat);
+    document.body.classList.toggle("chat-home", workspaces.home);
+    el("returnConversation").hidden = workspaces.home;
     workspace.classList.add("dynamic-layout");
     document.body.dataset.workmode = mode;
     workspace.classList.toggle("dock-grouped", state.docked);
@@ -78,7 +81,7 @@ window.StudioWorkspaceLayout = (() => {
         String(button.dataset.workspace === mode),
       );
     });
-    workspace.classList.toggle("chat-hidden", !state.visible.chat);
+    workspace.classList.toggle("chat-hidden", !state.visible.chat && !workspaces.home);
     workspace.classList.toggle("chat-focused", focus);
     workspace.classList.remove("chat-with-inspector");
     workspace.classList.toggle(
@@ -97,7 +100,7 @@ window.StudioWorkspaceLayout = (() => {
           widths[id] = Math.floor((widths[id] * budget) / requested);
         });
     }
-    workspace.style.gridTemplateColumns = focus
+    workspace.style.gridTemplateColumns = workspaces.home ? "minmax(0,1fr)" : focus
       ? "54px minmax(0,1fr)"
       : "54px " +
         ids
@@ -113,7 +116,7 @@ window.StudioWorkspaceLayout = (() => {
       const index = ids.indexOf(id),
         visible = index !== -1;
       node.hidden = !visible;
-      node.style.gridColumn = String(index + 2);
+      node.style.gridColumn = String(index + (workspaces.home ? 1 : 2));
       node.style.gridRow = "1";
       node.style.order = String(index);
       if (handles[id]) {
@@ -164,6 +167,7 @@ window.StudioWorkspaceLayout = (() => {
     save();
   }
   function toggle(open) {
+    if (workspaces.home && !open) { openWorkspace(mode); return; }
     update((s) => {
       s.visible.chat = open;
       if (open) s.activeTab = "chat";
@@ -175,6 +179,7 @@ window.StudioWorkspaceLayout = (() => {
     });
   }
   function setFocus(value) {
+    if (workspaces.home && !value) { openWorkspace(mode); return; }
     update((s) => {
       s.focused = value;
       s.visible.chat = true;
@@ -337,6 +342,7 @@ window.StudioWorkspaceLayout = (() => {
       s.timelinePosition = el("layoutTimelinePosition").value;
     });
   el("resetLayout").onclick = () => {
+    workspaces.home = false;
     state = model.modeDefault(mode);
     render();
     save();
@@ -344,6 +350,7 @@ window.StudioWorkspaceLayout = (() => {
   el("layoutPresets").onclick = (event) => {
     const preset = event.target.dataset.layoutPreset;
     if (!preset) return;
+    workspaces.home = false;
     update((s) => {
       s.focused = preset === "chat";
       s.activeTab = preset === "edit" ? "inspector" : "chat";
@@ -361,16 +368,18 @@ window.StudioWorkspaceLayout = (() => {
       s.visible.inspector = true;
       s.activeTab = s.activeTab === "inspector" ? "chat" : "inspector";
     });
-  window.addEventListener("workspace-inspector", () =>
+  window.addEventListener("workspace-inspector", () => {
+    workspaces.home = false;
     update((s) => {
       s.visible.inspector = true;
       s.activeTab = "inspector";
       s.focused = false;
-    }),
-  );
+    });
+  });
   document.addEventListener("keydown", (event) => {
     if (
       event.key === "Escape" &&
+      !workspaces.home &&
       state.focused &&
       state.visible.chat &&
       !document.querySelector("dialog[open]")
@@ -378,19 +387,39 @@ window.StudioWorkspaceLayout = (() => {
       setFocus(false);
   });
   function setMode(next) {
-    if (!model.MODES.includes(next) || next === mode) return;
+    if (!model.MODES.includes(next)) return;
+    const wasHome = workspaces.home;
+    workspaces.home = false;
+    if (next === mode) { if (wasHome) state.focused = false; render(); save(); return; }
     workspaces.layouts[mode] = state;
     mode = next;
     state = workspaces.layouts[mode];
+    if (wasHome) state.focused = false;
     render();
     save();
     if (mode === "sound")
       window.dispatchEvent(new Event("workspace-audio-mode"));
     else window.dispatchEvent(new Event("workspace-video-mode"));
   }
+  function openWorkspace(next) {
+    if (!model.MODES.includes(next)) return;
+    setMode(next);
+    if (state.focused) update(s => { s.focused = false; });
+  }
+  function showConversation() {
+    workspaces.home = true;
+    render(); save();
+    el("chatInput").focus({ preventScroll: true });
+  }
+  el("returnConversation").onclick = showConversation;
+  document.querySelectorAll("[data-open-workspace]").forEach(button => {
+    button.onclick = () => openWorkspace(button.dataset.openWorkspace);
+  });
   function setLibraryTab(tab) {
     if (!["story", "media", "assets"].includes(tab)) return;
     update((s) => {
+      workspaces.home = false;
+      s.focused = false;
       s.libraryTab = tab;
       s.visible.library = true;
     });
@@ -473,6 +502,9 @@ window.StudioWorkspaceLayout = (() => {
     setMode,
     setLibraryTab,
     getMode: () => mode,
+    openWorkspace,
+    showConversation,
+    isHome: () => workspaces.home,
     getState: () => structuredClone(state),
   };
 })();

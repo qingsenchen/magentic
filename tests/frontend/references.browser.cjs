@@ -123,6 +123,8 @@ const root = path.resolve(__dirname, "../..");
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8194");
+    await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".scene-item", { state: "attached" });
     await page.click("#storyLibraryTab");
     await page.click("#addDialogue");

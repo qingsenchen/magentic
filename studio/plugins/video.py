@@ -17,6 +17,8 @@ TEXT = {'type': 'string'}
 ID = {'type': 'string', 'description': '使用 get_project 返回的分镜 ID'}
 REV = {'type': 'integer', 'description': '最近 get_project 返回的 revision；版本冲突时重新读取再决定'}
 TOOLS = [
+    function('open_workspace', '用户需要查看或手动编辑时打开对应工作区。纯讨论和后台读写不必打开界面；不要一次打开所有工作区。',
+             {'workspace': {'type': 'string', 'enum': ['create', 'generate', 'edit', 'sound']}}, ['workspace']),
     function('get_project', '读取当前项目故事结构、叙事镜头、独立剪辑顺序 timeline_order、原片时长、裁切和静音。'),
     function('rename_project', '修改当前项目名称。', {'name': TEXT, 'revision': REV}, ['name', 'revision']),
     function('add_scene', '向时间线追加一个分镜。', {'title': TEXT, 'prompt': TEXT, 'revision': REV}, ['title', 'prompt', 'revision']),
@@ -61,6 +63,8 @@ def job_view(con, identity):
 
 
 def execute(app, identity, name, args):
+    if name == 'open_workspace':
+        return {'workspace_request': args['workspace']}
     if name == 'get_project':
         with app.db() as con:
             return view(con, app, identity)
