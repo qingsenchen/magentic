@@ -101,6 +101,8 @@ shapemove --provider demo --data-dir ~/.local/share/shapemove
 
 ## 接入模型
 
+ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模型，共用素材和剪辑流程，也允许按能力组合使用。当前已支持文本 API 与本地视频 / 语音适配器；图片、视频和语音的内置远程 API 适配尚待实现。参见 [两种工作方式与支持情况](docs/backend-modes.md)。
+
 文本、视频和语音分别配置。添加文本模型供应商不会自动安装或切换视频模型。
 
 ### Agent / 文本模型
@@ -189,6 +191,7 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 | [候选版本](docs/candidates.md) | 生成历史、对比和明确采用 |
 | [Agent 模型](docs/agent-models.md) | 供应商、模型别名与角色绑定 |
 | [制作流程](docs/production.md) | 想法 → 审阅 → 生成 → 成片确认 → 导出 |
+| [两种工作方式](docs/backend-modes.md) | 远程 API、本地推理、能力选择与当前支持情况 |
 | [视频后端](docs/providers.md) | 适配脚本及生成协议 |
 | [对白音频](docs/dialogue.md) | IndexTTS 2.5 接入与音轨 |
 | [插件架构](docs/harness.md) | 生命周期、服务、工具与扩展点 |

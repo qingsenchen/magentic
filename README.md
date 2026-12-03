@@ -101,6 +101,8 @@ For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, th
 
 ## Connect your models
 
+ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and local video/speech adapters are available today; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
+
 Text, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
 
 ### Agent / text model
@@ -189,6 +191,7 @@ To regenerate the screenshots with an isolated demo project, use the same enviro
 | [Candidate takes](docs/candidates.md) | Generation history, comparison, and explicit adoption |
 | [Agent models](docs/agent-models.md) | Providers, model aliases, and role bindings |
 | [Production](docs/production.md) | Idea → review → generation → final confirmation → export |
+| [Backend modes](docs/backend-modes.md) | Remote APIs, local inference, capability routing, and current support |
 | [Video backends](docs/providers.md) | Command adapter and generation contract |
 | [Dialogue](docs/dialogue.md) | IndexTTS 2.5 setup and audio tracks |
 | [Harness](docs/harness.md) | Plugin lifecycle, services, tools, and extension points |
