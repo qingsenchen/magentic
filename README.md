@@ -91,9 +91,9 @@ Video, source audio, and dialogue have separate tracks. Edit dialogue text, refe
 
 ![Sound workspace and dialogue properties](docs/screenshots/sound.png)
 
-### Review the plan before production
+### Optional batch proposals
 
-Edit the Markdown script, shot descriptions, and camera notes before applying a plan or confirming generation.
+Writing, footage, shots, editing, and sound can be used independently. When a batch proposal is useful, the assistant can prepare one for review; shot properties expand on demand.
 
 ![Editable production plan and human confirmation](docs/screenshots/production-plan.png)
 

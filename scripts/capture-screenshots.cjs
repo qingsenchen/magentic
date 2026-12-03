@@ -434,6 +434,9 @@ const footage = process.argv.slice(2).map((file) => {
     await page.click("[data-approval-open]");
     await page.waitForSelector("#planScriptEditor textarea");
     await capture("production-plan");
+    await page.locator("#planShotDetails > summary").click();
+    await page.locator(".plan-shot > summary").first().click();
+    await page.locator(".plan-shot-options > summary").first().click();
     await page.locator(".plan-confirmation").scrollIntoViewIfNeeded();
     await capture("production-confirm");
     await page.locator("#planDialog .close-dialog").click();

@@ -58,7 +58,7 @@
     el("approvalCards").innerHTML = pending
       .map(
         (card) =>
-          `<article class="approval-card"><div><span class="approval-dot"></span><strong>${escape(window.StudioI18n.t(card.title))}</strong></div><p>${card.kind === "plan" ? window.StudioI18n.t("{0} · {1} 镜 / {2} 秒", [escape(card.payload.title), card.payload.shots.length, card.payload.shots.length * 5]) : escape(window.StudioI18n.t(card.payload.detail || card.payload.message || ""))}</p><div class="approval-actions"><button class="button small" data-approval-reject="${card.id}" ${deciding ? "disabled" : ""}>${window.StudioI18n.html("取消")}</button><button class="button primary small" data-approval-open="${card.id}">${card.kind === "plan" ? window.StudioI18n.t("查看并修改方案") : window.StudioI18n.t("查看并确认")}</button></div></article>`,
+          `<article class="approval-card"><div><span class="approval-dot"></span><strong>${escape(window.StudioI18n.t(card.title))}</strong></div><p>${card.kind === "plan" ? window.StudioI18n.html("{0} · {1} 个镜头", [escape(card.payload.title), card.payload.shots.length]) : escape(window.StudioI18n.t(card.payload.detail || card.payload.message || ""))}</p><div class="approval-actions"><button class="button small" data-approval-reject="${card.id}" ${deciding ? "disabled" : ""}>${window.StudioI18n.html("取消")}</button><button class="button primary small" data-approval-open="${card.id}">${card.kind === "plan" ? window.StudioI18n.t("查看并修改方案") : window.StudioI18n.t("查看并确认")}</button></div></article>`,
       )
       .join("");
   }
@@ -88,23 +88,61 @@
     return `<div class="field"><label>${escape(label)}${multiline ? `<textarea data-plan-field="${name}" rows="3">${escape(value)}</textarea>` : `<input data-plan-field="${name}" maxlength="80" value="${escape(value)}">`}</label></div>`;
   }
 
+  function shotFields(shot, index) {
+    const t = window.StudioI18n;
+    return `<details class="plan-shot" data-shot="${index}">
+      <summary>${escape(shot.title)}</summary>
+      <div class="plan-shot-fields">
+        ${field("title", t.t("名称"), shot.title, false)}
+        ${field("prompt", t.t("描述"), shot.prompt)}
+        <details class="plan-shot-options"><summary>${t.html("更多属性")}</summary>
+          ${field("camera", t.t("镜头语言"), shot.camera || "")}
+          ${field("purpose", t.t("镜头用途"), shot.purpose || "")}
+          ${field("dialogue", t.t("对白"), shot.dialogue || "")}
+        </details>
+      </div>
+    </details>`;
+  }
+
+  function planReview(plan) {
+    const t = window.StudioI18n;
+    const spoken = plan.shots.filter(shot => shot.dialogue).length;
+    const voices = data.voices.map(voice => `<option value="${escape(voice.id)}">${escape(voice.name)}</option>`).join("");
+    // Show actual data and optional properties, without prescribing creative steps.
+    return `<div class="plan-overview">
+        ${field("title", t.t("名称"), plan.title, false)}
+        ${field("summary", t.t("说明"), plan.summary)}
+      </div>
+      <div id="planScriptEditor"></div>
+      <details class="plan-section" id="planShotDetails"><summary>${t.html("镜头")}<span>${plan.shots.length}</span></summary>
+        <div id="planShots">${plan.shots.map(shotFields).join("")}</div>
+      </details>
+      <section class="plan-confirmation">
+        <div class="field"><label for="planMode">${t.html("应用方式")}</label>
+          <select id="planMode"><option value="replace" ${plan.mode === "replace" ? "selected" : ""}>${t.html("替换当前时间线（历史素材保留）")}</option><option value="append" ${plan.mode === "append" ? "selected" : ""}>${t.html("追加到当前时间线")}</option></select>
+        </div>
+        <div class="field" id="planVoiceField" ${spoken ? "" : "hidden"}><label for="planVoice">${t.html("对白参考音色")}</label>
+          <select id="planVoice"><option value="">${t.html("不选择")}</option>${voices}</select>
+        </div>
+        <p id="planImpact">${spoken ? t.html("生成 {0} 个视频片段、{1} 段对白。", [plan.shots.length, spoken]) : t.html("生成 {0} 个视频片段。", [plan.shots.length])}</p>
+        <div class="plan-decision-buttons">
+          <button class="button" data-request-rewrite>${t.html("与助手讨论")}</button>
+          <button class="button" data-plan-apply>${t.html("应用")}</button>
+          <button class="button primary" data-plan-start>${t.html("应用并生成")}</button>
+        </div>
+      </section><p id="planError" class="workflow-error" role="status"></p>`;
+  }
+
   function open(card) {
     selectedCard = card;
+    el("approvalTitle").textContent = card.kind === "plan" ? window.StudioI18n.t("方案") : window.StudioI18n.t(card.title);
     if (card.kind === "plan") {
-      const plan = card.payload;
-      const voices = data.voices
-        .map(
-          (voice) =>
-            `<option value="${voice.id}">${escape(voice.name)}</option>`,
-        )
-        .join("");
-      el("planContent").innerHTML =
-        `<div class="plan-overview">${field("title", window.StudioI18n.t("影片名称"), plan.title, false)}${field("summary", window.StudioI18n.t("创作方向与默认安排"), plan.summary)}</div><div id="planScriptEditor"></div><h3>${window.StudioI18n.html("逐镜检查 · 每镜生成 5 秒")}</h3><div id="planShots">${plan.shots.map((shot, index) => `<section class="plan-shot" data-shot="${index}"><h4>${window.StudioI18n.html("镜头 {0} ", [String(index + 1).padStart(2, "0")])}<span>${index * 5}–${(index + 1) * 5}s</span></h4>${field("title", window.StudioI18n.t("这一镜的名称"), shot.title, false)}${field("purpose", window.StudioI18n.t("镜头用途"), shot.purpose || "")}${field("prompt", window.StudioI18n.t("观众会看到、听到什么"), shot.prompt)}${field("camera", window.StudioI18n.t("怎么拍 · 景别、构图、运镜"), shot.camera || "")}${field("dialogue", window.StudioI18n.t("对白或旁白 · 无需则留空"), shot.dialogue || "")}</section>`).join("")}</div><section class="plan-confirmation"><h3>${window.StudioI18n.html("确认后如何制作")}</h3><div class="field"><label for="planMode">${window.StudioI18n.html("应用到当前项目")}</label><select id="planMode"><option value="replace" ${plan.mode === "replace" ? "selected" : ""}>${window.StudioI18n.html("替换当前时间线（历史素材保留）")}</option><option value="append" ${plan.mode === "append" ? "selected" : ""}>${window.StudioI18n.html("追加到当前时间线")}</option></select></div><div class="field"><label for="planVoice">${window.StudioI18n.html("对白参考音色")}</label><select id="planVoice"><option value="">${window.StudioI18n.html("不选择")}</option>${voices}</select><p class="field-hint">${data.speech.ready ? window.StudioI18n.t("如有对白请选择已上传的音色。") : window.StudioI18n.t("IndexTTS 2.5 尚未部署；可以先应用方案，配置完成后再生成。")}</p></div><p>${window.StudioI18n.html("「确认并开始制作」会生成本方案的 {0} 个视频片段及其中的对白，使用当前后端与串行任务队列。生成完成后再检查并确认导出。", [plan.shots.length])}</p><div class="plan-decision-buttons"><button class="button" data-request-rewrite>${window.StudioI18n.html("让 AI 修改方案")}</button><button class="button" data-plan-apply>${window.StudioI18n.html("仅应用方案")}</button><button class="button primary" data-plan-start>${window.StudioI18n.html("确认并开始制作")}</button></div></section><p id="planError" class="workflow-error" role="status"></p>`;
-      const script = window.StudioMarkdownEditor.mount(el("planScriptEditor"), { value: plan.story?.markdown || "" });
+      el("planContent").innerHTML = planReview(card.payload);
+      const script = window.StudioMarkdownEditor.mount(el("planScriptEditor"), { value: card.payload.story?.markdown || "" });
       script.input.dataset.planField = "story.markdown";
     } else {
       el("planContent").innerHTML =
-        `<p>${escape(window.StudioI18n.t(card.payload.detail || card.payload.message || ""))}</p>${card.payload.items ? `<ul>${card.payload.items.map((title) => `<li>${escape(title)}</li>`).join("")}</ul>` : ""}<p class="field-hint">${card.kind === "production_export" ? window.StudioI18n.t("请先在工作台顺序预览，并调整对白起点、出点与音量。确认后按最新时间线导出 MP4。") : window.StudioI18n.t("确认后执行以上具体操作，取消则不执行。项目变更后需要重新准备操作。")}</p><div class="plan-decision-buttons"><button class="button" data-close-review>${window.StudioI18n.html("返回检查")}</button><button class="button primary" data-action-approve>${window.StudioI18n.html("确认执行")}</button></div><p id="planError" class="workflow-error" role="status"></p>`;
+        `<p>${escape(window.StudioI18n.t(card.payload.detail || card.payload.message || ""))}</p>${card.payload.items ? `<ul>${card.payload.items.map((title) => `<li>${escape(title)}</li>`).join("")}</ul>` : ""}<div class="plan-decision-buttons"><button class="button" data-close-review>${window.StudioI18n.html("取消")}</button><button class="button primary" data-action-approve>${window.StudioI18n.html("确认执行")}</button></div><p id="planError" class="workflow-error" role="status"></p>`;
     }
     el("planDialog").showModal();
   }
@@ -184,6 +222,7 @@
       el("planDialog").close();
       el("chatInput").value =
         window.StudioI18n.t("请修改「{0}」制作方案：", [selectedCard.payload.title]);
+      window.StudioWorkspaceLayout.toggle(true);
       el("chatInput").focus();
     }
     if (event.target.closest("[data-plan-apply],[data-plan-start]")) {
@@ -196,28 +235,19 @@
     if (event.target.closest("[data-action-approve]"))
       decide(selectedCard, "approve");
   };
-  el("openIdea").onclick = () => {
-    el("ideaError").textContent = "";
-    el("ideaDialog").showModal();
-    el("filmIdea").focus();
-  };
-  el("cancelIdea").onclick = () => el("ideaDialog").close();
-  el("ideaForm").onsubmit = async (event) => {
-    event.preventDefault();
-    try {
-      await window.StudioAgentBridge.prepare();
-      if (el("chatInput").disabled) throw Error(window.StudioI18n.t("请等待 AI 完成本轮处理"));
-      const [config, local] = await Promise.all([request("/api/model-providers"), request("/api/local-models")]);
-      const choice = config.settings.roles.planner || config.settings.default;
-      if (!choice && !local.bindings.text) throw Error(window.StudioI18n.t("请先配置导演或默认模型，也可选择本机文本模型"));
-      const message = window.StudioI18n.t("请根据这个想法为我制作视频：{0}\n期望：{1}秒，{2}，{3}。请按我的意图编写 Markdown 文稿并安排镜头，不套用固定叙事模板；先调用 propose_production 提交方案让我确认，不要直接改动时间线或生成。", [el("filmIdea").value.trim(), el("filmDuration").value, window.StudioI18n.t(el("filmStyle").value), el("filmDialogue").checked ? window.StudioI18n.t("加入简短对白或旁白") : window.StudioI18n.t("不需要对白或旁白")]);
-      window.dispatchEvent(
-        new CustomEvent("production-idea", { detail: { message } }),
-      );
-      el("ideaDialog").close();
-    } catch (error) {
-      el("ideaError").textContent = error.message;
-    }
+  function updatePlanFields() {
+    const plan = readPlan();
+    el("planContent").querySelectorAll("[data-shot]").forEach((node, index) => {
+      node.querySelector("summary").textContent = plan.shots[index].title;
+    });
+    const spoken = plan.shots.filter(item => item.dialogue).length;
+    el("planVoiceField").hidden = !spoken;
+    el("planImpact").textContent = spoken
+      ? window.StudioI18n.t("生成 {0} 个视频片段、{1} 段对白。", [plan.shots.length, spoken])
+      : window.StudioI18n.t("生成 {0} 个视频片段。", [plan.shots.length]);
+  }
+  el("planContent").oninput = (event) => {
+    if (["dialogue", "title"].includes(event.target.dataset.planField)) updatePlanFields();
   };
   window.addEventListener("workspace-state", (event) => {
     if (projectId !== event.detail.projectId) {
@@ -233,7 +263,14 @@
   });
   window.addEventListener("language-change", () => {
     if(data)paint();
-    if(selectedCard && el("planDialog").open) window.StudioI18n.preserve(el("planContent"),()=>open(selectedCard));
+    if (selectedCard && el("planDialog").open) {
+      const expanded = [...el("planContent").querySelectorAll("details")].map(node => node.open);
+      window.StudioI18n.preserve(el("planContent"), () => {
+        open(selectedCard);
+        el("planContent").querySelectorAll("details").forEach((node, index) => { node.open = expanded[index]; });
+      });
+      if (selectedCard.kind === "plan") updatePlanFields();
+    }
   });
   setInterval(poll, 1800);
 })();

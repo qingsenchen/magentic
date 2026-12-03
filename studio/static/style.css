@@ -484,19 +484,26 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .approval-card p{font-size:10px;line-height:1.7;color:#c2b6ce;margin:8px 0}
 .approval-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#c6a0f5;margin-right:7px}
 .approval-actions{display:flex;gap:7px;justify-content:flex-end}
-.idea-dialog{width:650px}.idea-dialog>p{line-height:1.8;color:#b8b2c3}.idea-dialog textarea{min-height:120px}
-.idea-dialog select,.plan-dialog select{width:100%;padding:10px;background:#202027;color:#e1dbe9;border:1px solid #504659;border-radius:4px}
-.idea-expectations{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 10px}.idea-expectations span{font-size:10px;color:#c7b2dc;background:#33293e;border-radius:3px;padding:7px}
-.plan-dialog{width:1000px;max-height:90vh;overflow:auto}.plan-dialog h3{font-size:15px;color:#d8c1ef;margin:25px 0 16px}
+.plan-dialog{width:1000px;max-height:90vh;overflow:auto}
 .plan-overview{display:grid;grid-template-columns:1fr 2fr;gap:20px}
-.plan-dialog .field label{display:block;line-height:1.8}.plan-dialog textarea,.plan-dialog input{display:block;width:100%;margin-top:6px}
-.plan-dialog textarea{resize:vertical;min-height:80px}.plan-dialog input{padding:11px;background:#1b1d22;border:1px solid #454b56;border-radius:4px;color:#e1dbe9}
-.plan-shot{border:1px solid #46404e;background:#25232a;padding:17px;margin:13px 0;border-radius:5px;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
-.plan-shot h4{grid-column:1/-1;color:#dcc1fa;margin:0 0 16px}.plan-shot h4 span{float:right;font-weight:400;color:#a696b5;font-size:11px}
-.plan-shot .field:first-of-type{grid-column:1/-1}.plan-confirmation{border-top:1px solid #4d405a;margin-top:25px}.plan-confirmation p{line-height:1.8;color:#bdb1c8;font-size:12px}
-.plan-decision-buttons{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:20px 0}.workflow-error{color:#f1adb8;font-size:12px;line-height:1.8}
-@media(max-width:700px){.plan-overview,.plan-shot{display:block}.plan-dialog{padding:18px}.idea-expectations{gap:5px}#openIdea{font-size:10px}}
-.plan-dialog textarea{height:92px}.plan-overview textarea{height:108px}.idea-dialog textarea{height:130px}
+.plan-dialog .field label{display:block;line-height:1.8}
+.plan-dialog textarea,.plan-dialog input{display:block;width:100%;margin-top:6px}
+.plan-dialog textarea{resize:vertical;min-height:80px}
+.plan-dialog input,.plan-dialog select{width:100%;padding:10px;background:#202027;color:#e1dbe9;border:1px solid #504659;border-radius:4px}
+.plan-section,.plan-shot{border:1px solid #46404e;border-radius:5px;margin:12px 0;background:#25232a}
+.plan-section>summary,.plan-shot>summary{padding:14px;cursor:pointer;color:#d8c1ef;font-size:13px}
+.plan-section>summary>span{float:right;color:var(--muted);font-size:11px}
+#planShots{padding:0 12px 4px}
+.plan-shot-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;padding:0 16px 12px}
+.plan-shot-fields>.field{grid-column:1/-1}
+.plan-shot-options{grid-column:1/-1}
+.plan-shot-options>summary{padding:8px 0;color:var(--muted);cursor:pointer;font-size:12px}
+.plan-confirmation{border-top:1px solid #4d405a;margin-top:20px;padding-top:16px}
+.plan-confirmation p{line-height:1.8;color:#bdb1c8;font-size:12px}
+.plan-decision-buttons{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin:20px 0}
+.workflow-error{color:#f1adb8;font-size:12px;line-height:1.8}
+@media(max-width:700px){.plan-overview,.plan-shot-fields{display:block}.plan-dialog{padding:18px}}
+.plan-overview textarea{height:90px}
 
 /* Agent-first workspace: readable conversation with a resizable editor split. */
 .workspace{--chat-width:460px;grid-template-columns:54px 190px minmax(300px,1fr) var(--chat-width);position:relative}

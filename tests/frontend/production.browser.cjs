@@ -142,10 +142,11 @@ const http = require("node:http"),
     await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".scene-item", { state: "attached" });
     if (await page.locator("#chatRole").count()) throw Error("chat should not expose a role selector");
-    await page.click("#openIdea");
-    await page.fill("#filmIdea", "狐狸偷面包的温暖小故事");
-    await page.selectOption("#filmDuration", "15");
-    await page.click("#ideaForm button[type=submit]");
+    if (await page.locator("#ideaDialog,#openIdea,.idea-expectations").count()) throw Error("fixed production wizard remains");
+    await page.click("[data-workspace=create]");
+    await page.click("#storyDiscuss");
+    await page.fill("#chatInput", "狐狸偷面包的温暖小故事，请准备两个镜头供我审阅。");
+    await page.locator("#chatForm").evaluate(form => form.requestSubmit());
     await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
     await page.waitForSelector(".chat-agent-event small");
     if (!(await page.locator(".chat-agent-event").allTextContents()).some(text => text.includes("编剧") && text.includes("日漫")))
@@ -157,6 +158,16 @@ const http = require("node:http"),
       throw Error("project changed before approval");
     await page.click("[data-approval-open]");
     await page.waitForSelector("#planScriptEditor textarea");
+    if (await page.locator("#planVoice").isVisible()) throw Error("voice controls shown without dialogue");
+    if (await page.locator("#planShotDetails").getAttribute("open") !== null) throw Error("shot properties should be optional");
+    await page.locator("#planShotDetails > summary").click();
+    await page.locator(".plan-shot > summary").first().click();
+    await page.locator(".plan-shot-options > summary").first().click();
+    await page.locator('[data-plan-field="camera"]').first().fill("固定机位，保留冲泡动作。");
+    await page.locator('[data-plan-field="dialogue"]').first().fill("准备器具。");
+    if (!await page.locator("#planVoice").isVisible()) throw Error("voice controls missing after dialogue edit");
+    await page.locator('[data-plan-field="dialogue"]').first().fill("");
+    if (await page.locator("#planVoice").isVisible()) throw Error("unused voice controls remain visible");
     await page.locator('#planScriptEditor textarea').fill('# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n');
     if (await page.locator('[data-plan-field="story.hook"]').count()) throw Error('fixed narrative fields remain');
     await page
@@ -165,7 +176,9 @@ const http = require("node:http"),
     await page.evaluate(()=>window.StudioI18n.setLocale("en"));
     if (await page.locator('#planScriptEditor textarea').inputValue() !== '# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n') throw Error('locale switch lost Markdown');
     if(await page.locator(".plan-overview [data-plan-field=title]").inputValue() !== "面包的秘密 · 用户确认")throw Error("locale switch lost plan edits");
-    if(!await page.locator("[data-plan-start]").textContent().then(text=>text.includes("Confirm and produce")))throw Error("plan labels not translated");
+    if(!await page.locator("[data-plan-start]").textContent().then(text=>text.includes("Apply and generate")))throw Error("plan labels not translated");
+    if(await page.locator('[data-plan-field="camera"]').first().inputValue() !== "固定机位，保留冲泡动作。")throw Error("locale switch lost camera notes");
+    if(!await page.locator('[data-plan-field="camera"]').first().isVisible())throw Error("locale switch collapsed optional fields");
     await page.evaluate(()=>window.StudioI18n.setLocale("zh-CN"));
     await page.screenshot({
       path: path.join(dir, "production-plan.png"),
@@ -214,7 +227,7 @@ const http = require("node:http"),
       throw Error("mobile overflow");
     if (errors.length) throw Error(errors.join("\n"));
     console.log(
-      "idea → story/camera plan → editable review → approval → generation → reload → final approval → downloadable video passed",
+      "freeform chat, optional plan properties, edit preservation, generation approval, reload and export passed",
     );
   } finally {
     if (browser) await browser.close();

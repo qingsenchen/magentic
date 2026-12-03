@@ -91,9 +91,9 @@ magentic --provider demo
 
 ![声音工作区与对白参数](docs/screenshots/sound.png)
 
-### 开始生成前检查方案
+### 按需使用批量方案
 
-Markdown 文稿、逐镜描述与镜头语言都可以修改，由用户决定仅应用方案，或确认后开始制作。
+文稿、素材、镜头、剪辑与声音可独立使用。需要批量处理时，助手可以提交方案供审阅，镜头属性按需展开。
 
 ![可编辑的故事制作方案与确认界面](docs/screenshots/production-plan.png)
 

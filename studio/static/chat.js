@@ -254,15 +254,6 @@
     renderModelInfo();
   }
 
-  window.addEventListener("production-idea", (event) => {
-    if (running) return;
-    toggle(true);
-    renderModelInfo();
-    element("chatInput").value = event.detail.message;
-    fitInput();
-    element("chatForm").requestSubmit();
-  });
-
   async function send(event) {
     event.preventDefault();
     const text = element("chatInput").value.trim();

@@ -121,7 +121,7 @@
 .chat-workspace-links { display: none; }
 body.chat-home .workspace-bar, body.chat-home .rail, body.chat-home .workspace > .library,
 body.chat-home .workspace > .editor, body.chat-home .workspace > .inspector,
-body.chat-home #openIdea, body.chat-home #exportProject, body.chat-home #saveState,
+body.chat-home #exportProject, body.chat-home #saveState,
 body.chat-home #aiPanel > .panel-title, body.chat-home #chatAgentStatus,
 body.chat-home #chatContext, body.chat-home #chatDropHint { display: none !important; }
 body.chat-home .workspace.dynamic-layout { display: grid; grid-template-columns: minmax(0,1fr); }

@@ -55,7 +55,7 @@ const root = path.resolve(__dirname, "../..");
     await page.waitForSelector(".scene-item", { state: "attached" });
     assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
     assert.equal(await page.locator("#chatRole").count(), 0);
-    assert.equal(await page.locator(".top-actions > button").count(), 3);
+    assert.equal(await page.locator(".top-actions > button").count(), 2);
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.focus("#headerMore > summary");
     await page.keyboard.press("Enter");

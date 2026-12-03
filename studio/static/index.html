@@ -38,7 +38,6 @@
   <span class="save-state" id="saveState" data-i18n="已保存到本机">已保存到本机</span>
   <div class="top-actions">
     <button id="returnConversation" class="button small" hidden data-i18n="回到对话">回到对话</button>
-    <button id="openIdea" class="button primary small" data-i18n="制作方案">制作方案</button>
     <button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg><span data-i18n="导出整片">导出整片</span></button>
     <details id="headerMore" class="header-more">
       <summary class="icon-button" aria-label="更多操作" title="更多操作" data-i18n-aria-label="更多操作" data-i18n-title="更多操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary>
@@ -93,7 +92,7 @@
   </aside>
   <main class="editor">
     <section id="storyWorkspace" class="story-workspace" hidden>
-      <div class="workspace-heading"><div><span class="eyebrow" data-i18n="文稿编辑">文稿编辑</span><h1 data-i18n="故事 / 剧本">故事 / 剧本</h1><p data-i18n="自由编写文稿，按需安排镜头。">自由编写文稿，按需安排镜头。</p></div><button id="storyIdea" class="button primary small" data-i18n="创建方案">创建方案</button></div>
+      <div class="workspace-heading"><div><span class="eyebrow" data-i18n="文稿编辑">文稿编辑</span><h1 data-i18n="故事 / 剧本">故事 / 剧本</h1><p data-i18n="自由编写文稿，按需安排镜头。">自由编写文稿，按需安排镜头。</p></div><button id="storyDiscuss" class="button small" data-i18n="与助手讨论">与助手讨论</button></div>
       <div id="shotAssetsSummary" class="shot-assets-summary"></div>
       <div id="scriptEditor"></div>
       <div class="workspace-section-title"><h2 data-i18n="镜头计划">镜头计划</h2><button id="storyAddShot" class="button small" data-i18n="＋ 镜头">＋ 镜头</button></div><div id="storyBoard" class="story-board"></div>
@@ -177,16 +176,7 @@
     </section>
   </div>
 </dialog>
-<dialog id="ideaDialog" class="idea-dialog">
-  <div class="dialog-heading"><div><span class="eyebrow" data-i18n="故事策划">故事策划</span><h2 data-i18n="创建制作方案">创建制作方案</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
-  <p data-i18n="描述视频内容，设置时长、风格和对白。助手会准备文稿与镜头方案，确认后开始生成。">描述视频内容，设置时长、风格和对白。助手会准备文稿与镜头方案，确认后开始生成。</p>
-  <form id="ideaForm"><div class="field"><label for="filmIdea" data-i18n="你想做什么视频？">你想做什么视频？</label><textarea id="filmIdea" rows="4" maxlength="6000" required placeholder="例如：制作一段咖啡冲泡教程，或介绍一款新产品…" data-i18n-placeholder="例如：制作一段咖啡冲泡教程，或介绍一款新产品…"></textarea></div>
-  <div class="trim-grid"><div class="field"><label for="filmDuration" data-i18n="预计时长">预计时长</label><select id="filmDuration"><option value="15" data-i18n="15 秒 · 3 镜">15 秒 · 3 镜</option><option value="20" selected data-i18n="20 秒 · 4 镜">20 秒 · 4 镜</option><option value="30" data-i18n="30 秒 · 6 镜">30 秒 · 6 镜</option><option value="60" data-i18n="60 秒 · 12 镜">60 秒 · 12 镜</option></select></div><div class="field"><label for="filmStyle" data-i18n="画面风格">画面风格</label><select id="filmStyle"><option data-i18n="电影写实">电影写实</option><option data-i18n="温暖动画">温暖动画</option><option data-i18n="纪录片">纪录片</option><option data-i18n="产品广告">产品广告</option><option data-i18n="由 AI 选择">由 AI 选择</option></select></div></div>
-  <label class="mute-label"><input id="filmDialogue" type="checkbox"> <span data-i18n="加入简短对白或旁白（IndexTTS 2.5）">加入简短对白或旁白（IndexTTS 2.5）</span></label>
-  <div class="idea-expectations"><span data-i18n="文稿与镜头">文稿与镜头</span><span data-i18n="确认方案">确认方案</span><span data-i18n="生成与编排">生成与编排</span><span data-i18n="预览与导出">预览与导出</span></div>
-  <p id="ideaError" class="workflow-error" role="status"></p><div class="dialog-actions"><button class="button" id="cancelIdea" type="button" data-i18n="取消">取消</button><button class="button primary" type="submit" data-i18n="生成方案">生成方案</button></div></form>
-</dialog>
-<dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><div><span class="eyebrow" data-i18n="制作方案">制作方案</span><h2 data-i18n="检查制作方案">检查制作方案</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
+<dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><h2 id="approvalTitle"></h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
 <dialog
   id="candidatesDialog"
   class="candidates-dialog"

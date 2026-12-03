@@ -25,7 +25,10 @@
     });
   }
   mountScript();
-  el("storyIdea").onclick = () => el("openIdea").click();
+  el("storyDiscuss").onclick = () => {
+    layout.toggle(true);
+    el("chatInput").focus();
+  };
   el("storyAddShot").onclick = () => el("addScene").click();
   el("storyLibraryTab").onclick = () => layout.setLibraryTab("story");
   el("mediaLibraryTab").onclick = () => layout.setLibraryTab("media");
