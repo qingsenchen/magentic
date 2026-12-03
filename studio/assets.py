@@ -105,7 +105,13 @@ def sync_legacy(app, con, project_id):
                     recipe = json.loads(job['snapshot'])
                     if isinstance(recipe, dict):
                         metadata['inputs'] = {key: value for key, value in recipe.get('asset_inputs', {}).items() if key != 'first_frame_path'}
+                        if recipe.get('local_model'):
+                            metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
             elif kind == 'audio':
+                job = con.execute('SELECT snapshot FROM jobs WHERE id=?', (item['id'],)).fetchone()
+                recipe = json.loads(job['snapshot']) if job else {}
+                if recipe.get('local_model'):
+                    metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
                 metadata.update(scene_id=item['clip_id'], text=item['text'], voice_id=item['voice_id'])
             else:
                 metadata['voice_id'] = item['id']
@@ -332,7 +338,8 @@ def snapshot(app, con, project_id, sid):
     versions = [version(con, project_id, vid) for vid in dict.fromkeys(ids)]
     result = {'binding': binding, 'versions': [dict(public_version(app, con, project_id, item), kind=item['kind']) for item in versions], 'applied': []}
     if binding['mode'] == 'first_frame':
-        if 'first_frame' not in app.SETTINGS.get('generator_capabilities', []):
+        from . import local_runtime
+        if 'first_frame' not in local_runtime.capabilities(app, con):
             raise ValueError('当前视频后端未声明首帧能力；请配置支持 --first-frame 的适配器，或明确选择仅文本生成')
         frame = version(con, project_id, binding['frame_version_id'], 'image')
         if not frame['confirmed_at']:
@@ -453,3 +460,19 @@ def dispatch(handler, app, method, path, body=None):
             raise app.APIError(404, '素材接口不存在')
     handler.serve_file(target)
     return True
+
+
+def complete_image(app, job, snapshot, path):
+    """A generated image becomes an unconfirmed asset, never an automatic shot edit."""
+    probe = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', str(path)], timeout=20))
+    stream = next((s for s in probe['streams'] if s['codec_type'] == 'video'), {})
+    if stream.get('codec_name') != 'png' or not 32 <= stream.get('width', 0) <= 8192 or not 32 <= stream.get('height', 0) <= 8192:
+        raise ValueError('本地图片结果格式或尺寸无效')
+    with app.db() as con:
+        fid = register_file(app, con, path, 'image', width=stream['width'], height=stream['height'])
+        aid, vid = _insert(con, job['project_id'], 'image', snapshot['title'], metadata={
+            'source': 'local_image', 'prompt': snapshot['prompt'], 'seed': snapshot['seed'], 'steps': snapshot['steps'],
+            'scene_id': job['scene_id'], 'model_id': snapshot['local_model']['id'], 'engine': snapshot['local_model']['engine'],
+            'model': {key: snapshot['local_model'][key] for key in ('id', 'name', 'engine', 'options')},
+        }, file_id=fid, origin='image:' + job['id'])
+        con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), aid, job['id']))

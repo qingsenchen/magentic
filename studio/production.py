@@ -297,7 +297,7 @@ class ProductionService:
         ):
             raise ValueError("参考音色不存在")
         spoken = any(s["dialogue"] for s in plan["shots"])
-        if execute and spoken and (not voice or not audio.status(self.app)["ready"]):
+        if execute and spoken and (not voice or not audio.status(self.app, con)["ready"]):
             raise ValueError(
                 "方案包含对白，请先部署 IndexTTS 2.5 并上传、选择参考音色，或选择仅应用方案"
             )

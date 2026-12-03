@@ -1732,3 +1732,8 @@ body[data-workmode="sound"] .dialogue-clip svg {
 }
 .asset-reference-previews{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .asset-reference-preview{width:100px;height:100px;object-fit:contain;background:#16151a;border-radius:5px}
+
+/* Managed direct inference: profiles are registered by the host operator. */
+.local-models-dialog{width:min(920px,94vw);max-height:90vh;overflow:auto;padding:24px}
+.local-model-group{border-top:1px solid #3b3545;padding:12px 0}.local-model-group>label{display:grid;gap:8px}.local-model-group select{background:#1c1c23;border:1px solid #49414f;color:inherit;padding:9px;border-radius:5px;width:100%}
+.local-model-card,.local-run{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#24212c;border:1px solid #3a3443;border-radius:6px;margin:10px 0;overflow-wrap:anywhere}.local-model-card>div,.local-run>div{min-width:0;flex:1}.local-model-card small,.local-run small{display:block;color:#b3a7c2;margin:6px 0}.local-model-card p,.local-run p{margin:6px 0}.local-model-runs pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#17151c;padding:14px}.local-image-parameters{display:flex;gap:16px}.local-image-parameters label{display:grid;gap:6px;min-width:0}.local-image-parameters input{width:100%;box-sizing:border-box}.local-models-dialog #localModelMessage,#localImageError{color:#efacba}

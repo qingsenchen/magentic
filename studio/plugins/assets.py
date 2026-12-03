@@ -1,5 +1,5 @@
 """Asset library tools. The service is also consumed by HTTP and queue code."""
-from .. import assets
+from .. import assets, local_runtime
 from ..references import ReferenceType
 from .video import function, TEXT, REV
 
@@ -31,7 +31,7 @@ def setup(ctx):
         with app.db() as con:
             app.project(con, identity)
             if name == 'list_assets':
-                return {'assets': assets.catalog(app, con, identity), 'generator_capabilities': app.SETTINGS['generator_capabilities']}
+                return {'assets': assets.catalog(app, con, identity), 'generator_capabilities': local_runtime.capabilities(app, con)}
             if name == 'get_asset':
                 listing = assets.catalog(app, con, identity, archived=True, history=True)
                 item = next((a for a in listing if a['id'] == args['asset_id']), None)

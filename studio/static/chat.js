@@ -43,7 +43,8 @@
   let projectId = null;
   let running = false;
   let polling = false;
-  let config = null;
+  let config = null,
+    localModelConfig = null;
   let signature = "";
   let seenPreviews = new Set();
   const references = window.StudioReferences.mount({
@@ -72,6 +73,15 @@
 
   function renderModelInfo() {
     if (!config) return;
+    const selectedLocal = localModelConfig?.bindings.text;
+    if (selectedLocal) {
+      const model = localModelConfig.models.find((m) => m.id === selectedLocal);
+      element("chatModelInfo").textContent = model
+        ? `${model.name} · 本机直接推理${model.configured ? "" : " · 尚未配置"}`
+        : "所选本机模型未注册，请重新选择";
+      element("chatSend").disabled = running || !model?.configured;
+      return;
+    }
     const choice =
       config.settings.roles[element("chatRole").value] ||
       config.settings.default;
@@ -89,7 +99,10 @@
 
   async function loadConfig() {
     try {
-      config = await request("/api/model-providers");
+      [config, localModelConfig] = await Promise.all([
+        request("/api/model-providers"),
+        request("/api/local-models"),
+      ]);
       renderModelInfo();
     } catch (error) {
       element("chatModelInfo").textContent = error.message;
@@ -259,6 +272,7 @@
   element("closeChat").onclick = () => toggle(false);
   element("chatModelConfig").onclick = () => element("headerModels").click();
   element("modelsDialog").addEventListener("close", loadConfig);
+  window.addEventListener("local-models-changed", loadConfig);
   element("chatRole").onchange = renderModelInfo;
   element("chatMessages").onclick = (event) => {
     const button = event.target.closest("[data-message]");

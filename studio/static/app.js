@@ -10,6 +10,7 @@ let referenceDragging = false;
 let agentLocked = false;
 let speech = null;
 let generatorCapabilities = [];
+let localVideo = null;
 const agentDisabledControls = new Map();
 let sequence = false, connected = true, provider = 'demo', uploading = false;
 const labels = {queued:'排队中',running:'生成中',complete:'已完成',failed:'失败',cancelled:'已移除'};
@@ -57,7 +58,7 @@ function mergeMedia(incoming) {
   }
 }
 function accept(data, force = false) {
-  generatorCapabilities = data.generator_capabilities || [];
+  generatorCapabilities = data.generator_capabilities || []; localVideo = data.local_video || null;
   projects = data.projects; jobs = data.jobs; provider = data.provider || provider; speech = data.speech || speech;
   if (!project || force || (!dirty && !savePromise)) project = data.project;
   else { mergeMedia(data.project); if (!savePromise && editable(lastServer) === editable(data.project)) project.revision = data.project.revision; }
@@ -137,7 +138,7 @@ function renderLists() {
   $('ruler').querySelectorAll('span').forEach((el,i)=>{el.style.minWidth=`${clipLength(cut[i])*40}px`;});
   const queued = jobs.filter(j => j.status === 'queued').length;
   const running = jobs.find(j => j.status === 'running');
-  $('queueSummary').textContent = running ? `${running.kind==='export'?'整片导出中':running.kind==='speech'?'对白生成中':'分镜生成中'}${queued?` · ${queued} 项排队`:''}` : queued ? `${queued} 项排队` : '准备就绪';
+  $('queueSummary').textContent = running ? `${running.kind==='image'?'定帧生成中':running.kind==='export'?'整片导出中':running.kind==='speech'?'对白生成中':'分镜生成中'}${queued?` · ${queued} 项排队`:''}` : queued ? `${queued} 项排队` : '准备就绪';
 }
 
 function renderControls() {
@@ -175,9 +176,9 @@ function render() {
     $('sceneSeed').value = scene?.seed || '';
     $('sceneSteps').value = scene?.steps || 20;
   }
-  $('providerLabel').textContent=provider==='demo'?'演示后端':'命令生成后端';
-  $('providerBadge').textContent=provider==='demo'?'DEMO':'LOCAL';
-  $('generationProvider').textContent=provider==='demo'?'演示模式 · 测试画面，不调用 AI 模型':'命令后端 · 本机生成';
+  $('providerLabel').textContent=localVideo ? localVideo : provider==='demo'?'演示后端':'命令生成后端';
+  $('providerBadge').textContent=localVideo ? '内置' : provider==='demo'?'DEMO':'LOCAL';
+  $('generationProvider').textContent=localVideo ? '本机直接推理 · ' + localVideo : provider==='demo'?'演示模式 · 测试画面，不调用 AI 模型':'命令后端 · 本机生成';
   for (const [id,key] of [['trimStart','trim_start'],['trimEnd','trim_end']]) if (document.activeElement!==$(id)) $(id).value=scene?.[key] ?? (key==='trim_end'?5:0);
   $('sceneMuted').checked=!!scene?.muted;
   $('player').muted=!!scene?.muted;
@@ -234,7 +235,7 @@ async function refresh() {
     const oldJobs = new Map(jobs.map(j => [j.id,j.status]));
     for (const job of fresh.jobs) {
       if (oldJobs.has(job.id) && oldJobs.get(job.id) !== job.status) {
-        if (job.status === 'complete') toast(job.kind==='export'?'整片已导出，可在任务记录中下载。':job.kind==='speech'?'对白生成完成':'分镜生成完成');
+        if (job.status === 'complete') toast(job.kind==='image'?'定帧已生成，请在素材库检查并确认':job.kind==='export'?'整片已导出，可在任务记录中下载。':job.kind==='speech'?'对白生成完成':'分镜生成完成');
         if (job.status === 'failed') toast('有任务失败，可在任务记录中查看详情。',true);
       }
     }
@@ -256,9 +257,9 @@ function renderJobs() {
   const visible = jobs.filter(j => j.project_id === project.id).slice(0,50);
   $('jobsList').innerHTML = visible.length ? visible.map(j => {
     const scene = project.scenes.find(s => s.id === j.scene_id);
-    const title = j.kind === 'export' ? '整片导出' : j.kind === 'speech' ? (project.audio_clips?.find(c=>c.id===j.scene_id)?.title || '历史对白') : scene?.title || '历史分镜';
+    const title = j.kind === 'image' ? '镜头定帧' : j.kind === 'export' ? '整片导出' : j.kind === 'speech' ? (project.audio_clips?.find(c=>c.id===j.scene_id)?.title || '历史对白') : scene?.title || '历史分镜';
     const elapsed = j.started ? Math.floor(((j.finished || Date.now()/1000)-j.started)) : 0;
-    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}</p>${j.error?`<details><summary>查看错误</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">移除</button>`:''}${j.media_id?`<a class="button" href="${j.kind==='speech'?'/audio/'+j.media_id:mediaURL(j.media_id)}?download=1">下载${j.kind==='export'?'整片':''}</a>`:''}<button class="button job-log" data-job="${j.id}">日志</button></div></div>`;
+    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}</p>${j.error?`<details><summary>查看错误</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">移除</button>`:''}${j.media_id&&j.kind!=='image'?`<a class="button" href="${j.kind==='speech'?'/audio/'+j.media_id:mediaURL(j.media_id)}?download=1">下载${j.kind==='export'?'整片':''}</a>`:''}<button class="button job-log" data-job="${j.id}">日志</button></div></div>`;
   }).join('') : '<div class="no-scenes">还没有任务。<br>生成的每个镜头都会记录在这里。</div>';
 }
 

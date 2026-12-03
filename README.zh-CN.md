@@ -73,7 +73,7 @@ ShapeMove 将故事策划、视频生成、候选选片和基础剪辑放在同�
 
 ## 统一素材管理
 
-角色、造型、场景、道具、风格、参考图、视频候选、对白和音色进入同一个素材库，支持项目与公共范围。镜头固定引用具体版本，更新角色不会改变旧镜头。上传并确认镜头定帧后，可交给支持首帧的适配器生成视频。当前不自动生成定帧，也不保证人脸一致性。参见 [素材库说明](docs/assets.md)。
+角色、造型、场景、道具、风格、参考图、视频候选、对白和音色进入同一个素材库，支持项目与公共范围。镜头固定引用具体版本，更新角色不会改变旧镜头。上传并确认镜头定帧后，可交给支持首帧的适配器生成视频。本机 Diffusers 适配器可以生成定帧，检查确认后再使用；不保证人脸一致性。参见 [素材库说明](docs/assets.md)。
 
 ## 快速开始
 
@@ -101,9 +101,21 @@ shapemove --provider demo --data-dir ~/.local/share/shapemove
 
 ## 接入模型
 
-ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模型，共用素材和剪辑流程，也允许按能力组合使用。当前已支持文本 API 与本地视频 / 语音适配器；图片、视频和语音的内置远程 API 适配尚待实现。参见 [两种工作方式与支持情况](docs/backend-modes.md)。
+ShapeMove 按两种模型使用方式设计：纯 API 调用与本机部署模型，共用素材和剪辑流程，也允许按能力组合使用。当前已接入文本 API，以及 GGUF 文本、Diffusers 图片、Wan 视频和 IndexTTS 的本机直接推理适配器；图片、视频和语音的内置远程 API 适配尚待实现。参见 [两种工作方式与支持情况](docs/backend-modes.md)。
 
-文本、视频和语音分别配置。添加文本模型供应商不会自动安装或切换视频模型。
+文本、图片、视频和语音分别配置。添加文本模型供应商不会自动安装或切换视频模型。
+
+### 本机直接推理
+
+由 ShapeMove 管理独立进程，直接导入推理库，不需要启动 ComfyUI、Ollama 或 IndexTTS 网页服务。按 [模型清单示例](examples/local-models.json) 注册本地 Python 环境与完整权重：
+
+```bash
+./run.sh --provider demo --local-models /absolute/path/to/local-models.json
+```
+
+打开「模型配置 → 本机直接推理」，按类型检查依赖、选择模型、查看日志或停止运行。模型按请求加载，受管理进程共用资源锁，完成后退出。图片生成结果进入素材库，确认后才能用作首帧。
+
+首版已通过合成推理库集成与浏览器测试，**尚未完成真实权重 GPU 验证**。不自动安装模型，也不能直接加载已有 H3 的 ComfyUI FP4 检查点；这些权重继续使用命令适配器。详见 [配置、限制与扩展说明](docs/local-runtime.md)。
 
 ### Agent / 文本模型
 
@@ -150,6 +162,7 @@ Linux 下使用相同数据目录重启时，会尝试接管仍在执行的生�
 浏览器工作区 → HTTP API → SQLite 项目与串行任务
                   │
                   ├─ Agent Harness → 模型供应商与插件工具
+                  ├─ 本机运行时 → 独立推理库进程
                   ├─ 视频适配脚本 → 已部署的生成后端
                   ├─ 语音进程 → IndexTTS / 语音适配脚本
                   └─ FFmpeg → 素材转换与整片导出
@@ -192,6 +205,7 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 | [Agent 模型](docs/agent-models.md) | 供应商、模型别名与角色绑定 |
 | [制作流程](docs/production.md) | 想法 → 审阅 → 生成 → 成片确认 → 导出 |
 | [两种工作方式](docs/backend-modes.md) | 远程 API、本地推理、能力选择与当前支持情况 |
+| [本机直接推理](docs/local-runtime.md) | 模型清单、独立进程、offload、停止与运行边界 |
 | [视频后端](docs/providers.md) | 适配脚本及生成协议 |
 | [对白音频](docs/dialogue.md) | IndexTTS 2.5 接入与音轨 |
 | [插件架构](docs/harness.md) | 生命周期、服务、工具与扩展点 |

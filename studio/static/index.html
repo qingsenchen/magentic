@@ -121,7 +121,7 @@
 <dialog id="modelsDialog" class="models-dialog">
   <div class="dialog-heading"><div><h2>模型与 Agent 配置</h2><p class="models-subtitle">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div>
   <div class="models-layout">
-    <aside class="models-sidebar"><div class="models-list-heading"><strong>模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商">+</button></div><div id="providerList"></div><p class="field-hint">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
+    <aside class="models-sidebar"><div class="models-list-heading"><strong>模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商">+</button></div><button id="openLocalModels" class="button small">本机直接推理</button><div id="providerList"></div><p class="field-hint">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
     <section class="models-content"><form id="providerForm" autocomplete="off">
       <div class="models-section-heading"><h3 id="providerHeading">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> 启用</label></div>
       <div class="provider-grid"><div class="field"><label for="providerPreset">供应商预设</label><select id="providerPreset"></select></div><div class="field"><label for="providerName">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务"></div></div>
@@ -252,11 +252,14 @@
 </dialog>
 <dialog id="assetsDialog" class="assets-dialog">
   <div class="dialog-heading"><h2>统一素材库</h2><button class="icon-button" id="closeAssets" aria-label="关闭素材库">×</button></div>
-  <div class="assets-toolbar"><input id="assetsSearch" type="search" placeholder="搜索名称、描述、标签…" aria-label="搜索素材"><select id="assetsKind" aria-label="素材分类"></select><select id="assetsScope" aria-label="素材范围"><option value="">全部范围</option><option value="project">当前项目</option><option value="library">公共素材</option></select><label><input id="assetsArchived" type="checkbox">已归档</label><button id="newAsset" class="button">新建资产</button><button id="uploadAsset" class="button primary">上传参考图</button><input id="assetImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" hidden></div>
+  <div class="assets-toolbar"><input id="assetsSearch" type="search" placeholder="搜索名称、描述、标签…" aria-label="搜索素材"><select id="assetsKind" aria-label="素材分类"></select><select id="assetsScope" aria-label="素材范围"><option value="">全部范围</option><option value="project">当前项目</option><option value="library">公共素材</option></select><label><input id="assetsArchived" type="checkbox">已归档</label><button id="newAsset" class="button">新建资产</button><button id="generateAssetImage" class="button">生成定帧</button><button id="uploadAsset" class="button primary">上传参考图</button><input id="assetImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" hidden></div>
   <div class="assets-browser"><div id="assetsGrid" class="assets-grid"></div><section id="assetDetail" class="asset-detail"><p>选择素材查看版本、来源与使用位置。</p></section></div>
   <p id="assetError" class="asset-error" role="alert"></p>
 </dialog>
 <dialog id="bindingDialog" class="binding-dialog"><div class="dialog-heading"><h2 id="bindingTitle">镜头素材</h2><button id="closeBinding" class="icon-button" aria-label="关闭镜头素材">×</button></div><form id="bindingForm"></form><p id="bindingError" class="asset-error" role="alert"></p></dialog>
+<dialog id="localModelsDialog" class="local-models-dialog"><div class="dialog-heading"><div><h2>本机模型</h2><p class="field-hint">由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。</p></div><button id="closeLocalModels" class="icon-button" aria-label="关闭本机模型">×</button></div>
+<div id="localModelList"></div><section class="local-model-runs"><h3>运行记录</h3><p class="field-hint">每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。</p><div id="localModelRuns"></div><pre id="localModelLog" hidden></pre></section><p id="localModelMessage" role="status"></p></dialog>
+<dialog id="localImageDialog" class="binding-dialog"><div class="dialog-heading"><h2>生成镜头定帧</h2><button id="closeLocalImage" class="icon-button" aria-label="关闭定帧生成">×</button></div><form id="localImageForm"><label>画面描述<textarea id="localImagePrompt" required maxlength="12000" rows="6"></textarea></label><div class="local-image-parameters"><label>种子<input id="localImageSeed" value="42" inputmode="numeric"></label><label>步数<input id="localImageSteps" type="number" min="1" max="100" value="20"></label></div><p class="field-hint">本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。</p><button type="submit" class="button primary">加入生成队列</button><p id="localImageError" role="alert"></p></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
 <script src="/candidates.js" defer></script>
@@ -268,6 +271,7 @@
 <script src="/layout-state.js" defer></script>
 <script src="/workspace-layout.js" defer></script>
 <script src="/workspaces.js" defer></script>
+<script src="/local-models.js" defer></script>
 <script src="/assets.js" defer></script>
 <script src="/chat-layout.js" defer></script>
 <script src="/chat-format.js" defer></script>

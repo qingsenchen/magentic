@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime
 from .providers import generate_command
 from .render import inspect
 
@@ -36,6 +36,7 @@ SETTINGS = {'provider': os.environ.get('STORY_PROVIDER', 'demo'),
             'tts_python': os.environ.get('STORY_TTS_PYTHON', sys.executable),
             'indextts_repo': os.environ.get('STORY_INDEXTTS_REPO', str(ROOT.parent / '.local/indextts2.5')),
             'indextts_models': os.environ.get('STORY_INDEXTTS_MODELS', str(ROOT.parent / '.local/indextts2.5/checkpoints'))}
+LOCAL_MODELS = {}
 WAKE = threading.Event()
 
 
@@ -140,6 +141,7 @@ def initialize():
         audio.initialize(con)
         editorial.initialize(con)
         assets.initialize(con)
+        local_runtime.initialize(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
             return
         identity = uid()
@@ -222,7 +224,7 @@ def state(identity=None):
         assets.attach(sys.modules[__name__], con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
-    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=SETTINGS['generator_capabilities'])
+    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=local_runtime.public_capabilities(sys.modules[__name__]), local_video=local_runtime.selected_name(sys.modules[__name__], 'video'))
 
 
 def enqueue(identity, requested, export=False, connection=None):
@@ -262,6 +264,11 @@ def enqueue(identity, requested, export=False, connection=None):
                     snapshot['prompt'] += '\n镜头语言：' + camera
                 snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**64))
                 snapshot['asset_inputs'] = assets.snapshot(sys.modules[__name__], con, identity, s['id'])
+                local_profile = local_runtime.snapshot(sys.modules[__name__], con, 'video')
+                if local_profile:
+                    if local_profile['engine'] == 'wan_i2v' and not snapshot['asset_inputs'].get('first_frame_path'):
+                        raise ValueError('所选 Wan I2V 模型需要首帧模式和已确认定帧')
+                    snapshot['local_model'] = local_profile
                 entries.append((s['id'], 'generate', snapshot))
             if wanted - {s['id'] for s in p['scenes']}:
                 raise APIError(400, '分镜不存在，请刷新页面')
@@ -277,6 +284,12 @@ def enqueue(identity, requested, export=False, connection=None):
 
 
 def alive(job):
+    with db() as con:
+        row = con.execute('SELECT * FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (job['id'],)).fetchone()
+        if row:
+            local_runtime.reconcile(sys.modules[__name__], con)
+            row = con.execute('SELECT * FROM local_runs WHERE id=?', (row['id'],)).fetchone()
+            return row['status'] in ('starting', 'running', 'stopping')
     if not job['pid']:
         return False
     try:
@@ -290,9 +303,23 @@ def run_job(job):
     path = Path(job['path'])
     logpath = DATA / 'jobs' / f'{job["id"]}.log'
     snapshot = json.loads(job['snapshot'])
+    managed = isinstance(snapshot, dict) and bool(snapshot.get('local_model'))
+    if managed and not job['started']:
+        with db() as con:
+            prior = con.execute('SELECT created,pid FROM local_runs WHERE job_id=? LIMIT 1', (job['id'],)).fetchone()
+        if prior:
+            job = dict(job, started=prior['created'], pid=prior['pid'])
     process = None
     if not job['started']:
-        if job['kind'] == 'generate':
+        if managed:
+            request = dict(snapshot, output=str(path))
+            request['first_frame_path'] = snapshot.get('asset_inputs', {}).get('first_frame_path')
+            identity, process = local_runtime.start(sys.modules[__name__], snapshot['local_model'], request, job_id=job['id'])
+            with db() as con:
+                con.execute("UPDATE jobs SET pid=?,started=?,status=CASE WHEN status='cancelled' THEN status ELSE 'running' END WHERE id=?", (process.pid, time.time(), job['id']))
+            logpath.write_text('本机直接推理，模型：' + snapshot['local_model']['name'] + '\n运行日志：/api/local-models/runs/' + identity + '/log\n')
+            local_runtime.wait(sys.modules[__name__], identity, process, snapshot['local_model']['timeout'])
+        elif job['kind'] == 'generate':
             args = generate_command(SETTINGS, snapshot, path)
         elif job['kind'] == 'speech':
             args = audio.command(sys.modules[__name__], snapshot, path)
@@ -300,20 +327,34 @@ def run_job(job):
             listing = DATA / 'jobs' / f'{job["id"]}.json'
             listing.write_text(json.dumps(snapshot, ensure_ascii=False))
             args = [sys.executable, str(ROOT / 'render.py'), str(listing), str(path)]
-        with logpath.open('ab', buffering=0) as logfile:
-            process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=logfile,
-                                       stderr=subprocess.STDOUT, start_new_session=True)
-        with db() as con:
-            con.execute("UPDATE jobs SET pid=?,started=?,status='running' WHERE id=?", (process.pid, time.time(), job['id']))
-        code = process.wait()
-        if code != 0:
-            raise RuntimeError(logpath.read_text(errors='replace')[-5000:] or f'任务退出码 {code}')
+        if not managed:
+            with logpath.open('ab', buffering=0) as logfile:
+                process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=logfile,
+                                           stderr=subprocess.STDOUT, start_new_session=True)
+            with db() as con:
+                con.execute("UPDATE jobs SET pid=?,started=?,status='running' WHERE id=?", (process.pid, time.time(), job['id']))
+            code = process.wait()
+            if code != 0:
+                raise RuntimeError(logpath.read_text(errors='replace')[-5000:] or f'任务退出码 {code}')
     else:
         # 服务重启后继续等待独立运行的子进程，避免重复提交 GPU 任务。
         while alive(job):
             time.sleep(2)
+        if managed:
+            with db() as con:
+                local_runtime.reconcile(sys.modules[__name__], con)
+                run = con.execute('SELECT status FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (job['id'],)).fetchone()
+            if not run or run['status'] not in ('complete', 'cancelled'):
+                raise ValueError('本地推理恢复失败，请查看模型运行记录')
+    with db() as con:
+        current_job = con.execute('SELECT status FROM jobs WHERE id=?', (job['id'],)).fetchone()
+        if current_job['status'] == 'cancelled':
+            return
     if not path.is_file():
         raise RuntimeError('任务进程已退出，未找到成品；请查看日志并重试')
+    if job['kind'] == 'image':
+        assets.complete_image(sys.modules[__name__], job, snapshot, path)
+        return
     probe = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_format', '-of', 'json', str(path)]))
     duration = float(probe['format']['duration'])
     if job['kind'] == 'speech':
@@ -361,7 +402,7 @@ def worker():
                     run_job(job)
                 except Exception as exc:
                     with db() as con:
-                        con.execute("UPDATE jobs SET status='failed',finished=?,error=? WHERE id=?", (time.time(), str(exc)[-6000:], job['id']))
+                        con.execute("UPDATE jobs SET status='failed',finished=?,error=? WHERE id=? AND status!='cancelled'", (time.time(), str(exc)[-6000:], job['id']))
             else:
                 WAKE.wait(2)
                 WAKE.clear()
@@ -447,6 +488,8 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
+        if method == 'GET' and local_runtime.dispatch(self, sys.modules[__name__], method, path):
+            return
         if method == 'GET' or (method == 'POST' and path.endswith('/asset-upload')):
             if assets.dispatch(self, sys.modules[__name__], method, path):
                 return
@@ -463,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(state(query.get('project', [None])[0]))
             if path == '/api/voices':
                 with db() as con:
-                    return self.json_response({'voices':[dict(r) for r in con.execute('SELECT id,name,duration FROM voices')], 'speech':audio.status(sys.modules[__name__])})
+                    return self.json_response({'voices':[dict(r) for r in con.execute('SELECT id,name,duration FROM voices')], 'speech':audio.status(sys.modules[__name__], con)})
             audio_match = re.fullmatch(r'/(audio|voices)/([a-f0-9]{32})', path)
             if audio_match:
                 with db() as con:
@@ -489,8 +532,11 @@ class Handler(BaseHTTPRequestHandler):
             match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/log', path)
             if match:
                 log = DATA / 'jobs' / f'{match[1]}.log'
-                return self.json_response({'text': log.read_text(errors='replace')[-12000:] if log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js'}
+                with db() as con:
+                    row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
+                managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
+                return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
+            static = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -500,6 +546,11 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        if local_runtime.dispatch(self, sys.modules[__name__], method, path, body):
+            return
+        image_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/images/generate', path)
+        if method == 'POST' and image_match:
+            return self.json_response({'job_ids': [local_runtime.enqueue_image(sys.modules[__name__], image_match[1], body)]}, 202)
         if assets.dispatch(self, sys.modules[__name__], method, path, body):
             return
         candidate_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/scenes/([a-zA-Z0-9-]{1,64})/adopt', path)
@@ -686,7 +737,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global DATA
+    global DATA, LOCAL_MODELS
     parser = argparse.ArgumentParser(description='ShapeMove / 叙幕：视频生成与剪辑工作台')
     parser.add_argument('--host', default='127.0.0.1', help='监听地址；局域网使用 0.0.0.0 或本机局域网 IP')
     parser.add_argument('--port', type=int, default=8189)
@@ -695,12 +746,14 @@ def main():
     parser.add_argument('--generator-script', default=SETTINGS['generator_script'])
     parser.add_argument('--generator-capabilities', default=os.environ.get('STORY_GENERATOR_CAPABILITIES', ''), help='适配器实际支持的能力，首帧为 first_frame；需支持 --first-frame 参数')
     parser.add_argument('--demo-video', default=SETTINGS['demo_video'], help='可选：将本地示例视频复制到初始项目')
+    parser.add_argument('--local-models', default=os.environ.get('STORY_LOCAL_MODELS', ''), help='管理员本地模型清单 JSON；独立进程直接推理')
     parser.add_argument('--agent-profile', help='可信插件组合 JSON 路径；修改后重启生效')
     parser.add_argument('--tts-python', default=SETTINGS['tts_python'])
     parser.add_argument('--tts-script', default=SETTINGS['tts_script'], help='可执行语音适配器')
     parser.add_argument('--indextts-repo', default=SETTINGS['indextts_repo'])
     parser.add_argument('--indextts-models', default=SETTINGS['indextts_models'])
     args = parser.parse_args()
+    LOCAL_MODELS = local_runtime.load_manifest(args.local_models)
     for key in ('tts_python', 'tts_script', 'indextts_repo', 'indextts_models'):
         value = getattr(args, key)
         SETTINGS[key] = str(Path(value).expanduser().resolve()) if value else ''

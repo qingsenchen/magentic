@@ -52,7 +52,9 @@ def view(con, app, identity):
 def job_view(con, identity):
     jobs = [dict(r) for r in con.execute('SELECT id,scene_id,kind,status,media_id,created FROM jobs WHERE project_id=? ORDER BY created DESC LIMIT 50', (identity,))]
     for job in jobs:
-        if job['media_id']:
+        if job['media_id'] and job['kind'] == 'image':
+            job['asset_id'] = job['media_id']
+        elif job['media_id']:
             job['download_url'] = ('/audio/' if job['kind'] == 'speech' else '/media/') + job['media_id'] + '?download=1'
     return {'jobs': jobs}
 

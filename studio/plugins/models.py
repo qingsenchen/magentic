@@ -2,7 +2,7 @@
 import json
 from .. import model_config
 NAME = 'compatible-models'
-DESCRIPTION = '供应商配置、角色选模与 Chat Completions 适配'
+DESCRIPTION = '文本 API 与本机 GGUF 推理、角色模型选择'
 REQUIRES = ()
 
 def resolve(con, role):
@@ -23,9 +23,16 @@ class Models:
         self.app = app
 
     def resolve(self, con, role):
+        from .. import local_runtime
+        profile = local_runtime.selection(self.app, con, 'text')
+        if profile:
+            return {'local_profile': profile}, {'model_name': profile['id'], 'max_output_tokens': profile['options'].get('max_tokens', 4096)}, profile['name'] + ' / 本机直接推理'
         return resolve(con, role)
 
     def request(self, row, model, messages, tools):
+        if 'local_profile' in row:
+            from .. import local_runtime
+            return local_runtime.request_text(self.app, row['local_profile'], messages, tools, model['max_output_tokens'])
         return model_config.remote(self.app.DATA, row, '/chat/completions', {
             'model': model['model_name'], 'messages': messages, 'tools': tools,
             'tool_choice': 'auto', 'stream': False, 'max_tokens': model['max_output_tokens'],

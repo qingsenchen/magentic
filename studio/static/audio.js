@@ -51,6 +51,7 @@
     $('dialogueTab').classList.toggle('selected',mode==='audio');
     $('speechStatus').textContent=speech?.provider==='demo'?'演示测试音':speech?.ready?'已配置':'尚未部署';
     $('speechStatus').title=speech?.message||'';
+    document.querySelector('.speech-heading strong').textContent=speech?.provider==='local' ? speech.name : 'IndexTTS 2.5';
     const c=clip();
     $('dialogueFields').hidden=!c;$('dialogueEmpty').hidden=!!c;
     if(!c)return;

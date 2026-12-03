@@ -19,7 +19,7 @@ def execute(app, identity, name, args):
         p = app.project(con, identity)
         if name == 'get_dialogue':
             audio.public_state(con, p)
-            return dict(audio_clips=p['audio_clips'], revision=p['revision'], speech=audio.status(app),
+            return dict(audio_clips=p['audio_clips'], revision=p['revision'], speech=audio.status(app, con),
                         voices=[dict(r) for r in con.execute('SELECT id,name,duration FROM voices')])
         if name == 'generate_dialogue':
             return dict(job_ids=audio.enqueue(app, con, identity, args['revision'], args['clip_ids']), status='queued')

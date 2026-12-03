@@ -91,7 +91,7 @@ def enqueue(app, con, identity, revision, clip_ids):
         raise app.APIError(409, '项目已更新，请刷新')
     if not isinstance(clip_ids, list) or not clip_ids or any(not isinstance(cid, str) for cid in clip_ids) or set(clip_ids) - {c['id'] for c in p['audio_clips']}:
         raise ValueError('请选择当前项目的对白')
-    ready = status(app)
+    ready = status(app, con)
     if not ready['ready']:
         raise ValueError(ready['message'])
     ids = []
@@ -107,6 +107,10 @@ def enqueue(app, con, identity, revision, clip_ids):
             continue
         jid = app.uid()
         snapshot = dict(clip, voice_path=voice['path'])
+        from . import local_runtime
+        profile = local_runtime.snapshot(app, con, 'speech')
+        if profile:
+            snapshot['local_model'] = profile
         con.execute('INSERT INTO jobs(id,project_id,scene_id,kind,status,snapshot,path,created) VALUES(?,?,?,?,?,?,?,?)',
                     (jid, identity, clip['id'], 'speech', 'queued', json.dumps(snapshot, ensure_ascii=False),
                      str(app.DATA / 'audio' / f'{jid}.wav'), time.time()))
@@ -115,7 +119,16 @@ def enqueue(app, con, identity, revision, clip_ids):
     return ids
 
 
-def status(app):
+def status(app, connection=None):
+    from . import local_runtime
+    import contextlib
+    if hasattr(app, 'LOCAL_MODELS'):
+        with (contextlib.nullcontext(connection) if connection is not None else app.db()) as con:
+            row = con.execute("SELECT model_id FROM local_bindings WHERE kind='speech'").fetchone()
+            if row:
+                profile = app.LOCAL_MODELS.get(row['model_id'])
+                ready, message = local_runtime.configured(profile) if profile else (False, '已选择的本地语音模型未注册')
+                return dict(provider='local', ready=ready, message=message, name=profile['name'] if profile else row['model_id'])
     settings = app.SETTINGS
     if settings['tts_provider'] == 'demo':
         return dict(provider='demo', ready=True, message='演示音频（测试音，不是语音）')

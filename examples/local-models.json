@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "local-agent",
+      "name": "本机 GGUF Agent",
+      "engine": "llama_cpp",
+      "python": "/absolute/path/to/text-env/bin/python",
+      "model_path": "/absolute/path/to/tool-capable-model.gguf",
+      "timeout": 600,
+      "options": { "context_size": 16384, "gpu_layers": 0, "max_tokens": 2048 }
+    },
+    {
+      "id": "local-image",
+      "name": "本机 Diffusers 图片",
+      "engine": "diffusers_image",
+      "python": "/absolute/path/to/image-env/bin/python",
+      "model_path": "/absolute/path/to/diffusers-image-directory",
+      "options": { "dtype": "float16", "offload": true, "width": 768, "height": 512 }
+    },
+    {
+      "id": "local-wan-t2v",
+      "name": "Wan 2.1 文生视频",
+      "engine": "wan_video",
+      "python": "/absolute/path/to/video-env/bin/python",
+      "model_path": "/absolute/path/to/Wan2.1-T2V-1.3B-Diffusers",
+      "timeout": 7200,
+      "options": { "dtype": "bfloat16", "offload": true, "width": 832, "height": 480, "guidance_scale": 5.0 }
+    },
+    {
+      "id": "local-wan-i2v",
+      "name": "Wan 2.1 图生视频",
+      "engine": "wan_i2v",
+      "python": "/absolute/path/to/video-env/bin/python",
+      "model_path": "/absolute/path/to/Wan2.1-I2V-Diffusers",
+      "timeout": 7200,
+      "options": { "dtype": "bfloat16", "offload": true, "width": 832, "height": 480, "guidance_scale": 5.0 }
+    },
+    {
+      "id": "local-speech",
+      "name": "IndexTTS 2.5 直接推理",
+      "engine": "indextts25",
+      "python": "/absolute/path/to/tts-env/bin/python",
+      "repo_path": "/absolute/path/to/index-tts",
+      "model_path": "/absolute/path/to/index-tts/checkpoints",
+      "options": { "dtype": "bfloat16" }
+    }
+  ]
+}

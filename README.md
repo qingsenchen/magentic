@@ -73,7 +73,7 @@ Each workspace remembers its panel sizes, order, visibility, library tab, and AI
 
 ## Unified assets
 
-Manage characters, looks, locations, props, styles, reference images, video takes, dialogue, and voices in one library. Assets can belong to a project or a shared library. Shots pin explicit versions; editing a character keeps earlier shots unchanged. Upload and confirm a shot frame before using a capable first-frame adapter. The current release does not generate storyboard images or enforce face identity automatically. See [asset library](docs/assets.md).
+Manage characters, looks, locations, props, styles, reference images, video takes, dialogue, and voices in one library. Assets can belong to a project or a shared library. Shots pin explicit versions; editing a character keeps earlier shots unchanged. Upload and confirm a shot frame before using a capable first-frame adapter. The local Diffusers adapter can generate frames for review; face identity is not enforced automatically. See [asset library](docs/assets.md).
 
 ## Quick start
 
@@ -101,9 +101,21 @@ For trusted LAN access, start with `./run.sh --provider demo --host 0.0.0.0`, th
 
 ## Connect your models
 
-ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and local video/speech adapters are available today; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
+ShapeMove is designed for two model execution modes: remote APIs and locally deployed models, with shared assets and editing workflows. Text APIs and managed direct-inference adapters for GGUF, Diffusers images, Wan video, and IndexTTS are available; built-in remote image, video, and speech adapters are planned. See [backend modes and current support](docs/backend-modes.md).
 
-Text, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
+Text, images, video, and speech use separate configurations. Adding a text-model provider does not install or switch the video model.
+
+### Direct local inference
+
+ShapeMove can own inference subprocesses and import model libraries directly, without starting ComfyUI, Ollama, or an IndexTTS web server. Register local Python environments and complete weights in [a model manifest](examples/local-models.json):
+
+```bash
+./run.sh --provider demo --local-models /absolute/path/to/local-models.json
+```
+
+Open **模型配置 → 本机直接推理** to check dependencies, select models by type, inspect logs, or stop a run. Models load per request; managed workers share a resource lock and exit after inference. Generated images enter the asset library unconfirmed.
+
+This first release has synthetic integration/browser coverage, **not real-weight GPU validation**. It does not install models or load existing H3 ComfyUI FP4 checkpoints directly. Keep the command adapter for those checkpoints. See [local runtime setup, limits, and extension guide](docs/local-runtime.md).
 
 ### Agent / text model
 
@@ -150,6 +162,7 @@ On Linux, restarting with the same data directory attempts to reconnect to runni
 Browser workspaces → HTTP API → SQLite projects + serial jobs
                          │
                          ├─ Agent harness → model provider + plugin tools
+                         ├─ Local runtime → isolated model-library workers
                          ├─ Video adapter → deployed generator
                          ├─ Speech worker → IndexTTS / speech adapter
                          └─ FFmpeg → media conversion + final export
@@ -192,6 +205,7 @@ To regenerate the screenshots with an isolated demo project, use the same enviro
 | [Agent models](docs/agent-models.md) | Providers, model aliases, and role bindings |
 | [Production](docs/production.md) | Idea → review → generation → final confirmation → export |
 | [Backend modes](docs/backend-modes.md) | Remote APIs, local inference, capability routing, and current support |
+| [Direct local inference](docs/local-runtime.md) | Model manifests, isolated workers, offload, cancellation, and limits |
 | [Video backends](docs/providers.md) | Command adapter and generation contract |
 | [Dialogue](docs/dialogue.md) | IndexTTS 2.5 setup and audio tracks |
 | [Harness](docs/harness.md) | Plugin lifecycle, services, tools, and extension points |
