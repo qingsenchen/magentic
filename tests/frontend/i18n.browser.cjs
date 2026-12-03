@@ -44,13 +44,14 @@ const root = path.resolve(__dirname, "../..");
         : {}),
     });
     const page = await browser.newPage({
-        locale: "zh-CN",
+        locale: "en-US",
         viewport: { width: 1600, height: 1050 },
       }),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base);
     await page.waitForSelector(".scene-item", { state: "attached" });
+    assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
     assert.equal(await page.locator(".top-actions > button").count(), 2);
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.focus("#headerMore > summary");
@@ -165,7 +166,7 @@ const root = path.resolve(__dirname, "../..");
     });
     const detected = await browser.newPage({ locale: "en-US" });
     await detected.goto(base);
-    assert.equal(await detected.locator("html").getAttribute("lang"), "en");
+    assert.equal(await detected.locator("html").getAttribute("lang"), "zh-CN");
     assert.deepEqual(errors, []);
     console.log("i18n browser checks passed");
   } finally {

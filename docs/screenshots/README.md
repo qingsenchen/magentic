@@ -1,6 +1,6 @@
 # Screenshots / 截图
 
-Captured from the application using a temporary demo project. The four workspace images use the Chinese UI at 1680 × 1050; the Linux desktop image uses English at 1500 × 960.
+Captured from the application using a temporary demo project. The four workspace images use the Chinese UI at 1680 × 1050; the Linux desktop image also uses the Chinese default at 1500 × 960.
 
 | File | View |
 | --- | --- |

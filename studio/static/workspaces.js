@@ -27,7 +27,7 @@
   el("storyStructure").innerHTML = Object.entries(storyFields)
     .map(
       ([key, label]) =>
-        `<label class="story-field ${key === "summary" ? "story-summary" : ""}"><span>${label}</span><textarea data-story-field="${key}" maxlength="2000" placeholder="${label}…"></textarea></label>`,
+        `<label class="story-field ${key === "summary" ? "story-summary" : ""}" data-story-kind="${key}"><span>${label}</span><textarea data-story-field="${key}" maxlength="2000" placeholder="${label}…"></textarea></label>`,
     )
     .join("");
   el("storyStructure").oninput = (event) => {
@@ -129,9 +129,11 @@
     el("generationTitle").textContent = shot
       ? window.StudioI18n.t("{0} · 候选选片", [shot.title])
       : window.StudioI18n.t("先创建一个镜头");
-    el("toggleCutShot").textContent = project.timeline_order.includes(selected)
-      ? window.StudioI18n.t("移出剪辑")
-      : window.StudioI18n.t("加入剪辑");
+    const inCut = project.timeline_order.includes(selected);
+    const cutLabel = window.StudioI18n.t(inCut ? "移出剪辑" : "加入剪辑");
+    el("toggleCutShot").title = cutLabel;
+    el("toggleCutShot").setAttribute("aria-label", cutLabel);
+    el("toggleCutShot").querySelector("use").setAttribute("href", inCut ? "#i-unlink" : "#i-plus");
     el("toggleCutShot").disabled = !shot || bridge.isLocked();
     el("sourceAdopt").disabled = bridge.isLocked() || !source;
     for (const [key] of Object.entries(storyFields)) {

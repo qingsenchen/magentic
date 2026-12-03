@@ -3,8 +3,6 @@
 /** UI-only localization. Project text, model output and plugin data stay verbatim. */
 window.StudioI18n = (() => {
   const storageKey = "magentic.locale";
-  const normalize = (value) =>
-    /^zh(?:-|$)/i.test(value || "") ? "zh-CN" : "en";
   let locale;
   try {
     locale = localStorage.getItem(storageKey);
@@ -14,7 +12,7 @@ window.StudioI18n = (() => {
   locale =
     locale === "en" || locale === "zh-CN"
       ? locale
-      : normalize(navigator.language);
+      : "zh-CN";
   const escape = (value) =>
     String(value).replace(
       /[&<>"']/g,

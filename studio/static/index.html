@@ -4,7 +4,7 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link rel="stylesheet" href="/style.css">
+  <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workspace-theme.css">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -24,6 +24,11 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
   <symbol id="i-script" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 13 13M8 16 21 3"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/></symbol>
+  <symbol id="i-assets" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9 6H4v12h5m6-12h5v12h-5M12 3v18"/></symbol>
 </defs></svg>
 <header class="topbar">
   <a class="brand" href="/" aria-label="magentic 首页" data-i18n-aria-label="magentic 首页"><img class="brand-icon" src="/logo.png" width="40" height="40" alt=""></a>
@@ -50,10 +55,14 @@
 </header>
 <div class="workspace-bar">
   <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区" data-i18n-aria-label="制作工作区">
-    <button data-workspace="create" data-i18n="创作">创作</button><button data-workspace="generate" data-i18n="生成">生成</button><button data-workspace="edit" data-i18n="剪辑">剪辑</button><button data-workspace="sound" data-i18n="声音">声音</button>
+    <button data-workspace="create"><svg aria-hidden="true"><use href="#i-script"/></svg><span data-i18n="创作">创作</span></button>
+    <button data-workspace="generate"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="生成">生成</span></button>
+    <button data-workspace="edit"><svg aria-hidden="true"><use href="#i-cut"/></svg><span data-i18n="剪辑">剪辑</span></button>
+    <button data-workspace="sound"><svg aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="声音">声音</span></button>
   </nav>
   <span id="workspaceDescription" class="workspace-description"></span>
-  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板" data-i18n-aria-label="右侧面板"><button data-dock-tab="chat" data-i18n="AI 助手">AI 助手</button><button data-dock-tab="inspector" data-i18n="☷ 属性">☷ 属性</button></div>
+  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板" data-i18n-aria-label="右侧面板"><button data-dock-tab="chat" title="AI 助手" aria-label="AI 助手" data-i18n-title="AI 助手" data-i18n-aria-label="AI 助手"><svg aria-hidden="true"><use href="#i-chat"/></svg></button>
+<button data-dock-tab="inspector" title="分镜设置" aria-label="分镜设置" data-i18n-title="分镜设置" data-i18n-aria-label="分镜设置"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></div>
   <button id="toggleChat" class="icon-button chat-panel-toggle" aria-expanded="true" aria-controls="aiPanel" aria-label="显示或隐藏 AI 助手" title="显示或隐藏 AI 助手" data-i18n-aria-label="显示或隐藏 AI 助手" data-i18n-title="显示或隐藏 AI 助手"><svg><use href="#i-chat"/></svg></button>
 </div>
 <div class="workspace">
@@ -66,9 +75,17 @@
   <aside class="library">
     <div class="panel-title"><h2><span data-i18n="项目资源">项目资源</span> <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
     <div class="project-caption"><span class="tiny-label" data-i18n="当前项目">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80" data-i18n-aria-label="项目名称"></div>
-    <div class="resource-tabs"><button id="storyLibraryTab" data-i18n="故事">故事</button><button id="mediaLibraryTab" data-i18n="视频">视频</button><button id="assetLibraryTab" data-i18n="资产">资产</button></div><div class="library-tabs"><span id="libraryHint" data-i18n="故事镜头">故事镜头</span><span id="readyCount" data-i18n="0 已完成">0 已完成</span></div>
+    <div class="resource-browser">
+      <nav class="resource-tabs" aria-label="项目资源" data-i18n-aria-label="项目资源">
+        <button id="storyLibraryTab" title="故事" aria-label="故事" data-i18n-title="故事" data-i18n-aria-label="故事"><svg aria-hidden="true"><use href="#i-script"/></svg></button>
+        <button id="mediaLibraryTab" title="视频" aria-label="视频" data-i18n-title="视频" data-i18n-aria-label="视频"><svg aria-hidden="true"><use href="#i-film"/></svg></button>
+        <button id="assetLibraryTab" title="资产" aria-label="资产" data-i18n-title="资产" data-i18n-aria-label="资产"><svg aria-hidden="true"><use href="#i-assets"/></svg></button>
+      </nav>
+      <div class="resource-content"><div class="library-tabs"><span id="libraryHint" data-i18n="故事镜头">故事镜头</span><span id="readyCount" data-i18n="0 已完成">0 已完成</span></div>
     <div id="sceneList" class="scene-list"></div><div id="mediaLibrary" class="media-library" hidden><label class="sr-only" for="mediaSearch" data-i18n="搜索素材">搜索素材</label><input id="mediaSearch" placeholder="搜索镜头或生成描述…" data-i18n-placeholder="搜索镜头或生成描述…"><label class="resource-filter"><input id="onlyAdopted" type="checkbox"> <span data-i18n="只看已采用">只看已采用</span></label><div id="mediaLibraryItems"></div></div>
     <div id="assetLibrary" class="asset-library" hidden></div>
+      </div>
+    </div>
     <div class="library-bottom"><button id="importScript" class="button subtle"><svg><use href="#i-script"/></svg><span data-i18n="从文本添加分镜">从文本添加分镜</span></button><button id="uploadVideo" class="button subtle" data-i18n="导入视频素材">导入视频素材</button><input id="uploadInput" type="file" accept="video/*" hidden></div>
   </aside>
   <main class="editor">
@@ -90,14 +107,14 @@
       <div class="preview-footer"><span class="scene-caption" id="previewCaption" data-i18n="选择镜头以查看预览。">选择镜头以查看预览。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg><span data-i18n="下载此镜">下载此镜</span></a></div>
     </section>
     <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0" data-i18n-aria-label="调整时间线高度"></div>
-      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="button small" data-i18n="移出剪辑">移出剪辑</button><button id="addDialogue" class="button small" data-i18n="＋ 对白">＋ 对白</button><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg><span data-i18n="顺序预览">顺序预览</span></button><button id="generateAll" class="button primary small"><svg><use href="#i-film"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
+      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="icon-button timeline-tool" title="移出剪辑" aria-label="移出剪辑"><svg aria-hidden="true"><use href="#i-unlink"/></svg></button><button id="addDialogue" class="icon-button timeline-tool audio-tool" title="＋ 对白" aria-label="＋ 对白" data-i18n-title="＋ 对白" data-i18n-aria-label="＋ 对白"><svg aria-hidden="true"><use href="#i-mic"/></svg></button><button id="playSequence" class="icon-button timeline-tool play-tool" title="顺序预览" aria-label="顺序预览" data-i18n-title="顺序预览" data-i18n-aria-label="顺序预览"><svg aria-hidden="true"><use href="#i-play"/></svg></button><button id="generateAll" class="button primary small"><svg><use href="#i-film"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
       <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
       <div class="timeline-foot"><span><i class="green-dot"></i><span data-i18n="本机渲染 · 单任务队列">本机渲染 · 单任务队列</span></span><span id="queueSummary" data-i18n="准备就绪">准备就绪</span></div>
     </section>
   </main>
   <aside class="inspector">
     <div class="panel-title"><h2 id="inspectorTitle" data-i18n="分镜设置">分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
-    <div class="inspector-tabs"><button id="videoTab" class="selected" data-i18n="画面">画面</button><button id="dialogueTab" data-i18n="对白 / 音频">对白 / 音频</button></div><div class="inspector-body" id="inspectorBody">
+    <div class="inspector-tabs"><button id="videoTab" class="selected"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="画面">画面</span></button><button id="dialogueTab"><svg aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="对白 / 音频">对白 / 音频</span></button></div><div class="inspector-body" id="inspectorBody">
       <div class="field"><label for="sceneTitle" data-i18n="分镜名称">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名" data-i18n-placeholder="为这一幕命名"></div>
       <div class="field prompt-field"><div class="label-row"><label for="scenePrompt" data-i18n="画面与声音描述">画面与声音描述</label><span id="promptCount" data-i18n="0 字">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？" data-i18n-placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint" data-i18n="建议包含：主体、场景、动作、运镜、光线与声音。">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
       <div class="trim-settings"><div class="label-row"><label data-i18n="片段裁切">片段裁切</label><span id="sourceDuration" data-i18n="原片 5 秒">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart" data-i18n="入点（秒）">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd" data-i18n="出点（秒）">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> <span data-i18n="静音此片段">静音此片段</span></label></div><div class="settings-row"><div class="fixed-setting"><span data-i18n="镜头时长">镜头时长</span><strong id="clipDuration">5 <small><span data-i18n="秒">秒</span></small></strong></div><div class="fixed-setting"><span data-i18n="画面比例">画面比例</span><strong>16:9 <small><span data-i18n="近似">近似</span></small></strong></div></div>
