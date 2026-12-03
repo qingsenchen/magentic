@@ -32,10 +32,10 @@ A shot can have many generated takes. Comparing them does not change your edit. 
 
 | Workspace | What you do |
 | --- | --- |
-| **01 Create / 创作** | Write the premise, hook, foreshadowing, twist, and payoff. Organize shots by scene or chapter and define each shot's purpose and camera language. |
-| **02 Generate / 生成** | Generate more takes for a shot, compare any two in A/B players, inspect their prompts and seeds, and adopt a version. |
-| **03 Edit / 剪辑** | Browse and search footage, preview source takes, arrange the cut, trim clips, mute source audio, and export. |
-| **04 Sound / 声音** | Add dialogue or narration, choose reference voices, inspect waveforms, and adjust timing, trims, volume, and mute. |
+| **Create / 创作** | Write the premise, hook, foreshadowing, twist, and payoff. Organize shots by scene or chapter and define each shot's purpose and camera language. |
+| **Generate / 生成** | Generate more takes for a shot, compare any two in A/B players, inspect their prompts and seeds, and adopt a version. |
+| **Edit / 剪辑** | Browse and search footage, preview source takes, arrange the cut, trim clips, mute source audio, and export. |
+| **Sound / 声音** | Add dialogue or narration, choose reference voices, inspect waveforms, and adjust timing, trims, volume, and mute. |
 
 Each workspace remembers its panel sizes, order, visibility, library tab, and AI/property tab. Drag dividers to resize, drag panel headings to exchange positions, or use the layout settings. AI and properties can share a tab group or appear as separate panels. Layouts persist in the same browser and origin across reloads and server restarts.
 
