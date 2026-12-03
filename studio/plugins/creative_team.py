@@ -13,6 +13,28 @@ class CreativeTeam:
         self.agents = {a.id: a for a in agents}
         self.styles = {a.id: a for a in styles}
 
+    def catalog(self):
+        return {kind: [dict(id=a.id, name=a.name, description=a.description) for a in items.values()]
+                for kind, items in (('agents', self.agents), ('styles', self.styles))}
+
+    def mentions(self, text):
+        """Only explicit, standalone @names select specialists; prose stays data."""
+        agents, styles = [], []
+        aliases = {a.id: (kind, a.id) for kind, items in (('agent', self.agents), ('style', self.styles)) for a in items.values()}
+        aliases.update({a.name: (kind, a.id) for kind, items in (('agent', self.agents), ('style', self.styles)) for a in items.values()})
+        for token in re.findall(r'(?<!\S)@([^\s@，。！？、：；,!?;:]+)', text):
+            selected = aliases.get(token)
+            if selected:
+                kind, identity = selected
+                values = agents if kind == 'agent' else styles
+                if identity not in values:
+                    values.append(identity)
+        if len(agents) > 1:
+            raise ValueError('每条消息请选择一个专业智能体，其他专长可由它交接')
+        if len(styles) > 2:
+            raise ValueError('每条消息最多选择两个风格顾问')
+        return (agents[0] if agents else None), styles
+
     def prompt(self, agent_id, styles=(), task=''):
         agent = self.agents[agent_id]
         parts = [f'当前智能体：{agent.name}。' + agent.instructions]
@@ -55,7 +77,7 @@ def setup(ctx):
     ctx.provide('creative_team', team)
     ctx.prompt('creative-team-routing',
                '用户不选择工作模式，由你按意图、项目和元素引用选择专业与风格智能体。'
-               '不要让用户理解或选择内部角色。专业目录：' +
+               '用户可以用 @ 指定本轮专业或风格；未指定时自动分工，不要求用户选择内部角色。专业目录：' +
                str([dict(id=a.id, name=a.name, description=a.description) for a in team.agents.values()]) +
                '\n风格目录：' + str([dict(id=a.id, name=a.name, description=a.description) for a in team.styles.values()]) +
                '\n日漫、国漫、好莱坞、港剧等具体风格请求，应在 handoff_agent 的 styles 中选择对应顾问。'

@@ -147,3 +147,12 @@ body.chat-home .chat-composer { padding-bottom: 24px; }
   body.chat-home .chat-workspace-links { gap: 12px; }
 }
 .chat-workspace-links .text-link { border: 0; background: none; padding: 4px 0; }
+/* Mentions stay beside the composer and never cover the whole workspace. */
+#chatForm { position: relative; }
+.agent-mention-hint { color: #aaa0bc; font-size: 10px; padding: 0 3px 7px; }
+.agent-mention-menu { position: absolute; z-index: 45; left: 0; bottom: calc(100% + 8px); width: min(440px,100%); max-height: min(340px,45dvh); overflow-y: auto; padding: 6px; background: #29272f; border: 1px solid #5c506e; border-radius: 10px; box-shadow: 0 12px 40px #0006; }
+.agent-mention-menu button { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; text-align: left; width: 100%; padding: 10px 12px; background: transparent; border: 0; border-radius: 6px; }
+.agent-mention-menu button[aria-selected="true"],.agent-mention-menu button:hover { background: #40334f; }
+.agent-mention-menu strong { font-size: 12px; color: #ded0f2; }
+.agent-mention-menu small { color: #b4a9c2; font-size: 10px; }
+.agent-mention-menu span { grid-column: 1/-1; font-size: 11px; color: #a9a4b3; line-height: 1.6; }

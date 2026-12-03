@@ -542,6 +542,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(HARNESS.service('production').state(production_match[1]))
             if path == '/api/agent/plugins':
                 return self.json_response({'plugins': HARNESS.inventory()})
+            if path == '/api/agent/catalog':
+                if 'creative_team' in HARNESS.services:
+                    return self.json_response(HARNESS.service('creative_team').catalog())
+                from .agents import ROLES
+                return self.json_response({'agents': ROLES, 'styles': []})
             if path == '/api/health':
                 return self.json_response({'ok': True, 'provider': SETTINGS['provider'], 'mode': 'local'})
             match = re.fullmatch(r'/media/([a-f0-9]{32})(/thumb)?', path)
@@ -558,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')

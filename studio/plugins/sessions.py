@@ -19,6 +19,8 @@ def initialize(con):
     ''')
     if 'references_json' not in {row[1] for row in con.execute('PRAGMA table_info(chat_runs)')}:
         con.execute("ALTER TABLE chat_runs ADD COLUMN references_json TEXT NOT NULL DEFAULT '[]'")
+    if 'styles_json' not in {row[1] for row in con.execute('PRAGMA table_info(chat_runs)')}:
+        con.execute("ALTER TABLE chat_runs ADD COLUMN styles_json TEXT NOT NULL DEFAULT '[]'")
 
 
 def recover(app):
@@ -61,10 +63,11 @@ class Sessions:
     def active(self, con, identity):
         return con.execute("SELECT 1 FROM chat_runs WHERE project_id=? AND status='running'", (identity,)).fetchone()
 
-    def create(self, con, identity, text, role, selected, label, references=None):
+    def create(self, con, identity, text, role, selected, label, references=None, styles=None):
         run_id = self.app.uid()
         con.execute('INSERT INTO chat_runs(id,project_id,status,user_text,agent_role,selected_scene,model_label,created,references_json) VALUES(?,?,?,?,?,?,?,?,?)',
                     (run_id, identity, 'running', text.strip(), role, selected, label, time.time(), json.dumps(references or [], ensure_ascii=False)))
+        con.execute('UPDATE chat_runs SET styles_json=? WHERE id=?', (json.dumps(styles or []), run_id))
         return run_id
 
     def load(self, identity, run_id):

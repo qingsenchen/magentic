@@ -8,10 +8,11 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const temp = fs.mkdtempSync('/tmp/magentic-conversation-');
   let server, browser;
   let requests = 0;
+  const bodies = [];
   const mock = http.createServer((req, res) => {
     let raw = ''; req.on('data', chunk => raw += chunk);
     req.on('end', () => {
-      JSON.parse(raw); requests++;
+      bodies.push(JSON.parse(raw)); requests++;
       const message = requests === 1
         ? {role:'assistant', content:null, tool_calls:[{id:'open-script',type:'function',function:{name:'open_workspace',arguments:JSON.stringify({workspace:'create'})}}]}
         : {role:'assistant',content:'已打开文稿，可以直接编辑。'};
@@ -44,15 +45,34 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.waitForSelector('#modelsDialog[open]');
     await page.locator('#modelsDialog .close-dialog').click();
     if (!await page.evaluate(()=>window.StudioWorkspaceLayout.isHome())) throw Error('model setup exposed editor');
-    const config = await api('/api/model-providers',{name:'Test',preset:'custom',base_url:`http://127.0.0.1:${mock.address().port}/v1`,models:[{alias:'text',model_name:'mock'}]});
-    const response = await fetch(base+'/api/agent-models',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({default:{provider_id:config.providers[0].id,model_alias:'text'},roles:{}})});
+    const config = await api('/api/model-providers',{name:'Test',preset:'custom',base_url:`http://127.0.0.1:${mock.address().port}/v1`,models:[{alias:'text',model_name:'mock'},{alias:'writer',model_name:'mock-writer'}]});
+    const response = await fetch(base+'/api/agent-models',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({default:{provider_id:config.providers[0].id,model_alias:'text'},roles:{writer:{provider_id:config.providers[0].id,model_alias:'writer'}}})});
     if(!response.ok)throw Error('model binding failed');
     await page.reload();
     await page.waitForFunction(()=>!document.getElementById('chatSend').disabled);
-    await page.fill('#chatInput','请打开文稿，我来编辑。');
+    await page.fill('#chatInput','@');
+    await page.waitForSelector('#agentMentionMenu:not([hidden])');
+    if(await page.locator('#agentMentionMenu [role=option]').count() !== 10) throw Error('incomplete agent catalog');
+    await page.screenshot({path:path.join(root,'.local/agent-mentions.png')});
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    if(await page.locator('#chatInput').inputValue() !== '@编剧 ') throw Error('keyboard mention selection failed');
+    if(requests)throw Error('Enter submitted instead of selecting');
+    await page.fill('#chatInput','@编剧 @港');
+    await page.waitForSelector('#agentMentionMenu:not([hidden])');
+    await page.keyboard.press('Tab');
+    if(await page.locator('#chatInput').inputValue() !== '@编剧 @港剧 ') throw Error('style selection failed');
+    await page.fill('#chatInput','@编剧 @港剧 请打开文稿，我来编辑。');
     await page.click('#chatSend');
     await page.waitForSelector('#scriptEditor textarea',{timeout:15000});
     await page.waitForFunction(()=>!document.getElementById('chatInput').disabled);
+    if(bodies[0].model !== 'mock-writer')throw Error('mention model binding ignored');
+    if(!bodies[0].messages[0].content.includes('风格顾问：港剧'))throw Error('mentioned style missing');
+    if(!await page.locator('.chat-agent-event').first().textContent().then(text=>text.includes('编剧')&&text.includes('港剧')))throw Error('mention identity missing');
+    await page.fill('#chatInput','下一步建议是什么？');
+    await page.click('#chatSend');
+    await page.waitForFunction(()=>!document.getElementById('chatInput').disabled);
+    if(bodies.at(-1).model !== 'mock')throw Error('mention leaked into next turn');
     await page.click('#returnConversation');
     await page.reload();
     await page.waitForSelector('.chat-assistant');
@@ -62,13 +82,21 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
       if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('overflow '+width);
       if(!await page.locator('#chatSend').isVisible())throw Error('composer inaccessible '+width);
     }
+    await page.fill('#chatInput','@wr');
+    await page.waitForSelector('#agentMentionMenu:not([hidden])');
+    await page.click('#agentMentionMenu [role=option]');
+    if(await page.locator('#chatInput').inputValue() !== '@编剧 ')throw Error('English ID search or pointer selection failed');
+    await page.fill('#chatInput','@');
+    await page.keyboard.press('Escape');
+    if(!await page.locator('#agentMentionMenu').isHidden())throw Error('Escape did not close menu');
+    await page.fill('#chatInput','');
     await page.click('.chat-workspace-links [data-open-workspace=edit]');
     await page.waitForSelector('.timeline-section');
     await page.reload();
     await page.waitForSelector('.timeline-section');
     if(await page.evaluate(()=>window.StudioWorkspaceLayout.isHome()))throw Error('workspace choice not saved');
     if(errors.length)throw Error(errors.join('\n'));
-    console.log('conversation entry, model setup, LLM workspace request, no replay, manual opening, persistence and mobile passed');
+    console.log('conversation entry, model setup, LLM workspace request, no replay, manual opening, persistence, @mention keyboard/pointer/style routing and mobile passed');
   } finally {
     await browser?.close();
     if(server && server.exitCode===null){server.kill();await new Promise(resolve=>server.on('exit',resolve));}

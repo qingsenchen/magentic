@@ -25,7 +25,7 @@ class CreativeTeamTest(unittest.TestCase):
         self.assertLess(code, 400, result)
         return result
 
-    def exercise(self, steps):
+    def exercise(self, steps, message='做一个日漫故事，再以国漫方向整理美术参考。', **extra):
         seen = []
 
         class Mock(BaseHTTPRequestHandler):
@@ -55,9 +55,9 @@ class CreativeTeamTest(unittest.TestCase):
                 role: choice(role) for role in ('writer', 'art', 'storyboard')}})
             p = self.request('POST', '/api/projects', {'name': '自动协作'})['project']
             self.request('POST', f'/api/projects/{p["id"]}/chat', {
-                'message': '做一个日漫故事，再以国漫方向整理美术参考。', 'revision': p['revision'],
+                'message': message, 'revision': p['revision'],
                 'role': 'editor', 'references': [{'kind': 'scene', 'id': p['scenes'][0]['id']}],
-                'selected_scene': p['scenes'][0]['id']})
+                'selected_scene': p['scenes'][0]['id'], **extra})
             for _ in range(200):
                 run = self.request('GET', f'/api/projects/{p["id"]}/chat')['runs'][-1]
                 if run['status'] != 'running':
@@ -142,8 +142,26 @@ class CreativeTeamTest(unittest.TestCase):
         self.assertEqual(state['project']['revision'], 0)
         self.assertEqual(state['jobs'], [])
 
+    def test_explicit_mentions_choose_initial_model_and_style_for_one_turn(self):
+        seen, run, _, _ = self.exercise([], message='@编剧 @日漫 写一段对白。')
+        self.assertEqual(seen[0]['model'], 'writer')
+        self.assertEqual(run['agent_role'], 'writer')
+        self.assertIn('当前智能体：编剧', seen[0]['messages'][0]['content'])
+        self.assertIn('风格顾问：日漫', seen[0]['messages'][0]['content'])
+        self.assertEqual(run['events'][0]['content']['styles'], ['日漫'])
+        self.assertIn('@编剧 @日漫', run['user_text'])
+
 
 class CreativePluginTest(unittest.TestCase):
+    def test_mentions_only_recognize_explicit_registered_tokens(self):
+        from studio.agents import AGENTS, STYLES
+        team = creative_team.CreativeTeam(AGENTS, STYLES)
+        self.assertEqual(team.mentions('@writer @hongkong 写对白'), ('writer', ['hongkong']))
+        self.assertEqual(team.mentions('联系 writer@example.com，再讨论编剧 @不存在'), (None, []))
+        self.assertEqual(team.mentions('@编剧，写对白 @日漫。'), ('writer', ['anime']))
+        for text in ('@编剧 @导演 写故事', '@日漫 @国漫 @港剧 写故事'):
+            with self.assertRaises(ValueError): team.mentions(text)
+
     def test_profile_extension_validation_and_disposal(self):
         h = Harness(None)
         h.mount(creative_team, {'styles': [dict(id='noir', name='黑色电影', description='光影与悬念', instructions='低调布光') ]})

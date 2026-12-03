@@ -1,6 +1,12 @@
 /* English UI catalog. Chinese source text is the stable translation key. */
 window.StudioMessages = {
   "en": {
+    "选择智能体": "Choose an agent",
+    "输入 @ 指定智能体，默认自动分工": "Type @ to mention an agent, or use automatic delegation",
+    "本轮：{0}": "This turn: {0}",
+    "专业智能体": "Specialist",
+    "风格顾问": "Style advisor",
+    "每条消息可指定一个专业智能体和最多两个风格顾问": "Mention one specialist and up to two style advisors per message",
     "回到对话": "Back to chat",
     "打开工作区": "Open workspace",
     "需要时再打开": "Open when needed",

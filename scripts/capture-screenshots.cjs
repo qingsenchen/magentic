@@ -362,6 +362,10 @@ const footage = process.argv.slice(2).map((file) => {
     await page.waitForFunction(() => !!window.StudioWorkspaceLayout);
     await page.waitForSelector(".chat-welcome");
     await capture("conversation");
+    await page.fill("#chatInput", "@");
+    await page.waitForSelector("#agentMentionMenu:not([hidden])");
+    await capture("agent-mentions");
+    await page.fill("#chatInput", "");
     await page.selectOption("#projectSelect", project.id);
     await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");

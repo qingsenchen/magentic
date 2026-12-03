@@ -8,13 +8,23 @@ REQUIRES = ('sessions', 'models', 'workspace', 'roles', 'references')
 
 def submit(app, identity, body):
     text = body.get('message')
-    # Every user turn enters through the director. Specialists are an LLM decision.
+    # Explicit @mentions override the initial specialist for this turn only.
     role = 'planner'
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 12000:
         raise ValueError('请输入 1～12000 字的消息')
     harness = app.HARNESS
-    if not isinstance(role, str) or role not in harness.service('roles'):
+    team = harness.service('creative_team') if 'creative_team' in harness.services else None
+    mentioned, styles = team.mentions(text) if team else (None, [])
+    role = body.get('agent_id') or mentioned or role
+    requested_styles = body.get('styles', styles)
+    if (not isinstance(role, str) or role not in (team.agents if team else harness.service('roles'))
+            or (mentioned and role != mentioned)):
         raise ValueError('Agent 角色无效')
+    if (not isinstance(requested_styles, list) or len(requested_styles) > 2
+            or any(not isinstance(key, str) or not team or key not in team.styles for key in requested_styles)
+            or len(set(requested_styles)) != len(requested_styles)
+            or any(key not in requested_styles for key in styles)):
+        raise ValueError('风格顾问无效，每条消息最多选择两个不同风格')
     sessions = harness.service('sessions')
     with app.db() as con:
         p = app.project(con, identity)
@@ -29,7 +39,7 @@ def submit(app, identity, body):
         if sessions.active(con, identity):
             raise app.APIError(409, '当前项目的 AI 正在处理上一条消息')
         row, model, label = harness.service('models').resolve(con, role)
-        run_id = sessions.create(con, identity, text, role, selected, label, references=attached)
+        run_id = sessions.create(con, identity, text, role, selected, label, references=attached, styles=requested_styles)
     threading.Thread(target=run, args=(app, identity, run_id, row, model), daemon=True).start()
     return run_id
 
@@ -42,12 +52,14 @@ def run(app, identity, run_id, row, model):
     try:
         current, previous = sessions.load(identity, run_id)
         team = harness.service('creative_team') if 'creative_team' in harness.services else None
-        active_agent, handoffs = 'planner', 0
+        active_agent, handoffs = current['agent_role'], 0
+        styles = json.loads(current.get('styles_json', '[]'))
         base_prompt = harness.system_prompt()
         messages = [{'role': 'system', 'content': base_prompt + '\n' + (
-            team.prompt(active_agent) if team else harness.service('roles').get(active_agent, ''))}]
+            team.prompt(active_agent, styles) if team else harness.service('roles').get(active_agent, ''))}]
         if team:
-            event(app, run_id, 'agent_active', dict(agent_id=active_agent, name=team.agents[active_agent].name, styles=[]))
+            event(app, run_id, 'agent_active', dict(agent_id=active_agent, name=team.agents[active_agent].name,
+                  styles=[team.styles[key].name for key in styles]))
         # Keep full tool-call groups together; never truncate into orphaned tool messages.
         used = 0
         groups = []

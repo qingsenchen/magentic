@@ -50,6 +50,8 @@
   let signature = "", lastData = null;
   let seenPreviews = new Set();
   let seenWorkspaceRequests = new Set();
+  let historyLoaded = false;
+  const mentions = window.StudioAgentMentions.mount(element("chatInput"), { onChange: renderModelInfo });
   const references = window.StudioReferences.mount({
     getWorkspace: () => bridge().referenceContext(),
     setDragging: (value) => bridge().referenceDrag(value),
@@ -86,7 +88,7 @@
       return;
     }
     const choice =
-      config.settings.roles.planner ||
+      config.settings.roles[mentions.selection().agents[0]?.id || "planner"] ||
       config.settings.default;
     const provider = config.providers.find(
       (item) => item.id === choice?.provider_id && item.enabled,
@@ -119,6 +121,7 @@
     if (changed) bridge()?.lock(value);
     element("chatInput").disabled = value;
     references.setLocked(value);
+    mentions.refresh();
     renderModelInfo();
   }
 
@@ -169,7 +172,8 @@
   }
 
   function render(data) {
-    const initial = !signature;
+    const initial = !historyLoaded;
+    historyLoaded = true;
     lastData = data;
     const messages = element("chatMessages");
     const wasNearBottom =
@@ -246,6 +250,8 @@
     const input = element("chatInput");
     input.style.height = "auto";
     input.style.height = `${Math.min(240, Math.max(100, input.scrollHeight))}px`;
+    mentions.refresh();
+    renderModelInfo();
   }
 
   window.addEventListener("production-idea", (event) => {
@@ -261,6 +267,11 @@
     event.preventDefault();
     const text = element("chatInput").value.trim();
     if (running || !projectId || !text) return;
+    const addressed = mentions.selection();
+    if (addressed.agents.length > 1 || addressed.styles.length > 2) {
+      element("chatStatus").textContent = window.StudioI18n.t("每条消息可指定一个专业智能体和最多两个风格顾问");
+      return;
+    }
     const target = projectId;
     try {
       element("chatSend").disabled = true;
@@ -269,12 +280,15 @@
       lock(true);
       await request(`/api/projects/${target}/chat`, {
         message: text,
+        agent_id: addressed.agents[0]?.id || null,
+        styles: addressed.styles.map(item => item.id),
         revision: context.revision,
         selected_scene: context.selected_scene,
         references: references.payload(),
       });
       if (projectId === target) {
         element("chatInput").value = "";
+        mentions.refresh();
         fitInput();
         drafts.delete(target);
         references.clear(target);
@@ -301,6 +315,8 @@
     }
   };
   element("chatInput").onkeydown = (event) => {
+    if (event.defaultPrevented) return;
+    if (!element("agentMentionMenu").hidden && !event.isComposing && ["Enter", "Tab", "ArrowDown", "ArrowUp", "Escape"].includes(event.key)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       element("chatForm").requestSubmit();
@@ -321,9 +337,11 @@
       seenPreviews = new Set();
       seenWorkspaceRequests = new Set();
       lastData = null;
+      historyLoaded = false;
       references.setProject(projectId);
       lock(false);
       element("chatInput").value = drafts.get(projectId) || "";
+      mentions.refresh();
       fitInput();
       loadConfig();
       poll();
