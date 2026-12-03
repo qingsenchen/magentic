@@ -10,6 +10,8 @@ The gallery uses previously generated local H3 fox footage in a staged project. 
 
 magentic combines story planning, shot generation, take comparison, editing, and dialogue tracks. You can edit directly or ask the assistant to operate project tools. Generation, export, and deletion requested through the assistant require confirmation.
 
+Chat needs no working-mode selection. A director routes tasks to writing, storyboarding, art, editing, and sound specialists, combining Japanese animation, Chinese animation, Hollywood, or Hong Kong drama guidance when relevant. Handoffs appear in the conversation.
+
 The project is in early development. The editor works at shot level, with one video track, source audio, and a dialogue track.
 
 ## Quick start
@@ -118,7 +120,7 @@ Remote image, video, and speech API adapters are not built in yet. H3 has been t
 
 ### Text
 
-Open **Model settings**, add a provider, enter its Base URL, API key, and model ID, then select a default model. Planning, storyboard, and editing roles can use different models. The default provider preset is [Moark](https://moark.com); other providers can be selected or entered manually. Connection tests send a short request to the provider.
+Open **Model settings**, add a provider, enter its Base URL, API key, and model ID, then select a default model. The director and each specialist can use different models, with the default as fallback. A selected local text model is shared by all specialists. The default provider preset is [Moark](https://moark.com); other providers can be selected or entered manually. Connection tests send a short request to the provider.
 
 ### Local inference
 
@@ -166,6 +168,7 @@ Checks require Node.js and FFmpeg. Tests use temporary workspaces, mock models, 
 | [Assets](docs/assets.md) | Characters, reference images, version pins, and frame review |
 | [Takes](docs/candidates.md) | Generation history and selection |
 | [Models](docs/agent-models.md) | Providers and role bindings |
+| [Creative agents](docs/creative-team.md) | Automatic delegation, style advisors, and extensions |
 | [Production](docs/production.md) | Story plans, approvals, generation, and export |
 | [Plugins](docs/harness.md) | Services, tools, and plugin lifecycle |
 | [Architecture](docs/architecture.md) | Storage, HTTP API, and runtime |

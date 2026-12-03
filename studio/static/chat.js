@@ -18,6 +18,7 @@
         })[character],
     );
   const toolNames = {
+    get handoff_agent() { return window.StudioI18n.t("智能体交接"); },
     get get_project() { return window.StudioI18n.t("读取项目"); },
     get rename_project() { return window.StudioI18n.t("重命名项目"); },
     get add_scene() { return window.StudioI18n.t("添加分镜"); },
@@ -83,7 +84,7 @@
       return;
     }
     const choice =
-      config.settings.roles[element("chatRole").value] ||
+      config.settings.roles.planner ||
       config.settings.default;
     const provider = config.providers.find(
       (item) => item.id === choice?.provider_id && item.enabled,
@@ -113,7 +114,6 @@
     const changed = running !== value;
     running = value;
     if (changed) bridge()?.lock(value);
-    element("chatRole").disabled = value;
     element("chatInput").disabled = value;
     references.setLocked(value);
     renderModelInfo();
@@ -130,10 +130,12 @@
 
   function turnMarkup(run) {
     const cards = run.events
-      .filter((event) => ["assistant", "tool_result"].includes(event.kind))
+      .filter((event) => ["assistant", "tool_result", "agent_active"].includes(event.kind))
       .map((event) =>
-        event.kind === "assistant"
-          ? `<div class="chat-assistant"><span class="chat-author">magentic</span>
+        event.kind === "agent_active"
+          ? `<div class="chat-agent-event"><span>${escape(window.StudioI18n.t(event.content.name))}</span>${(event.content.styles || []).map(style => `<small>${escape(window.StudioI18n.t(style))}</small>`).join("")}</div>`
+          : event.kind === "assistant"
+          ? `<div class="chat-assistant"><span class="chat-author">${escape(event.content.agent_name ? window.StudioI18n.t(event.content.agent_name) : "magentic")}</span>
            <div class="chat-prose">${window.StudioChatFormat.render(event.content.text)}</div></div>`
           : toolMarkup(event),
       )
@@ -175,6 +177,10 @@
         messages.scrollTop = messages.scrollHeight;
     }
     lock(data.runs.some((run) => run.status === "running"));
+    const active = data.runs.find(run => run.status === "running")?.events.filter(event => event.kind === "agent_active").at(-1)?.content;
+    element("chatAgentStatus").textContent = active
+      ? [active.name, ...(active.styles || [])].map(name => window.StudioI18n.t(name)).join(" · ")
+      : window.StudioI18n.t("导演统筹 · 自动分工");
     element("chatActivity").textContent = running ? window.StudioI18n.t("正在工作…") : window.StudioI18n.t("准备就绪");
     element("chatActivity").classList.toggle("busy", running);
     element("chatStatus").textContent = running
@@ -232,7 +238,6 @@
   window.addEventListener("production-idea", (event) => {
     if (running) return;
     toggle(true);
-    element("chatRole").value = "planner";
     renderModelInfo();
     element("chatInput").value = event.detail.message;
     fitInput();
@@ -251,7 +256,6 @@
       lock(true);
       await request(`/api/projects/${target}/chat`, {
         message: text,
-        role: element("chatRole").value,
         revision: context.revision,
         selected_scene: context.selected_scene,
         references: references.payload(),
@@ -274,7 +278,6 @@
   element("chatModelConfig").onclick = () => element("headerModels").click();
   element("modelsDialog").addEventListener("close", loadConfig);
   window.addEventListener("local-models-changed", loadConfig);
-  element("chatRole").onchange = renderModelInfo;
   element("chatMessages").onclick = (event) => {
     const button = event.target.closest("[data-message]");
     if (button) {

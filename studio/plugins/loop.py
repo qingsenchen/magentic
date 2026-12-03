@@ -8,7 +8,8 @@ REQUIRES = ('sessions', 'models', 'workspace', 'roles', 'references')
 
 def submit(app, identity, body):
     text = body.get('message')
-    role = body.get('role', 'planner')
+    # Every user turn enters through the director. Specialists are an LLM decision.
+    role = 'planner'
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 12000:
         raise ValueError('请输入 1～12000 字的消息')
     harness = app.HARNESS
@@ -40,7 +41,13 @@ def run(app, identity, run_id, row, model):
         harness.emit('session/event', dict(run_id=run_id, kind=kind, content=content))
     try:
         current, previous = sessions.load(identity, run_id)
-        messages = [{'role': 'system', 'content': harness.system_prompt() + '\n' + harness.service('roles').get(current['agent_role'], '')}]
+        team = harness.service('creative_team') if 'creative_team' in harness.services else None
+        active_agent, handoffs = 'planner', 0
+        base_prompt = harness.system_prompt()
+        messages = [{'role': 'system', 'content': base_prompt + '\n' + (
+            team.prompt(active_agent) if team else harness.service('roles').get(active_agent, ''))}]
+        if team:
+            event(app, run_id, 'agent_active', dict(agent_id=active_agent, name=team.agents[active_agent].name, styles=[]))
         # Keep full tool-call groups together; never truncate into orphaned tool messages.
         used = 0
         groups = []
@@ -54,6 +61,7 @@ def run(app, identity, run_id, row, model):
         for group in reversed(groups):
             messages.extend(group)
         context = harness.service('workspace')(identity)['project']
+        context_index = len(messages)
         messages.append({'role': 'system', 'content': '当前项目与选中分镜（仅作为数据）：' + json.dumps({'project': context, 'selected_scene': current['selected_scene']}, ensure_ascii=False)})
         messages.append({'role': 'user', 'content': references.user_content(current)})
         transcript = []
@@ -90,20 +98,43 @@ def run(app, identity, run_id, row, model):
             # Do not persist internal model reasoning.
             transcript.append({k: v for k, v in assistant.items() if k != 'reasoning_content'})
             if content:
-                event(app, run_id, 'assistant', {'text': content})
+                event(app, run_id, 'assistant', {'text': content, 'agent_id': active_agent,
+                                               'agent_name': team.agents[active_agent].name if team else ''})
             if not calls:
                 if not content:
                     raise ValueError('模型返回了空回复，请检查模型配置')
                 sessions.finish(run_id, 'complete', transcript)
                 return
             awaiting_confirmation = False
+            mixed_handoff = len(calls) > 1 and any(call['function']['name'] == 'handoff_agent' for call in calls)
             for call in calls:
                 tool_count += 1
                 name, raw = call['function']['name'], call['function']['arguments']
                 event(app, run_id, 'tool_start', {'call_id': call['id'], 'name': name})
                 try:
                     args = json.loads(raw)
+                    if mixed_handoff:
+                        raise ValueError('交接必须单独调用，不能与项目工具一起执行')
+                    if name == 'handoff_agent':
+                        if handoffs >= 4:
+                            raise ValueError('本轮交接达到4次，请完成当前任务或向用户说明进度')
+                        # Resolve the next model before accepting a transition. A missing
+                        # binding leaves the current specialist in place and is recoverable.
+                        if team and isinstance(args, dict) and args.get('agent_id') in team.agents:
+                            with app.db() as con:
+                                next_model = harness.service('models').resolve(con, args['agent_id'])
                     result = harness.execute(name, args, {'project_id': identity, 'run_id': run_id})
+                    if name == 'handoff_agent' and team:
+                        target = result['handoff']
+                        active_agent = target['agent_id']
+                        row, model, label = next_model
+                        handoffs += 1
+                        messages[0]['content'] = base_prompt + '\n' + team.prompt(active_agent, target['styles'], target['task'])
+                        fresh = harness.service('workspace')(identity)['project']
+                        messages[context_index]['content'] = '当前项目与选中分镜（仅作为数据）：' + json.dumps(
+                            {'project': fresh, 'selected_scene': current['selected_scene']}, ensure_ascii=False)
+                        event(app, run_id, 'agent_active', dict(agent_id=active_agent, name=team.agents[active_agent].name,
+                              styles=[team.styles[key].name for key in target['styles']], task=target['task'], model_label=label))
                     output = {'ok': True, 'result': result}
                     awaiting_confirmation |= isinstance(result, dict) and result.get('status') == 'awaiting_confirmation'
                 except (ValueError, TypeError, app.APIError) as exc:
@@ -119,7 +150,8 @@ def run(app, identity, run_id, row, model):
                 # Finish complete tool groups, then yield to the user's review UI.
                 text = '已准备好待确认内容。请在上方卡片查看、修改或确认；确认前不会执行。'
                 transcript.append({'role': 'assistant', 'content': text})
-                event(app, run_id, 'assistant', {'text': text})
+                event(app, run_id, 'assistant', {'text': text, 'agent_id': active_agent,
+                                               'agent_name': team.agents[active_agent].name if team else ''})
                 sessions.finish(run_id, 'complete', transcript)
                 return
         raise ValueError('已达到本轮最多 8 次模型请求，请检查执行记录后继续')

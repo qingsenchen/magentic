@@ -52,6 +52,7 @@ const root = path.resolve(__dirname, "../..");
     await page.goto(base);
     await page.waitForSelector(".scene-item", { state: "attached" });
     assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+    assert.equal(await page.locator("#chatRole").count(), 0);
     assert.equal(await page.locator(".top-actions > button").count(), 2);
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.focus("#headerMore > summary");
@@ -116,7 +117,7 @@ const root = path.resolve(__dirname, "../..");
     await page.evaluate(() => window.StudioI18n.setLocale("en"));
     assert.match(
       await page.locator("#agentRoleBindings").innerText(),
-      /Planner Agent/,
+      /Director/,
     );
     await page.evaluate(() => document.getElementById("modelsDialog").close());
     await page.click("#headerMore > summary");

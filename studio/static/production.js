@@ -224,9 +224,9 @@
     try {
       await window.StudioAgentBridge.prepare();
       if (el("chatInput").disabled) throw Error(window.StudioI18n.t("请等待 AI 完成本轮处理"));
-      const config = await request("/api/model-providers");
+      const [config, local] = await Promise.all([request("/api/model-providers"), request("/api/local-models")]);
       const choice = config.settings.roles.planner || config.settings.default;
-      if (!choice) throw Error(window.StudioI18n.t("请先在模型配置中设置默认模型或策划 Agent 模型"));
+      if (!choice && !local.bindings.text) throw Error(window.StudioI18n.t("请先配置导演或默认模型，也可选择本机文本模型"));
       const message = window.StudioI18n.t("请根据这个想法为我制作视频：{0}\n期望：{1}秒，{2}，{3}。请主动完成编剧与导演设计，加入适合题材的伏笔、合理转折和呼应，设计镜头语言；先调用 propose_production 提交方案让我确认，不要直接改动时间线或生成。", [el("filmIdea").value.trim(), el("filmDuration").value, window.StudioI18n.t(el("filmStyle").value), el("filmDialogue").checked ? window.StudioI18n.t("加入简短对白或旁白") : window.StudioI18n.t("不需要对白或旁白")]);
       window.dispatchEvent(
         new CustomEvent("production-idea", { detail: { message } }),

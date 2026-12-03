@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from .agents import ROLES
 
 DEFAULT_PRESET = 'moark'
 # Curated order for common usage, independent of the new-provider default.
@@ -26,9 +27,6 @@ PRESETS = [
     {'id': 'local', 'name': '本地兼容服务', 'base_url': 'http://127.0.0.1:8000/v1', 'models': []},
     {'id': 'custom', 'name': '自定义兼容接口', 'base_url': '', 'models': []},
 ]
-ROLES = [{'id': 'planner', 'name': '策划 Agent', 'description': '理解需求，规划故事和制作步骤'},
-         {'id': 'storyboard', 'name': '分镜 Agent', 'description': '拆分镜头，组织画面与声音提示词'},
-         {'id': 'editor', 'name': '剪辑 Agent', 'description': '规划镜头顺序、裁切与成片结构'}]
 
 
 def initialize(con):

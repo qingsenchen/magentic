@@ -1,4 +1,8 @@
 /* Workspace hierarchy: purple for actions; media colors identify content types. */
+.ai-selector .chat-agent-status { flex: 1; min-width: 0; color: #c6b4de; font-size: 11px; }
+.chat-agent-event { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 12px 0; color: #b9accb; font-size: 11px; }
+.chat-agent-event > span { border-left: 2px solid var(--accent-border); padding-left: 8px; }
+.chat-agent-event small { padding: 3px 7px; border: 1px solid #534b60; border-radius: 10px; color: #b7c9df; }
 :root {
   --video-color: #8eb9ec;
   --video-soft: #25344a;

@@ -45,6 +45,10 @@ const http = require("node:http"),
       const tools = body.messages.filter((m) => m.role === "tool");
       let message;
       if (!tools.length) {
+        message = { role: "assistant", content: null, tool_calls: [{ id: "delegate", type: "function", function: {
+          name: "handoff_agent", arguments: JSON.stringify({agent_id: "writer", styles: ["anime"], task: "设计故事与镜头方案"})
+        }}] };
+      } else if (tools.length === 1) {
         const context = body.messages.find(
           (m) =>
             m.role === "system" && m.content.startsWith("当前项目与选中分镜"),
@@ -140,11 +144,15 @@ const http = require("node:http"),
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:8195");
     await page.waitForSelector(".scene-item", { state: "attached" });
+    if (await page.locator("#chatRole").count()) throw Error("chat should not expose a role selector");
     await page.click("#openIdea");
     await page.fill("#filmIdea", "狐狸偷面包的温暖小故事");
     await page.selectOption("#filmDuration", "15");
     await page.click("#ideaForm button[type=submit]");
     await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
+    await page.waitForSelector(".chat-agent-event small");
+    if (!(await page.locator(".chat-agent-event").allTextContents()).some(text => text.includes("编剧") && text.includes("日漫")))
+      throw Error("specialist and style handoff are missing from the conversation");
     await page.waitForFunction(
       () => !document.getElementById("chatInput").disabled,
     );

@@ -20,9 +20,6 @@ SYSTEM = '''你是 magentic 的视频创作助手，使用中文与用户协作�
 '''
 
 def setup(ctx):
+    from ..agents import AGENTS
     ctx.prompt('workspace-guidance', ctx.config.get('system_prompt', SYSTEM))
-    ctx.provide('roles', {
-        'planner': '侧重理解需求、故事策划和制作步骤。',
-        'storyboard': '侧重分镜拆解、画面动作和声音提示词。',
-        'editor': '侧重镜头顺序、裁切、静音和成片结构。',
-    })
+    ctx.provide('roles', {agent.id: agent.instructions for agent in AGENTS})

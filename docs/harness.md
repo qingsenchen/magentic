@@ -93,3 +93,8 @@ JSON Profile 的 `plugins` 数组每项为 `{module, config?, enabled?}`。Pytho
 ## 素材插件
 
 默认组合增加 `studio.plugins.assets`，在视频插件之后装载。统一管理角色、造型与固定素材版本，提供素材查询、建立及镜头绑定工具，注册 `asset` 拖入引用。完整数据和接口见 [统一素材](assets.md)。
+
+
+## 创作团队插件
+
+`studio.plugins.creative_team` 注册 `creative_team` 服务和 `handoff_agent` 工具，默认在 prompts 之后、loop 之前加载。执行器在同一个有界会话中切换专业提示词和模型绑定，不递归启动线程。交接不绕过 production 确认策略。角色与风格扩展见 [创作智能体](creative-team.md)。

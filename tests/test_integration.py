@@ -337,7 +337,7 @@ class StudioTest(unittest.TestCase):
             code,plugins=self.request('GET','/api/agent/plugins')
             self.assertEqual(code,200)
             self.assertIn('shot-candidates', {p['id'] for p in plugins['plugins']})
-            self.assertEqual(len(plugins['plugins']),9)
+            self.assertEqual(len(plugins['plugins']),10)
         finally:
             mock.shutdown();mock.server_close()
 

@@ -30,11 +30,22 @@ const footage = process.argv.slice(2).map((file) => {
     req.on("end", () => {
       const request = JSON.parse(raw);
       const lastUser = request.messages.findLastIndex((m) => m.role === "user");
-      const hasTools = request.messages.slice(lastUser + 1).some((m) => m.role === "tool");
+      const toolResults = request.messages.slice(lastUser + 1).filter((m) => m.role === "tool");
+      const hasTools = toolResults.length > 1;
       const planning = request.messages.some((m) => m.role === "user" && m.content.includes("提交制作方案"));
       const context = request.messages.find((m) => m.role === "system" && m.content.startsWith("当前项目与选中分镜"));
       const revision = context ? JSON.parse(context.content.slice(context.content.indexOf("：") + 1)).project.revision : 0;
-      const message = hasTools
+      const message = !toolResults.length
+        ? {
+            role: "assistant", content: null,
+            tool_calls: [{
+              id: "delegate-writer", type: "function",
+              function: { name: "handoff_agent", arguments: JSON.stringify({
+                agent_id: "writer", styles: [], task: "检查伏笔与反转，整理可审阅的故事方案。",
+              }) },
+            }],
+          }
+        : hasTools
         ? {
             role: "assistant",
             content:
@@ -57,7 +68,7 @@ const footage = process.argv.slice(2).map((file) => {
       res.end(
         JSON.stringify({
           choices: [
-            { finish_reason: hasTools ? "stop" : "tool_calls", message },
+            { finish_reason: message.tool_calls ? "tool_calls" : "stop", message },
           ],
         }),
       );
