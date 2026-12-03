@@ -18,25 +18,25 @@
         })[character],
     );
   const toolNames = {
-    get_project: "读取项目",
-    rename_project: "重命名项目",
-    add_scene: "添加分镜",
-    update_scene: "修改分镜",
-    duplicate_scene: "复制分镜",
-    delete_scene: "删除分镜",
-    reorder_scenes: "调整顺序",
-    generate_scenes: "提交生成",
-    export_video: "导出整片",
-    list_jobs: "查看任务",
-    cancel_job: "移除排队任务",
-    preview_scene: "预览分镜",
-    get_dialogue: "读取对白",
-    add_dialogue: "添加对白",
-    update_dialogue: "修改对白",
-    delete_dialogue: "删除对白",
-    generate_dialogue: "生成对白",
-    propose_production: "准备制作方案",
-    get_production: "读取制作进度",
+    get get_project() { return window.StudioI18n.t("读取项目"); },
+    get rename_project() { return window.StudioI18n.t("重命名项目"); },
+    get add_scene() { return window.StudioI18n.t("添加分镜"); },
+    get update_scene() { return window.StudioI18n.t("修改分镜"); },
+    get duplicate_scene() { return window.StudioI18n.t("复制分镜"); },
+    get delete_scene() { return window.StudioI18n.t("删除分镜"); },
+    get reorder_scenes() { return window.StudioI18n.t("调整顺序"); },
+    get generate_scenes() { return window.StudioI18n.t("提交生成"); },
+    get export_video() { return window.StudioI18n.t("导出整片"); },
+    get list_jobs() { return window.StudioI18n.t("查看任务"); },
+    get cancel_job() { return window.StudioI18n.t("移除排队任务"); },
+    get preview_scene() { return window.StudioI18n.t("预览分镜"); },
+    get get_dialogue() { return window.StudioI18n.t("读取对白"); },
+    get add_dialogue() { return window.StudioI18n.t("添加对白"); },
+    get update_dialogue() { return window.StudioI18n.t("修改对白"); },
+    get delete_dialogue() { return window.StudioI18n.t("删除对白"); },
+    get generate_dialogue() { return window.StudioI18n.t("生成对白"); },
+    get propose_production() { return window.StudioI18n.t("准备制作方案"); },
+    get get_production() { return window.StudioI18n.t("读取制作进度"); },
   };
   const drafts = new Map();
   const bridge = () => window.StudioAgentBridge;
@@ -45,7 +45,7 @@
   let polling = false;
   let config = null,
     localModelConfig = null;
-  let signature = "";
+  let signature = "", lastData = null;
   let seenPreviews = new Set();
   const references = window.StudioReferences.mount({
     getWorkspace: () => bridge().referenceContext(),
@@ -67,7 +67,7 @@
           };
     const response = await fetch(path, options);
     const value = await response.json();
-    if (!response.ok) throw Error(value.error || "请求失败");
+    if (!response.ok) throw Error(window.StudioI18n.t(value.error || "") || window.StudioI18n.t("请求失败"));
     return value;
   }
 
@@ -77,8 +77,8 @@
     if (selectedLocal) {
       const model = localModelConfig.models.find((m) => m.id === selectedLocal);
       element("chatModelInfo").textContent = model
-        ? `${model.name} · 本机直接推理${model.configured ? "" : " · 尚未配置"}`
-        : "所选本机模型未注册，请重新选择";
+        ? window.StudioI18n.t("{0} · 本机直接推理{1}", [model.name, model.configured ? "" : window.StudioI18n.t(" · 尚未配置")])
+        : window.StudioI18n.t("所选本机模型未注册，请重新选择");
       element("chatSend").disabled = running || !model?.configured;
       return;
     }
@@ -92,8 +92,8 @@
       (item) => item.alias === choice?.model_alias,
     );
     element("chatModelInfo").textContent = model
-      ? `${provider.name} / ${model.alias} · 支持工具调用的模型`
-      : "尚未配置模型，点击“配置模型”选择默认模型";
+      ? window.StudioI18n.t("{0} / {1} · 支持工具调用的模型", [provider.name, model.alias])
+      : window.StudioI18n.t("尚未配置模型，点击“配置模型”选择默认模型");
     element("chatSend").disabled = running || !model;
   }
 
@@ -125,7 +125,7 @@
     const waiting = ok && result?.status === "awaiting_confirmation";
     return `<details class="chat-tool ${ok ? "success" : "failure"}">
       <summary><span>${ok ? "✓" : "!"} ${escape(toolNames[name] || name)}</span>
-      <span>${waiting ? "待你确认" : ok ? "已执行" : "未完成"}</span></summary><pre>${escape(output)}</pre></details>`;
+      <span>${waiting ? window.StudioI18n.t("待你确认") : ok ? window.StudioI18n.t("已执行") : window.StudioI18n.t("未完成")}</span></summary><pre>${escape(output)}</pre></details>`;
   }
 
   function turnMarkup(run) {
@@ -140,7 +140,7 @@
       .join("");
     const status =
       run.events.filter((event) => event.kind === "status").at(-1)?.content
-        .text || "正在准备…";
+        .text || window.StudioI18n.t("正在准备…");
     const attached = (run.references || [])
       .map((ref) => window.StudioReferences.markup(ref))
       .join("");
@@ -148,19 +148,20 @@
       <div class="chat-user">${attached ? `<div class="chat-sent-references">${attached}</div>` : ""}
         <span>${escape(run.user_text)}</span></div>
       <div class="chat-model-label">${escape(run.model_label)}</div>${cards}
-      ${run.status === "running" ? `<div class="chat-thinking"><i></i>${escape(status)}</div>` : ""}
+      ${run.status === "running" ? `<div class="chat-thinking"><i></i>${escape(window.StudioI18n.t(status))}</div>` : ""}
       ${run.error ? `<div class="chat-error">${escape(run.error)}</div>` : ""}</section>`;
   }
 
   function welcomeMarkup() {
-    return `<div class="chat-welcome"><div class="ai-orbit">✦</div><h3>一个想法，开始一部短片</h3>
-      <p>告诉我一个想法，我会补全故事起伏、伏笔与镜头语言。先确认方案，再为你制作。也可以拖入片段，继续精修。</p>
-      <button class="chat-example" data-message="先阅读当前项目，给我分镜改进建议，不要开始生成。">分析当前分镜 ↗</button>
-      <button class="chat-example" data-message="新增一个5秒的收尾镜头，先只创建分镜，不生成视频。">添加一个收尾镜头 ↗</button>
-      <div class="chat-plugin-note">插件驱动 · 项目工具已连接</div></div>`;
+    return `<div class="chat-welcome"><div class="ai-orbit">✦</div><h3>${window.StudioI18n.html("一个想法，开始一部短片")}</h3>
+      <p>${window.StudioI18n.html("告诉我一个想法，我会补全故事起伏、伏笔与镜头语言。先确认方案，再为你制作。也可以拖入片段，继续精修。")}</p>
+      <button class="chat-example" data-message="${window.StudioI18n.html("先阅读当前项目，给我分镜改进建议，不要开始生成。")}">${window.StudioI18n.html("分析当前分镜 ↗")}</button>
+      <button class="chat-example" data-message="${window.StudioI18n.html("新增一个5秒的收尾镜头，先只创建分镜，不生成视频。")}">${window.StudioI18n.html("添加一个收尾镜头 ↗")}</button>
+      <div class="chat-plugin-note">${window.StudioI18n.html("插件驱动 · 项目工具已连接")}</div></div>`;
   }
 
   function render(data) {
+    lastData = data;
     const messages = element("chatMessages");
     const wasNearBottom =
       messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
@@ -174,11 +175,11 @@
         messages.scrollTop = messages.scrollHeight;
     }
     lock(data.runs.some((run) => run.status === "running"));
-    element("chatActivity").textContent = running ? "正在工作…" : "准备就绪";
+    element("chatActivity").textContent = running ? window.StudioI18n.t("正在工作…") : window.StudioI18n.t("准备就绪");
     element("chatActivity").classList.toggle("busy", running);
     element("chatStatus").textContent = running
-      ? "AI 正在处理，项目编辑暂时锁定，可继续预览。"
-      : "AI 可直接编辑项目；生成和导出会加入任务队列。";
+      ? window.StudioI18n.t("AI 正在处理，项目编辑暂时锁定，可继续预览。")
+      : window.StudioI18n.t("AI 可直接编辑项目；生成和导出会加入任务队列。");
 
     let preview = null;
     for (const run of data.runs) {
@@ -246,7 +247,7 @@
     try {
       element("chatSend").disabled = true;
       const context = await bridge().prepare();
-      if (projectId !== target) throw Error("项目已切换，请在当前项目重新发送");
+      if (projectId !== target) throw Error(window.StudioI18n.t("项目已切换，请在当前项目重新发送"));
       lock(true);
       await request(`/api/projects/${target}/chat`, {
         message: text,
@@ -308,6 +309,11 @@
       loadConfig();
       poll();
     }
+  });
+  window.addEventListener("language-change", () => {
+    signature = "";
+    if(lastData)render(lastData);
+    renderModelInfo();
   });
   // Workspace layout restores panel visibility before chat initialization.
   setInterval(poll, 1500);

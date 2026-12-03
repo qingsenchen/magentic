@@ -133,6 +133,7 @@ const http = require("node:http"),
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1700, height: 1100 },
     });
     const errors = [];
@@ -154,6 +155,10 @@ const http = require("node:http"),
     await page
       .locator(".plan-overview [data-plan-field=title]")
       .fill("面包的秘密 · 用户确认");
+    await page.evaluate(()=>window.StudioI18n.setLocale("en"));
+    if(await page.locator(".plan-overview [data-plan-field=title]").inputValue() !== "面包的秘密 · 用户确认")throw Error("locale switch lost plan edits");
+    if(!await page.locator("[data-plan-start]").textContent().then(text=>text.includes("Confirm and produce")))throw Error("plan labels not translated");
+    await page.evaluate(()=>window.StudioI18n.setLocale("zh-CN"));
     await page.screenshot({
       path: path.join(dir, "production-plan.png"),
       fullPage: true,

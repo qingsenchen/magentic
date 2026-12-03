@@ -37,11 +37,11 @@ window.StudioReferences = (() => {
   }
 
   function markup(reference, { removable = false, locked = false } = {}) {
-    const label = types.get(reference.kind)?.label || "元素";
+    const label = types.get(reference.kind)?.label || window.StudioI18n.t("元素");
     const remove = removable
       ? `<button type="button"
       data-remove-reference="${escape(reference.kind + ":" + reference.id)}"
-      aria-label="移除引用 ${escape(reference.title)}" ${locked ? "disabled" : ""}>×</button>`
+      aria-label="${window.StudioI18n.html("移除引用 {0}", [escape(reference.title)])}" ${locked ? "disabled" : ""}>×</button>`
       : "";
     return `<span class="chat-reference" title="${escape(label)} · ${escape(reference.title)}">
       <span class="reference-type">${escape(label)}</span>
@@ -79,9 +79,11 @@ window.StudioReferences = (() => {
         .map((ref) => markup(ref, { removable: true, locked }))
         .join("");
       hint.textContent = references.length
-        ? `已引用 ${references.length}/${MAX_REFERENCES} 个元素 · 描述你希望如何修改`
-        : "拖入分镜、原声或对白，指定 AI 操作对象";
+        ? window.StudioI18n.t("已引用 {0}/{1} 个元素 · 描述你希望如何修改", [references.length, MAX_REFERENCES])
+        : window.StudioI18n.t("拖入分镜、原声或对白，指定 AI 操作对象");
     }
+
+    listen(window, "language-change", render);
 
     function resolve(kind, id) {
       const workspace = getWorkspace();
@@ -101,11 +103,11 @@ window.StudioReferences = (() => {
     }
 
     function add(value) {
-      if (locked) throw Error("请等待 AI 完成本轮处理后添加引用");
+      if (locked) throw Error(window.StudioI18n.t("请等待 AI 完成本轮处理后添加引用"));
       if (!value || value.project_id !== projectId)
-        throw Error("只能引用当前项目中的元素");
+        throw Error(window.StudioI18n.t("只能引用当前项目中的元素"));
       const reference = resolve(value.kind, value.id);
-      if (!reference) throw Error("元素已删除，请重新选择");
+      if (!reference) throw Error(window.StudioI18n.t("元素已删除，请重新选择"));
       const references = current();
       if (
         references.some(
@@ -114,7 +116,7 @@ window.StudioReferences = (() => {
       )
         return;
       if (references.length >= MAX_REFERENCES)
-        throw Error(`每条消息最多引用 ${MAX_REFERENCES} 个元素`);
+        throw Error(window.StudioI18n.t("每条消息最多引用 {0} 个元素", [MAX_REFERENCES]));
       drafts.set(projectId, [...references, reference]);
       render();
       openChat();

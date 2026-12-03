@@ -253,6 +253,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1680, height: 1050 },
       deviceScaleFactor: 1,
     });

@@ -117,6 +117,7 @@ const root = path.resolve(__dirname, "../..");
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1700, height: 1100 },
     });
     const errors = [];

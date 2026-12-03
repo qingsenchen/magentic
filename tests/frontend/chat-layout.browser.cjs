@@ -36,6 +36,7 @@ const root = path.resolve(__dirname, "../..");
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1440, height: 1000 },
     });
     const errors = [];

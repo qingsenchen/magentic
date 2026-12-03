@@ -1749,3 +1749,16 @@ body[data-workmode="sound"] .dialogue-clip svg {
 .provider-preset-menu button:hover,.provider-preset-menu button:focus-visible{background:#36343f;outline:1px solid var(--accent-border);outline-offset:-1px}
 .provider-preset-menu button[aria-selected=true]{background:var(--accent-soft)}
 .preset-check{margin-left:auto;color:var(--accent-text)}
+
+/* Allow translated labels to wrap naturally in compact workspaces. */
+.language-select{min-width:92px;max-width:118px;padding:6px 8px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:5px;font:inherit;font-size:12px}
+.topbar{height:auto;flex-wrap:wrap;min-height:70px;padding-top:10px;padding-bottom:10px}
+.top-actions{flex-wrap:wrap;gap:8px}
+html[lang="en"] .workspace-heading h1{font-size:22px}
+html[lang="en"] .button{white-space:normal}
+html[lang="en"] .workspace-modes button{min-width:70px}
+@media(max-width:760px){.language-select{min-width:90px}.top-actions{margin-left:0}.topbar #projectSelect{max-width:170px}}
+.panel-title h2>span[data-i18n]{font:inherit;color:inherit;padding:0;background:none;border-radius:0;margin:0}
+.brand strong>span[data-i18n]{font:inherit;letter-spacing:inherit;color:inherit;font-weight:inherit;width:auto}
+.language-select{color:var(--ink)}
+.brand strong>.brand-name{display:inline}

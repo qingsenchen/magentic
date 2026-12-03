@@ -16,7 +16,7 @@
   const scene = () => context().project?.scenes.find((s) => s.id === sceneId);
   const takes = () => scene()?.candidates || [];
   const label = (take) =>
-    `V${take.version}${take.id === scene()?.media_id ? " · 已采用" : ""}`;
+    `V${take.version}${take.id === scene()?.media_id ? window.StudioI18n.t(" · 已采用") : ""}`;
   const players = () => [el("candidatePlayerA"), el("candidatePlayerB")];
 
   function loadSlot(slot) {
@@ -27,7 +27,7 @@
       player.pause();
       player.removeAttribute("src");
       player.load();
-      el(`candidateMeta${slot}`).textContent = "暂无候选";
+      el(`candidateMeta${slot}`).textContent = window.StudioI18n.t("暂无候选");
       return;
     }
     const url = `/media/${take.id}`;
@@ -36,7 +36,7 @@
       player.poster = `${url}/thumb`;
     }
     el(`candidateMeta${slot}`).textContent =
-      `${label(take)} · ${take.duration.toFixed(2)} 秒 · ${take.kind === "import" ? "导入素材" : `种子 ${take.seed} · ${take.steps ?? "未知"} 步`}`;
+      window.StudioI18n.t("{0} · {1} 秒 · {2}", [label(take), take.duration.toFixed(2), take.kind === "import" ? window.StudioI18n.t("导入素材") : window.StudioI18n.t("种子 {0} · {1} 步", [take.seed, take.steps ?? window.StudioI18n.t("未知")])]);
   }
 
   function render() {
@@ -45,7 +45,7 @@
       if (dialog.open) dialog.close();
       if (inline) {
         el("candidateList").replaceChildren();
-        el("candidatesSummary").textContent = "先在故事中添加镜头";
+        el("candidatesSummary").textContent = window.StudioI18n.t("先在故事中添加镜头");
         players().forEach((p) => {
           p.pause();
           p.removeAttribute("src");
@@ -65,7 +65,7 @@
     );
     el("candidatesTitle").textContent = current.title;
     el("candidatesSummary").textContent =
-      `${values.length} 个候选${busy ? " · 新候选生成中" : ""}`;
+      window.StudioI18n.t("{0} 个候选{1}", [values.length, busy ? window.StudioI18n.t(" · 新候选生成中") : ""]);
     el("generateCandidate").disabled =
       busy || writing || bridge().isLocked() || !current.prompt.trim();
     const next = JSON.stringify([
@@ -96,10 +96,10 @@
         .reverse()
         .map((take) => {
           const adopted = take.id === current.media_id;
-          return `<article class="candidate-card ${adopted ? "adopted" : ""}"><img src="/media/${take.id}/thumb" alt="" loading="lazy"><div class="candidate-details"><strong>${label(take)}</strong><p>${take.kind === "import" ? "导入素材" : `种子 ${escapeHTML(take.seed)} · ${take.steps ?? "未知"} 步`}${take.created ? ` · ${new Date(take.created * 1000).toLocaleString("zh-CN")}` : ""}</p><details><summary>生成描述</summary><p>${escapeHTML(take.kind === "import" ? "本地导入视频" : take.prompt)}</p></details><div class="candidate-actions"><button class="button small" data-candidate-slot="A" data-take="${take.id}">放入 A</button><button class="button small" data-candidate-slot="B" data-take="${take.id}">放入 B</button><button class="button small ${adopted ? "" : "primary"}" data-adopt="${take.id}" ${adopted || writing || bridge().isLocked() ? "disabled" : ""}>${adopted ? "已采用" : "采用到时间线"}</button><a class="text-link" href="/media/${take.id}?download=1">下载</a></div></div></article>`;
+          return `<article class="candidate-card ${adopted ? "adopted" : ""}"><img src="/media/${take.id}/thumb" alt="" loading="lazy"><div class="candidate-details"><strong>${label(take)}</strong><p>${take.kind === "import" ? window.StudioI18n.t("导入素材") : window.StudioI18n.t("种子 {0} · {1} 步", [escapeHTML(take.seed), take.steps ?? window.StudioI18n.t("未知")])}${take.created ? ` · ${new Date(take.created * 1000).toLocaleString(window.StudioI18n.locale)}` : ""}</p><details><summary>${window.StudioI18n.html("生成描述")}</summary><p>${escapeHTML(take.kind === "import" ? window.StudioI18n.t("本地导入视频") : take.prompt)}</p></details><div class="candidate-actions"><button class="button small" data-candidate-slot="A" data-take="${take.id}">${window.StudioI18n.html("放入 A")}</button><button class="button small" data-candidate-slot="B" data-take="${take.id}">${window.StudioI18n.html("放入 B")}</button><button class="button small ${adopted ? "" : "primary"}" data-adopt="${take.id}" ${adopted || writing || bridge().isLocked() ? "disabled" : ""}>${adopted ? window.StudioI18n.t("已采用") : window.StudioI18n.t("采用到时间线")}</button><a class="text-link" href="/media/${take.id}?download=1">${window.StudioI18n.html("下载")}</a></div></div></article>`;
         })
         .join("") ||
-      '<p class="field-hint">这个镜头还没有素材。点击「再生成一个候选」开始。</p>';
+      `<p class="field-hint">${window.StudioI18n.html("这个镜头还没有素材。点击「再生成一个候选」开始。")}</p>`;
     el("playCandidates").disabled = !values.length;
   }
 
@@ -129,17 +129,17 @@
     writing = true;
     render();
     try {
-      if (bridge().isLocked()) throw Error("AI 正在处理，请稍后采用");
+      if (bridge().isLocked()) throw Error(window.StudioI18n.t("AI 正在处理，请稍后采用"));
       const prepared = await bridge().prepare();
       if (prepared.project_id !== projectId)
-        throw Error("项目已切换，请重新打开候选库");
+        throw Error(window.StudioI18n.t("项目已切换，请重新打开候选库"));
       await api(`/api/projects/${projectId}/scenes/${sceneId}/adopt`, {
         media_id: button.dataset.adopt,
         revision: prepared.revision,
       });
       await bridge().sync(projectId, sceneId);
       el("candidateNotice").textContent =
-        "已采用到时间线。有效裁切已保留，生成描述不变。";
+        window.StudioI18n.t("已采用到时间线。有效裁切已保留，生成描述不变。");
     } catch (error) {
       el("candidateNotice").textContent = error.message;
     } finally {
@@ -164,7 +164,7 @@
     const result = await Promise.allSettled(active.map((p) => p.play()));
     if (result.some((r) => r.status === "rejected"))
       el("candidateNotice").textContent =
-        "视频尚在加载，可在播放器中点击播放。";
+        window.StudioI18n.t("视频尚在加载，可在播放器中点击播放。");
   };
   el("pauseCandidates").onclick = () => players().forEach((p) => p.pause());
   el("candidateSeek").oninput = () =>
@@ -181,13 +181,14 @@
     );
     el("openCandidates").disabled = !selected;
     el("openCandidates").textContent =
-      `候选与对比 · ${selected?.candidates?.length || 0}`;
+      window.StudioI18n.t("候选与对比 · {0}", [selected?.candidates?.length || 0]);
     if (inline) {
       sceneId = current.selected;
       projectId = current.projectId;
     }
     if (dialog.open || inline) render();
   });
+  window.addEventListener("language-change", () => {signature="";render();});
   function setMode(mode) {
     const next = mode === "generate";
     if (next === inline) return;

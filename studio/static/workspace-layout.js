@@ -12,10 +12,10 @@ window.StudioWorkspaceLayout = (() => {
     chat: el("aiPanel"),
   };
   const names = {
-    library: "故事与素材",
-    editor: "主工作区",
-    inspector: "片段设置",
-    chat: "AI 对话",
+    get library() { return window.StudioI18n.t("故事与素材"); },
+    get editor() { return window.StudioI18n.t("主工作区"); },
+    get inspector() { return window.StudioI18n.t("片段设置"); },
+    get chat() { return window.StudioI18n.t("AI 对话"); },
   };
   const model = window.StudioLayoutState;
   // Access itself may throw when the browser blocks site storage.
@@ -33,9 +33,9 @@ window.StudioWorkspaceLayout = (() => {
       workspaces.layouts[mode] = state;
       workspaces.active = mode;
       storage.setItem(model.WORKSPACES_KEY, JSON.stringify(workspaces));
-      el("layoutSaveStatus").textContent = "布局已自动保存到此浏览器";
+      el("layoutSaveStatus").textContent = window.StudioI18n.t("布局已自动保存到此浏览器");
     } catch {
-      el("layoutSaveStatus").textContent = "浏览器无法保存布局";
+      el("layoutSaveStatus").textContent = window.StudioI18n.t("浏览器无法保存布局");
     }
   }
   function effective() {
@@ -132,7 +132,7 @@ window.StudioWorkspaceLayout = (() => {
       }
     }
     el("toggleChat").setAttribute("aria-expanded", String(state.visible.chat));
-    el("focusChat").textContent = focus ? "返回剪辑 ↙" : "展开对话 ↗";
+    el("focusChat").textContent = focus ? window.StudioI18n.t("返回剪辑 ↙") : window.StudioI18n.t("展开对话 ↗");
     el("focusChat").setAttribute("aria-pressed", String(focus));
     el("chatInspector").setAttribute(
       "aria-pressed",
@@ -186,7 +186,7 @@ window.StudioWorkspaceLayout = (() => {
     el("layoutPanels").innerHTML = state.order
       .map(
         (id, index) =>
-          `<div class="layout-panel-row"><span>${names[id]}</span>${id === "editor" ? '<span class="field-hint">主工作区</span>' : `<label><input type="checkbox" data-layout-visible="${id}" ${state.visible[id] ? "checked" : ""}> 显示</label>`}<button class="icon-button" data-layout-move="${id}" data-direction="-1" ${index === 0 ? "disabled" : ""} aria-label="${names[id]}向左移动">←</button><button class="icon-button" data-layout-move="${id}" data-direction="1" ${index === 3 ? "disabled" : ""} aria-label="${names[id]}向右移动">→</button></div>`,
+          `<div class="layout-panel-row"><span>${names[id]}</span>${id === "editor" ? `<span class="field-hint">${window.StudioI18n.html("主工作区")}</span>` : `<label><input type="checkbox" data-layout-visible="${id}" ${state.visible[id] ? "checked" : ""}>${window.StudioI18n.html(" 显示")}</label>`}<button class="icon-button" data-layout-move="${id}" data-direction="-1" ${index === 0 ? "disabled" : ""} aria-label="${window.StudioI18n.html("{0}向左移动", [names[id]])}">←</button><button class="icon-button" data-layout-move="${id}" data-direction="1" ${index === 3 ? "disabled" : ""} aria-label="${window.StudioI18n.html("{0}向右移动", [names[id]])}">→</button></div>`,
       )
       .join("");
     for (const id of ["preview", "timeline"])
@@ -295,7 +295,7 @@ window.StudioWorkspaceLayout = (() => {
     handle.id = `${id}Resizer`;
     handle.role = "separator";
     handle.tabIndex = 0;
-    handle.setAttribute("aria-label", `调整${names[id]}宽度`);
+    handle.setAttribute("aria-label", window.StudioI18n.t("调整{0}宽度", [names[id]]));
     handle.setAttribute("aria-orientation", "vertical");
     nodes[id].append(handle);
     handles[id] = handle;
@@ -419,7 +419,7 @@ window.StudioWorkspaceLayout = (() => {
       node.querySelector(".panel-title") ||
       node.querySelector(".preview-heading");
     heading.draggable = true;
-    heading.title = "拖动标题交换面板位置，拖到右侧标签合并 AI 与属性";
+    heading.title = window.StudioI18n.t("拖动标题交换面板位置，拖到右侧标签合并 AI 与属性");
     heading.addEventListener("dragstart", (event) => {
       if (event.target.closest("button,input,select")) {
         event.preventDefault();
@@ -458,6 +458,11 @@ window.StudioWorkspaceLayout = (() => {
       s.activeTab = source;
       s.visible[source] = true;
     });
+  });
+  window.addEventListener("language-change", () => {
+    render();
+    syncSettings();
+    for (const id of ["library", "inspector"]) handles[id].setAttribute("aria-label", window.StudioI18n.t("调整{0}宽度", [names[id]]));
   });
   window.addEventListener("resize", render);
   render();

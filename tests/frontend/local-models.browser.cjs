@@ -96,6 +96,7 @@ class Llama:
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1600, height: 1050 },
     });
     const errors = [];

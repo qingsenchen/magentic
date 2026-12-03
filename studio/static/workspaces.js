@@ -12,17 +12,17 @@
   const context = () => bridge.referenceContext();
   const escape = escapeHTML;
   const storyFields = {
-    summary: "故事概述",
-    hook: "开场钩子",
-    setup: "伏笔",
-    twist: "反转",
-    payoff: "回收与落点",
+    get summary() { return window.StudioI18n.t("故事概述"); },
+    get hook() { return window.StudioI18n.t("开场钩子"); },
+    get setup() { return window.StudioI18n.t("伏笔"); },
+    get twist() { return window.StudioI18n.t("反转"); },
+    get payoff() { return window.StudioI18n.t("回收与落点"); },
   };
   const descriptions = {
-    create: "故事结构 · 镜头意图",
-    generate: "生成候选 · 对比选片",
-    edit: "素材浏览 · 剪辑成片",
-    sound: "对白 · 原声 · 音量与时序",
+    get create() { return window.StudioI18n.t("故事结构 · 镜头意图"); },
+    get generate() { return window.StudioI18n.t("生成候选 · 对比选片"); },
+    get edit() { return window.StudioI18n.t("素材浏览 · 剪辑成片"); },
+    get sound() { return window.StudioI18n.t("对白 · 原声 · 音量与时序"); },
   };
   el("storyStructure").innerHTML = Object.entries(storyFields)
     .map(
@@ -72,7 +72,7 @@
     };
     el("sourceTitle").textContent = `${shot.title} · V${take.version}`;
     el("sourceMeta").textContent =
-      `${take.duration.toFixed(2)} 秒 · ${take.id === shot.media_id ? "已采用" : "候选素材，预览不改剪辑"}`;
+      window.StudioI18n.t("{0} 秒 · {1}", [take.duration.toFixed(2), take.id === shot.media_id ? window.StudioI18n.t("已采用") : window.StudioI18n.t("候选素材，预览不改剪辑")]);
     el("sourcePlayer").src = `/media/${take.id}`;
     el("sourcePlayer").poster = `/media/${take.id}/thumb`;
     el("player").pause();
@@ -83,15 +83,15 @@
     if (!source) return;
     const target = { ...source };
     try {
-      if (bridge.isLocked()) throw Error("AI 正在处理，请稍后采用");
+      if (bridge.isLocked()) throw Error(window.StudioI18n.t("AI 正在处理，请稍后采用"));
       const prepared = await bridge.prepare();
-      if (prepared.project_id !== target.projectId) throw Error("项目已切换");
+      if (prepared.project_id !== target.projectId) throw Error(window.StudioI18n.t("项目已切换"));
       await api(
         `/api/projects/${target.projectId}/scenes/${target.sceneId}/adopt`,
         { media_id: target.mediaId, revision: prepared.revision },
       );
       await bridge.sync(target.projectId, target.sceneId);
-      el("sourceMeta").textContent = "已采用到时间线";
+      el("sourceMeta").textContent = window.StudioI18n.t("已采用到时间线");
     } catch (error) {
       toast(error.message, true);
     }
@@ -115,7 +115,7 @@
     el("mediaLibraryTab").classList.toggle("selected", tab === "media");
     window.StudioAssets?.applyLibrary();
     el("libraryHint").textContent =
-      tab === "story" ? "叙事镜头 · 不随剪辑重排" : "全部候选 · 预览后采用";
+      tab === "story" ? window.StudioI18n.t("叙事镜头 · 不随剪辑重排") : window.StudioI18n.t("全部候选 · 预览后采用");
   }
   function render() {
     const { project, selected } = context();
@@ -127,11 +127,11 @@
       closeSource();
     const shot = project.scenes.find((s) => s.id === selected);
     el("generationTitle").textContent = shot
-      ? `${shot.title} · 候选选片`
-      : "先创建一个镜头";
+      ? window.StudioI18n.t("{0} · 候选选片", [shot.title])
+      : window.StudioI18n.t("先创建一个镜头");
     el("toggleCutShot").textContent = project.timeline_order.includes(selected)
-      ? "移出剪辑"
-      : "加入剪辑";
+      ? window.StudioI18n.t("移出剪辑")
+      : window.StudioI18n.t("加入剪辑");
     el("toggleCutShot").disabled = !shot || bridge.isLocked();
     el("sourceAdopt").disabled = bridge.isLocked() || !source;
     for (const [key] of Object.entries(storyFields)) {
@@ -165,10 +165,10 @@
         project.scenes
           .map(
             (s, index) =>
-              `<article class="story-shot ${s.id === selected ? "selected" : ""}" data-story-shot="${s.id}"><button class="story-shot-heading" data-select-shot="${s.id}" data-scene="${s.id}" draggable="true"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escape(s.title)}</strong><small>${s.candidates?.length || 0} 候选</small></button><label>场景 / 章节<input data-shot-field="chapter" value="${escape(s.chapter || "")}" aria-label="场景或章节" maxlength="100" placeholder="例如：第一幕 · 雨夜街角" ${bridge.isLocked() ? "disabled" : ""}></label><p>${escape(s.prompt || "尚未填写画面描述")}</p><label>叙事作用<textarea data-shot-field="purpose" maxlength="1000" placeholder="这一镜埋下什么线索、推动什么变化？" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.purpose || "")}</textarea></label><label>镜头语言<textarea data-shot-field="camera" maxlength="1000" placeholder="景别、机位、运镜、构图…" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.camera || "")}</textarea></label><div class="story-shot-actions"><button class="button small" data-shot-properties="${s.id}">画面描述与参数</button><button class="button small" data-shot-generate="${s.id}">进入选片 →</button></div></article>`,
+              `<article class="story-shot ${s.id === selected ? "selected" : ""}" data-story-shot="${s.id}"><button class="story-shot-heading" data-select-shot="${s.id}" data-scene="${s.id}" draggable="true"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escape(s.title)}</strong><small>${window.StudioI18n.html("{0} 候选", [s.candidates?.length || 0])}</small></button><label>${window.StudioI18n.html("场景 / 章节")}<input data-shot-field="chapter" value="${escape(s.chapter || "")}" aria-label="${window.StudioI18n.html("场景或章节")}" maxlength="100" placeholder="${window.StudioI18n.html("例如：第一幕 · 雨夜街角")}" ${bridge.isLocked() ? "disabled" : ""}></label><p>${escape(s.prompt || window.StudioI18n.t("尚未填写画面描述"))}</p><label>${window.StudioI18n.html("叙事作用")}<textarea data-shot-field="purpose" maxlength="1000" placeholder="${window.StudioI18n.html("这一镜埋下什么线索、推动什么变化？")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.purpose || "")}</textarea></label><label>${window.StudioI18n.html("镜头语言")}<textarea data-shot-field="camera" maxlength="1000" placeholder="${window.StudioI18n.html("景别、机位、运镜、构图…")}" ${bridge.isLocked() ? "disabled" : ""}>${escape(s.camera || "")}</textarea></label><div class="story-shot-actions"><button class="button small" data-shot-properties="${s.id}">${window.StudioI18n.html("画面描述与参数")}</button><button class="button small" data-shot-generate="${s.id}">${window.StudioI18n.html("进入选片 →")}</button></div></article>`,
           )
           .join("") ||
-        '<div class="workspace-empty">从一个想法开始，或添加第一镜。</div>';
+        `<div class="workspace-empty">${window.StudioI18n.html("从一个想法开始，或添加第一镜。")}</div>`;
     }
     renderMedia();
     applyView();
@@ -215,11 +215,11 @@
               `${shot.title} ${t.prompt}`.toLowerCase().includes(query),
           );
           return takes.length
-            ? `<section class="media-group"><h3>${escape(shot.title)}</h3>${takes.map((t) => `<button class="media-item" data-media-shot="${shot.id}" data-media-id="${t.id}"><img src="/media/${t.id}/thumb" alt="" loading="lazy"><span><strong>V${t.version} ${t.id === shot.media_id ? "· 已采用" : ""}</strong><small>${t.duration.toFixed(2)}s · ${t.kind === "import" ? "导入" : "生成"}</small></span><span>▷</span></button>`).join("")}</section>`
+            ? `<section class="media-group"><h3>${escape(shot.title)}</h3>${takes.map((t) => `<button class="media-item" data-media-shot="${shot.id}" data-media-id="${t.id}"><img src="/media/${t.id}/thumb" alt="" loading="lazy"><span><strong>V${t.version} ${t.id === shot.media_id ? window.StudioI18n.t("· 已采用") : ""}</strong><small>${t.duration.toFixed(2)}s · ${t.kind === "import" ? window.StudioI18n.t("导入") : window.StudioI18n.t("生成")}</small></span><span>▷</span></button>`).join("")}</section>`
             : "";
         })
         .join("") ||
-      '<div class="workspace-empty">暂无匹配素材<br>在生成工作区制作候选，或导入视频。</div>';
+      `<div class="workspace-empty">${window.StudioI18n.html("暂无匹配素材")}<br>${window.StudioI18n.html("在生成工作区制作候选，或导入视频。")}</div>`;
   }
   el("mediaSearch").oninput = renderMedia;
   el("onlyAdopted").onchange = renderMedia;
@@ -242,6 +242,21 @@
       mode = event.detail.mode;
     }
     applyView();
+  });
+  window.addEventListener("language-change", () => {
+    storySignature = mediaSignature = "";
+    for (const [key, label] of Object.entries(storyFields)) {
+      const input = el("storyStructure").querySelector(`[data-story-field="${key}"]`);
+      input.previousElementSibling.textContent = label;
+      input.placeholder = label + "…";
+    }
+    render();
+    if(source) {
+      const shot=context().project.scenes.find(s=>s.id===source.sceneId);
+      const take=shot?.candidates.find(t=>t.id===source.mediaId);
+      if(take) el("sourceTitle").textContent=`${shot.title} · V${take.version}`;
+      if(take) el("sourceMeta").textContent=window.StudioI18n.t("{0} 秒 · {1}", [take.duration.toFixed(2), take.id===shot.media_id ? window.StudioI18n.t("已采用") : window.StudioI18n.t("候选素材，预览不改剪辑")]);
+    }
   });
   window.addEventListener("workspace-state", render);
   el("timeline").addEventListener("click", closeSource);

@@ -14,7 +14,7 @@ Develop a story, generate multiple takes, choose the right footage, and assemble
 
 ![ShapeMove editing workspace: media library, preview, video and audio tracks, and AI conversation](docs/screenshots/edit.png)
 
-> Actual application screenshots using an isolated demo project. Videos are FFmpeg-generated geometric test clips, audio is a test tone, and the conversation comes from a local mock model. These are interface examples, not AI generation quality samples. The application UI is currently in Chinese; this README is available in English and Chinese.
+> Actual application screenshots using an isolated demo project. Videos are FFmpeg-generated geometric test clips, audio is a test tone, and the conversation comes from a local mock model. These are interface examples, not AI generation quality samples. The interface supports English and Simplified Chinese. Choose a language in the top bar; it is remembered in your browser. The screenshots below show the Chinese interface.
 
 ## What is ShapeMove?
 
@@ -194,6 +194,12 @@ SHAPEMOVE_PLAYWRIGHT=/tmp/shapemove-browser/node_modules/playwright \
 ```
 
 To regenerate the screenshots with an isolated demo project, use the same environment variables with `node scripts/capture-screenshots.cjs`. See [screenshot notes](docs/screenshots/README.md).
+
+## Interface languages
+
+Use the language selector in the top bar to switch between English and Simplified Chinese without reloading. The first visit follows your browser language (Chinese → Simplified Chinese; other languages → English); an explicit choice takes precedence on later visits. Project text, prompts, dialogue, asset names, and AI replies keep their original language. UI language and speech synthesis language are separate settings. Unsaved forms and chat drafts remain in memory during switching. Raw inference logs and unknown plugin/service errors are shown verbatim.
+
+See [Internationalization](docs/i18n.md) to add UI copy or another language.
 
 ## Documentation
 

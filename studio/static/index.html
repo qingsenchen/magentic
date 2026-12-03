@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>ShapeMove · 分镜工作台</title><link rel="stylesheet" href="/style.css">
+  <title data-i18n="ShapeMove · 分镜工作台">ShapeMove · 分镜工作台</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -25,128 +25,130 @@
   <symbol id="i-script" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/></symbol>
 </defs></svg>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="叙幕首页"><span class="brand-mark"><svg><use href="#i-film"/></svg></span><strong>叙幕<span>SHAPEMOVE</span></strong></a>
+  <a class="brand" href="/" aria-label="叙幕首页" data-i18n-aria-label="叙幕首页"><span class="brand-mark"><svg><use href="#i-film"/></svg></span><strong><span class="brand-name" data-i18n="叙幕">叙幕</span><span>SHAPEMOVE</span></strong></a>
   <span class="header-divider"></span>
-  <select id="projectSelect" aria-label="切换项目"></select>
-  <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
-  <span class="save-state" id="saveState">已保存到本机</span>
-  <div class="top-actions"><button id="openLayout" class="button small">布局</button><button id="openIdea" class="button primary small">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="openAssets" class="button small">素材库</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+  <select id="projectSelect" aria-label="切换项目" data-i18n-aria-label="切换项目"></select>
+  <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目" data-i18n-title="新建项目" data-i18n-aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
+  <span class="save-state" id="saveState" data-i18n="已保存到本机">已保存到本机</span>
+  <div class="top-actions"><select id="languageSelect" class="language-select" aria-label="界面语言" data-i18n-aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select><button id="openLayout" class="button small" data-i18n="布局">布局</button><button id="openIdea" class="button primary small" data-i18n="✦ 想法成片">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true" data-i18n="AI 助手">AI 助手</button><button id="openAssets" class="button small" data-i18n="素材库">素材库</button><button id="headerModels" class="button small" data-i18n="模型配置">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel" data-i18n="生成后端">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg><span data-i18n="导出整片">导出整片</span></button></div>
 </header>
 <div class="workspace-bar">
-  <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区">
-    <button data-workspace="create">创作</button><button data-workspace="generate">生成</button><button data-workspace="edit">剪辑</button><button data-workspace="sound">声音</button>
+  <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区" data-i18n-aria-label="制作工作区">
+    <button data-workspace="create" data-i18n="创作">创作</button><button data-workspace="generate" data-i18n="生成">生成</button><button data-workspace="edit" data-i18n="剪辑">剪辑</button><button data-workspace="sound" data-i18n="声音">声音</button>
   </nav>
   <span id="workspaceDescription" class="workspace-description"></span>
-  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板"><button data-dock-tab="chat">✦ AI 助手</button><button data-dock-tab="inspector">☷ 属性</button></div>
+  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板" data-i18n-aria-label="右侧面板"><button data-dock-tab="chat" data-i18n="✦ AI 助手">✦ AI 助手</button><button data-dock-tab="inspector" data-i18n="☷ 属性">☷ 属性</button></div>
 </div>
 <div class="workspace">
-  <nav class="rail" aria-label="工作区导航">
-    <button class="rail-button active" id="navScenes" title="分镜" aria-label="分镜"><svg><use href="#i-grid"/></svg><span>分镜</span></button>
-    <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录"><svg><use href="#i-list"/></svg><span>任务</span></button>
-    <button class="rail-button" id="openModels" title="模型与 Agent 配置" aria-label="模型与 Agent 配置"><svg><use href="#i-settings"/></svg><span>模型</span></button>
-    <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南"><svg><use href="#i-help"/></svg><span>帮助</span></button>
+  <nav class="rail" aria-label="工作区导航" data-i18n-aria-label="工作区导航">
+    <button class="rail-button active" id="navScenes" title="分镜" aria-label="分镜" data-i18n-title="分镜" data-i18n-aria-label="分镜"><svg><use href="#i-grid"/></svg><span data-i18n="分镜">分镜</span></button>
+    <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录" data-i18n-title="任务记录" data-i18n-aria-label="任务记录"><svg><use href="#i-list"/></svg><span data-i18n="任务">任务</span></button>
+    <button class="rail-button" id="openModels" title="模型与 Agent 配置" aria-label="模型与 Agent 配置" data-i18n-title="模型与 Agent 配置" data-i18n-aria-label="模型与 Agent 配置"><svg><use href="#i-settings"/></svg><span data-i18n="模型">模型</span></button>
+    <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南" data-i18n-title="使用指南" data-i18n-aria-label="使用指南"><svg><use href="#i-help"/></svg><span data-i18n="帮助">帮助</span></button>
   </nav>
   <aside class="library">
-    <div class="panel-title"><h2>项目资源 <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
-    <div class="project-caption"><span class="tiny-label">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80"></div>
-    <div class="resource-tabs"><button id="storyLibraryTab">故事</button><button id="mediaLibraryTab">视频</button><button id="assetLibraryTab">资产</button></div><div class="library-tabs"><span id="libraryHint">故事镜头</span><span id="readyCount">0 已完成</span></div>
-    <div id="sceneList" class="scene-list"></div><div id="mediaLibrary" class="media-library" hidden><label class="sr-only" for="mediaSearch">搜索素材</label><input id="mediaSearch" placeholder="搜索镜头或生成描述…"><label class="resource-filter"><input id="onlyAdopted" type="checkbox"> 只看已采用</label><div id="mediaLibraryItems"></div></div>
+    <div class="panel-title"><h2><span data-i18n="项目资源">项目资源</span> <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
+    <div class="project-caption"><span class="tiny-label" data-i18n="当前项目">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80" data-i18n-aria-label="项目名称"></div>
+    <div class="resource-tabs"><button id="storyLibraryTab" data-i18n="故事">故事</button><button id="mediaLibraryTab" data-i18n="视频">视频</button><button id="assetLibraryTab" data-i18n="资产">资产</button></div><div class="library-tabs"><span id="libraryHint" data-i18n="故事镜头">故事镜头</span><span id="readyCount" data-i18n="0 已完成">0 已完成</span></div>
+    <div id="sceneList" class="scene-list"></div><div id="mediaLibrary" class="media-library" hidden><label class="sr-only" for="mediaSearch" data-i18n="搜索素材">搜索素材</label><input id="mediaSearch" placeholder="搜索镜头或生成描述…" data-i18n-placeholder="搜索镜头或生成描述…"><label class="resource-filter"><input id="onlyAdopted" type="checkbox"> <span data-i18n="只看已采用">只看已采用</span></label><div id="mediaLibraryItems"></div></div>
     <div id="assetLibrary" class="asset-library" hidden></div>
-    <div class="library-bottom"><button id="importScript" class="button subtle"><svg><use href="#i-script"/></svg>从文本添加分镜</button><button id="uploadVideo" class="button subtle">导入视频素材</button><input id="uploadInput" type="file" accept="video/*" hidden></div>
+    <div class="library-bottom"><button id="importScript" class="button subtle"><svg><use href="#i-script"/></svg><span data-i18n="从文本添加分镜">从文本添加分镜</span></button><button id="uploadVideo" class="button subtle" data-i18n="导入视频素材">导入视频素材</button><input id="uploadInput" type="file" accept="video/*" hidden></div>
   </aside>
   <main class="editor">
     <section id="storyWorkspace" class="story-workspace" hidden>
-      <div class="workspace-heading"><div><span class="eyebrow">STORY DEVELOPMENT</span><h1>先讲好一个故事</h1><p>组织情节与镜头意图，选片和剪辑在后续工作区完成。</p></div><button id="storyIdea" class="button primary small">✦ 从想法开始</button></div>
+      <div class="workspace-heading"><div><span class="eyebrow" data-i18n="故事开发">STORY DEVELOPMENT</span><h1 data-i18n="先讲好一个故事">先讲好一个故事</h1><p data-i18n="组织情节与镜头意图，选片和剪辑在后续工作区完成。">组织情节与镜头意图，选片和剪辑在后续工作区完成。</p></div><button id="storyIdea" class="button primary small" data-i18n="✦ 从想法开始">✦ 从想法开始</button></div>
       <div id="shotAssetsSummary" class="shot-assets-summary"></div>
       <div class="story-structure" id="storyStructure"></div>
-      <div class="workspace-section-title"><h2>镜头计划</h2><button id="storyAddShot" class="button small">＋ 镜头</button></div><div id="storyBoard" class="story-board"></div>
+      <div class="workspace-section-title"><h2 data-i18n="镜头计划">镜头计划</h2><button id="storyAddShot" class="button small" data-i18n="＋ 镜头">＋ 镜头</button></div><div id="storyBoard" class="story-board"></div>
     </section>
-    <section id="generationWorkspace" class="generation-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow">TAKES & SELECTION</span><h1 id="generationTitle">候选选片</h1><p>同一镜头反复尝试，预览对比后再采用。</p></div><button id="generationRecipe" class="button small">生成参数 ☷</button></div><div id="generationAssetsSummary" class="shot-assets-summary"></div><div id="candidateDock"></div></section>
-    <section id="sourceWorkspace" class="source-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow">SOURCE PREVIEW</span><h1 id="sourceTitle">素材预览</h1></div><button id="returnCut" class="button small">返回时间线预览</button></div><video id="sourcePlayer" controls preload="metadata" playsinline></video><div class="source-actions"><span id="sourceMeta"></span><button id="sourceCompare" class="button small">A/B 对比</button><button id="sourceAdopt" class="button primary small">采用此版本</button></div></section>
+    <section id="generationWorkspace" class="generation-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow" data-i18n="候选选片工作区">TAKES &amp; SELECTION</span><h1 id="generationTitle" data-i18n="候选选片">候选选片</h1><p data-i18n="同一镜头反复尝试，预览对比后再采用。">同一镜头反复尝试，预览对比后再采用。</p></div><button id="generationRecipe" class="button small" data-i18n="生成参数 ☷">生成参数 ☷</button></div><div id="generationAssetsSummary" class="shot-assets-summary"></div><div id="candidateDock"></div></section>
+    <section id="sourceWorkspace" class="source-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow" data-i18n="源素材预览">SOURCE PREVIEW</span><h1 id="sourceTitle" data-i18n="素材预览">素材预览</h1></div><button id="returnCut" class="button small" data-i18n="返回时间线预览">返回时间线预览</button></div><video id="sourcePlayer" controls preload="metadata" playsinline></video><div class="source-actions"><span id="sourceMeta"></span><button id="sourceCompare" class="button small" data-i18n="A/B 对比">A/B 对比</button><button id="sourceAdopt" class="button primary small" data-i18n="采用此版本">采用此版本</button></div></section>
     <section class="preview-section">
-      <div class="preview-heading"><div><span class="eyebrow">预览监视器</span><h1 id="previewTitle">选择一个分镜</h1></div><button id="openCandidates" class="button small">候选与对比</button><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
-      <div class="video-stage" id="videoStage"><button id="referencePreview" data-reference-action class="preview-reference" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用">↗ 引用到 AI</button>
-        <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> 预览</span></div>
+      <div class="preview-heading"><div><span class="eyebrow" data-i18n="预览监视器">预览监视器</span><h1 id="previewTitle" data-i18n="选择一个分镜">选择一个分镜</h1></div><button id="openCandidates" class="button small" data-i18n="候选与对比">候选与对比</button><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
+      <div class="video-stage" id="videoStage"><button id="referencePreview" data-reference-action class="preview-reference" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n-title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n="↗ 引用到 AI">↗ 引用到 AI</button>
+        <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> <span data-i18n="预览">预览</span></span></div>
         <video id="player" controls preload="metadata" playsinline></video>
-        <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3>让这一幕动起来</h3><p>写下画面、运镜与声音，生成你的下一镜。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-spark"/></svg>生成此分镜</button></div>
+        <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3 data-i18n="让这一幕动起来">让这一幕动起来</h3><p data-i18n="写下画面、运镜与声音，生成你的下一镜。">写下画面、运镜与声音，生成你的下一镜。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-spark"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button></div>
       </div>
-      <div class="preview-footer"><span class="scene-caption" id="previewCaption">每个故事，从一个画面开始。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg>下载此镜</a></div>
+      <div class="preview-footer"><span class="scene-caption" id="previewCaption" data-i18n="每个故事，从一个画面开始。">每个故事，从一个画面开始。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg><span data-i18n="下载此镜">下载此镜</span></a></div>
     </section>
-    <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0"></div>
-      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2>剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="button small">移出剪辑</button><button id="addDialogue" class="button small">＋ 对白</button><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg>顺序预览</button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg>生成待完成分镜</button></div></div>
-      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span>画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span>原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span>对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
-      <div class="timeline-foot"><span><i class="green-dot"></i>本机渲染 · 单任务队列</span><span id="queueSummary">准备就绪</span></div>
+    <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0" data-i18n-aria-label="调整时间线高度"></div>
+      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="button small" data-i18n="移出剪辑">移出剪辑</button><button id="addDialogue" class="button small" data-i18n="＋ 对白">＋ 对白</button><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg><span data-i18n="顺序预览">顺序预览</span></button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
+      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
+      <div class="timeline-foot"><span><i class="green-dot"></i><span data-i18n="本机渲染 · 单任务队列">本机渲染 · 单任务队列</span></span><span id="queueSummary" data-i18n="准备就绪">准备就绪</span></div>
     </section>
   </main>
   <aside class="inspector">
-    <div class="panel-title"><h2 id="inspectorTitle">分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
-    <div class="inspector-tabs"><button id="videoTab" class="selected">画面</button><button id="dialogueTab">对白 / 音频</button></div><div class="inspector-body" id="inspectorBody">
-      <div class="field"><label for="sceneTitle">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名"></div>
-      <div class="field prompt-field"><div class="label-row"><label for="scenePrompt">画面与声音描述</label><span id="promptCount">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
-      <div class="trim-settings"><div class="label-row"><label>片段裁切</label><span id="sourceDuration">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> 静音此片段</label></div><div class="settings-row"><div class="fixed-setting"><span>镜头时长</span><strong id="clipDuration">5 <small>秒</small></strong></div><div class="fixed-setting"><span>画面比例</span><strong>16:9 <small>近似</small></strong></div></div>
-      <details class="advanced"><summary>高级设置 <svg><use href="#i-arrow"/></svg></summary><div class="advanced-fields"><div class="field"><label for="sceneSeed">随机种子 <span>留空则随机</span></label><input id="sceneSeed" inputmode="numeric" placeholder="随机"></div><div class="field"><label for="sceneSteps">采样步数</label><input id="sceneSteps" type="number" min="1" max="100" value="20"></div></div></details>
-      <div class="shot-tools"><button id="moveLeft" class="icon-button" title="前移" aria-label="分镜前移"><svg><use href="#i-left"/></svg></button><button id="moveRight" class="icon-button" title="后移" aria-label="分镜后移"><svg><use href="#i-right"/></svg></button><button id="duplicateScene" class="tool-button"><svg><use href="#i-copy"/></svg>复制</button><button id="deleteScene" class="icon-button danger" title="删除分镜" aria-label="删除分镜"><svg><use href="#i-trash"/></svg></button></div>
+    <div class="panel-title"><h2 id="inspectorTitle" data-i18n="分镜设置">分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
+    <div class="inspector-tabs"><button id="videoTab" class="selected" data-i18n="画面">画面</button><button id="dialogueTab" data-i18n="对白 / 音频">对白 / 音频</button></div><div class="inspector-body" id="inspectorBody">
+      <div class="field"><label for="sceneTitle" data-i18n="分镜名称">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名" data-i18n-placeholder="为这一幕命名"></div>
+      <div class="field prompt-field"><div class="label-row"><label for="scenePrompt" data-i18n="画面与声音描述">画面与声音描述</label><span id="promptCount" data-i18n="0 字">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？" data-i18n-placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint" data-i18n="建议包含：主体、场景、动作、运镜、光线与声音。">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
+      <div class="trim-settings"><div class="label-row"><label data-i18n="片段裁切">片段裁切</label><span id="sourceDuration" data-i18n="原片 5 秒">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart" data-i18n="入点（秒）">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd" data-i18n="出点（秒）">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> <span data-i18n="静音此片段">静音此片段</span></label></div><div class="settings-row"><div class="fixed-setting"><span data-i18n="镜头时长">镜头时长</span><strong id="clipDuration">5 <small><span data-i18n="秒">秒</span></small></strong></div><div class="fixed-setting"><span data-i18n="画面比例">画面比例</span><strong>16:9 <small><span data-i18n="近似">近似</span></small></strong></div></div>
+      <details class="advanced"><summary><span data-i18n="高级设置">高级设置</span> <svg><use href="#i-arrow"/></svg></summary><div class="advanced-fields"><div class="field"><label for="sceneSeed"><span data-i18n="随机种子">随机种子</span> <span data-i18n="留空则随机">留空则随机</span></label><input id="sceneSeed" inputmode="numeric" placeholder="随机" data-i18n-placeholder="随机"></div><div class="field"><label for="sceneSteps" data-i18n="采样步数">采样步数</label><input id="sceneSteps" type="number" min="1" max="100" value="20"></div></div></details>
+      <div class="shot-tools"><button id="moveLeft" class="icon-button" title="前移" aria-label="分镜前移" data-i18n-title="前移" data-i18n-aria-label="分镜前移"><svg><use href="#i-left"/></svg></button><button id="moveRight" class="icon-button" title="后移" aria-label="分镜后移" data-i18n-title="后移" data-i18n-aria-label="分镜后移"><svg><use href="#i-right"/></svg></button><button id="duplicateScene" class="tool-button"><svg><use href="#i-copy"/></svg><span data-i18n="复制">复制</span></button><button id="deleteScene" class="icon-button danger" title="删除分镜" aria-label="删除分镜" data-i18n-title="删除分镜" data-i18n-aria-label="删除分镜"><svg><use href="#i-trash"/></svg></button></div>
     </div>
     <div id="dialogueInspector" class="inspector-body" hidden>
-      <div class="speech-heading"><strong>IndexTTS 2.5</strong><span id="speechStatus">读取状态…</span></div>
-      <p id="dialogueEmpty" class="field-hint">点击时间线「＋ 对白」，为故事添加独立的人声。</p>
+      <div class="speech-heading"><strong>IndexTTS 2.5</strong><span id="speechStatus" data-i18n="读取状态…">读取状态…</span></div>
+      <p id="dialogueEmpty" class="field-hint" data-i18n="点击时间线「＋ 对白」，为故事添加独立的人声。">点击时间线「＋ 对白」，为故事添加独立的人声。</p>
       <div id="dialogueFields">
-        <div class="field"><label for="dialogueTitle">片段名称</label><input id="dialogueTitle" maxlength="100"></div>
-        <div class="field"><label for="dialogueText">对白文本</label><textarea id="dialogueText" rows="5" maxlength="5000" placeholder="输入角色台词或旁白…"></textarea></div>
-        <div class="field"><label for="dialogueVoice">参考音色</label><select id="dialogueVoice"></select><button id="uploadVoice" class="button small">上传参考人声</button><input id="voiceFile" type="file" accept="audio/*" hidden><p class="field-hint">1～60 秒清晰人声，支持 WAV / MP3 等音频。</p><audio id="voicePreview" controls preload="none" hidden></audio></div>
-        <div class="trim-grid"><div class="field"><label for="dialogueLanguage">语言</label><select id="dialogueLanguage"><option value="ZH">中文</option><option value="EN">English</option><option value="JA">日本語</option></select></div><div class="field"><label for="dialogueStart">时间线起点 / 秒</label><input id="dialogueStart" type="number" min="0" max="3600" step="0.041667"></div></div>
-        <div class="trim-grid"><div class="field"><label for="dialogueIn">入点 / 秒</label><input id="dialogueIn" type="number" min="0" step="0.01"></div><div class="field"><label for="dialogueOut">出点 / 秒</label><input id="dialogueOut" type="number" min="0.01" step="0.01"></div></div>
-        <div class="field"><label for="dialogueVolume">音量 / %</label><input id="dialogueVolume" type="number" min="0" max="400" step="5" value="100"></div>
-        <label class="mute-label"><input id="dialogueMuted" type="checkbox"> 静音对白</label>
+        <div class="field"><label for="dialogueTitle" data-i18n="片段名称">片段名称</label><input id="dialogueTitle" maxlength="100"></div>
+        <div class="field"><label for="dialogueText" data-i18n="对白文本">对白文本</label><textarea id="dialogueText" rows="5" maxlength="5000" placeholder="输入角色台词或旁白…" data-i18n-placeholder="输入角色台词或旁白…"></textarea></div>
+        <div class="field"><label for="dialogueVoice" data-i18n="参考音色">参考音色</label><select id="dialogueVoice"></select><button id="uploadVoice" class="button small" data-i18n="上传参考人声">上传参考人声</button><input id="voiceFile" type="file" accept="audio/*" hidden><p class="field-hint" data-i18n="1～60 秒清晰人声，支持 WAV / MP3 等音频。">1～60 秒清晰人声，支持 WAV / MP3 等音频。</p><audio id="voicePreview" controls preload="none" hidden></audio></div>
+        <div class="trim-grid"><div class="field"><label for="dialogueLanguage" data-i18n="语言">语言</label><select id="dialogueLanguage"><option value="ZH" data-i18n="中文">中文</option><option value="EN">English</option><option value="JA" data-i18n="日本語">日本語</option></select></div><div class="field"><label for="dialogueStart" data-i18n="时间线起点 / 秒">时间线起点 / 秒</label><input id="dialogueStart" type="number" min="0" max="3600" step="0.041667"></div></div>
+        <div class="trim-grid"><div class="field"><label for="dialogueIn" data-i18n="入点 / 秒">入点 / 秒</label><input id="dialogueIn" type="number" min="0" step="0.01"></div><div class="field"><label for="dialogueOut" data-i18n="出点 / 秒">出点 / 秒</label><input id="dialogueOut" type="number" min="0.01" step="0.01"></div></div>
+        <div class="field"><label for="dialogueVolume" data-i18n="音量 / %">音量 / %</label><input id="dialogueVolume" type="number" min="0" max="400" step="5" value="100"></div>
+        <label class="mute-label"><input id="dialogueMuted" type="checkbox"> <span data-i18n="静音对白">静音对白</span></label>
         <p id="dialogueState" class="field-hint"></p><audio id="dialoguePreview" controls preload="metadata" hidden></audio>
-        <div class="dialogue-buttons"><button id="deleteDialogue" class="button danger">删除对白</button><button id="generateDialogue" class="button primary">生成对白</button></div>
+        <div class="dialogue-buttons"><button id="deleteDialogue" class="button danger" data-i18n="删除对白">删除对白</button><button id="generateDialogue" class="button primary" data-i18n="生成对白">生成对白</button></div>
       </div>
     </div>
-    <div class="generation-footer"><div class="generation-note"><span id="sceneStatus">等待创作</span><span>约 5 分钟 / 镜</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-spark"/></svg><span>生成此分镜</span></button><p><span id="generationProvider">生成后端</span></p></div>
+    <div class="generation-footer"><div class="generation-note"><span id="sceneStatus" data-i18n="等待创作">等待创作</span><span data-i18n="约 5 分钟 / 镜">约 5 分钟 / 镜</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-spark"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button><p><span id="generationProvider" data-i18n="生成后端">生成后端</span></p></div>
   </aside>
   <aside class="ai-panel" id="aiPanel">
-    <div id="chatResizer" class="chat-resizer" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0"></div>
-    <div class="panel-title ai-panel-heading"><div class="ai-heading-title"><h2><svg><use href="#i-spark"/></svg> AI 创作空间</h2><span id="chatActivity" class="chat-activity">准备就绪</span></div><div class="ai-heading-actions"><button id="chatInspector" class="icon-button" title="显示或隐藏片段设置" aria-label="显示片段设置" aria-pressed="false">☷</button><button id="focusChat" class="button small" title="展开为专注对话工作区" aria-pressed="false">展开对话 ↗</button><button id="closeChat" class="icon-button" aria-label="收起 AI 助手">×</button></div></div>
-    <div class="ai-selector"><label for="chatRole">工作模式</label><select id="chatRole"><option value="planner">策划与制作</option><option value="storyboard">故事与分镜</option><option value="editor">剪辑与精修</option></select><button id="chatModelConfig" class="text-link">配置模型</button></div>
-    <div id="productionStatus" class="production-status" hidden></div><div id="approvalCards" class="approval-cards" aria-live="polite"></div><div class="ai-model-info" id="chatModelInfo">读取模型配置…</div>
-    <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite"></div>
-    <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目">当前项目</div><div id="chatDropHint" class="chat-drop-hint">拖入分镜、原声或对白，指定 AI 操作对象</div><form id="chatForm"><div id="chatReferences" class="chat-references" aria-label="引用的元素"></div><label class="sr-only" for="chatInput">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或拖入片段让我修改…" rows="4"></textarea><div class="chat-send-row"><span>Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit">发送 ↑</button></div></form><p id="chatStatus">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
+    <div id="chatResizer" class="chat-resizer" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0" data-i18n-aria-label="调整 AI 面板宽度"></div>
+    <div class="panel-title ai-panel-heading"><div class="ai-heading-title"><h2><svg><use href="#i-spark"/></svg> <span data-i18n="AI 创作空间">AI 创作空间</span></h2><span id="chatActivity" class="chat-activity" data-i18n="准备就绪">准备就绪</span></div><div class="ai-heading-actions"><button id="chatInspector" class="icon-button" title="显示或隐藏片段设置" aria-label="显示片段设置" aria-pressed="false" data-i18n-title="显示或隐藏片段设置" data-i18n-aria-label="显示片段设置">☷</button><button id="focusChat" class="button small" title="展开为专注对话工作区" aria-pressed="false" data-i18n-title="展开为专注对话工作区" data-i18n="展开对话 ↗">展开对话 ↗</button><button id="closeChat" class="icon-button" aria-label="收起 AI 助手" data-i18n-aria-label="收起 AI 助手">×</button></div></div>
+    <div class="ai-selector"><label for="chatRole" data-i18n="工作模式">工作模式</label><select id="chatRole"><option value="planner" data-i18n="策划与制作">策划与制作</option><option value="storyboard" data-i18n="故事与分镜">故事与分镜</option><option value="editor" data-i18n="剪辑与精修">剪辑与精修</option></select><button id="chatModelConfig" class="text-link" data-i18n="配置模型">配置模型</button></div>
+    <div id="productionStatus" class="production-status" hidden></div><div id="approvalCards" class="approval-cards" aria-live="polite"></div><div class="ai-model-info" id="chatModelInfo"><span data-i18n="读取模型配置…">读取模型配置…</span></div>
+    <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite" data-i18n-aria-label="AI 对话记录"></div>
+    <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目" data-i18n-title="拖入输入框引用当前项目"><span data-i18n="当前项目">当前项目</span></div><div id="chatDropHint" class="chat-drop-hint"><span data-i18n="拖入分镜、原声或对白，指定 AI 操作对象">拖入分镜、原声或对白，指定 AI 操作对象</span></div><form id="chatForm"><div id="chatReferences" class="chat-references" aria-label="引用的元素" data-i18n-aria-label="引用的元素"></div><label class="sr-only" for="chatInput" data-i18n="向 AI 发送消息">向 AI 发送消息</label><textarea id="chatInput" maxlength="12000" placeholder="描述你的想法，或拖入片段让我修改…" rows="4" data-i18n-placeholder="描述你的想法，或拖入片段让我修改…"></textarea><div class="chat-send-row"><span data-i18n="Enter 发送 · Shift+Enter 换行">Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit" data-i18n="发送 ↑">发送 ↑</button></div></form><p id="chatStatus" data-i18n="AI 可直接编辑项目；生成和导出会加入任务队列。">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
   </aside>
 </div>
-<footer class="statusbar"><span><i class="green-dot"></i>本机工作区</span><span>文本 → 分镜 → 成片</span><span>项目自动保存 · 素材存储在本机</span></footer>
-<dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2>从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><p>用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel">取消</button><button id="confirmImport" class="button primary" type="button">添加到时间线</button></div></form></dialog>
-<dialog id="jobsDialog"><div class="dialog-heading"><h2>任务记录</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><p>生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
-<dialog id="helpDialog"><div class="dialog-heading"><h2>从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭">×</button></div><ol class="help-list"><li><strong>添加分镜</strong><p>点击左上角「+」，或从文本按段落添加。</p></li><li><strong>描述这一幕</strong><p>填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong>生成与预览</strong><p>生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong>排出你的故事</strong><p>拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</div></dialog>
-<dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2>新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div class="field"><label for="newProjectName">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate>取消</button><button id="confirmNewProject" type="button" class="button primary">创建项目</button></div></form></dialog>
+<footer class="statusbar"><span><i class="green-dot"></i><span data-i18n="本机工作区">本机工作区</span></span><span data-i18n="文本 → 分镜 → 成片">文本 → 分镜 → 成片</span><span data-i18n="项目自动保存 · 素材存储在本机">项目自动保存 · 素材存储在本机</span></footer>
+<dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2 data-i18n="从文本添加分镜">从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><p data-i18n="用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。">用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。" data-i18n-placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。
+
+镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel" data-i18n="取消">取消</button><button id="confirmImport" class="button primary" type="button" data-i18n="添加到时间线">添加到时间线</button></div></form></dialog>
+<dialog id="jobsDialog"><div class="dialog-heading"><h2 data-i18n="任务记录">任务记录</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><p data-i18n="生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。">生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
+<dialog id="helpDialog"><div class="dialog-heading"><h2 data-i18n="从一幕，到一个故事">从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><ol class="help-list"><li><strong data-i18n="添加分镜">添加分镜</strong><p data-i18n="点击左上角「+」，或从文本按段落添加。">点击左上角「+」，或从文本按段落添加。</p></li><li><strong data-i18n="描述这一幕">描述这一幕</strong><p data-i18n="填写画面、动作、运镜和声音；内容会自动保存。">填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong data-i18n="生成与预览">生成与预览</strong><p data-i18n="生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。">生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong data-i18n="排出你的故事">排出你的故事</strong><p data-i18n="拖拽时间线调整顺序，全部完成后导出整片。">拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note"><span data-i18n="当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</span></div></dialog>
+<dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2 data-i18n="新建项目">新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div class="field"><label for="newProjectName" data-i18n="项目名称">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required data-i18n-placeholder="为你的故事命名"></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate data-i18n="取消">取消</button><button id="confirmNewProject" type="button" class="button primary" data-i18n="创建项目">创建项目</button></div></form></dialog>
 <dialog id="modelsDialog" class="models-dialog">
-  <div class="dialog-heading"><div><h2>模型与 Agent 配置</h2><p class="models-subtitle">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div>
+  <div class="dialog-heading"><div><h2 data-i18n="模型与 Agent 配置">模型与 Agent 配置</h2><p class="models-subtitle" data-i18n="供应商管理 / 模型别名 / Agent 角色绑定">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
   <div class="models-layout">
-    <aside class="models-sidebar"><div class="models-list-heading"><strong>模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商">+</button></div><button id="openLocalModels" class="button small">本机直接推理</button><div id="providerList"></div><p class="field-hint">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
+    <aside class="models-sidebar"><div class="models-list-heading"><strong data-i18n="模型供应商">模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商" data-i18n-title="添加供应商" data-i18n-aria-label="添加供应商">+</button></div><button id="openLocalModels" class="button small" data-i18n="本机直接推理">本机直接推理</button><div id="providerList"></div><p class="field-hint" data-i18n="配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
     <section class="models-content"><form id="providerForm" autocomplete="off">
-      <div class="models-section-heading"><h3 id="providerHeading">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> 启用</label></div>
-      <div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPresetToggle">供应商预设</label><select id="providerPreset" hidden aria-hidden="true" tabindex="-1"></select><div class="provider-picker" id="providerPicker"><button type="button" id="providerPresetToggle" class="provider-picker-toggle" aria-haspopup="listbox" aria-expanded="false" aria-controls="providerPresetMenu" aria-labelledby="providerPresetLabel providerPresetValue"><span id="providerPresetValue"></span><span aria-hidden="true">⌄</span></button><div id="providerPresetMenu" class="provider-preset-menu" role="listbox" aria-labelledby="providerPresetLabel" hidden></div></div></div><div class="field"><label for="providerName">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务"></div></div>
-      <div class="field"><label for="providerURL">Base URL <span>OpenAI 兼容 Chat Completions</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint">填写 API 根路径；不要追加 /chat/completions。</p></div>
-      <div class="field"><label for="providerKey">API Key <span id="providerKeyState">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> 清除已保存密钥</label><p class="field-hint">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p></div>
-      <div class="models-section-heading"><h3>可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small">获取模型列表</button><button id="addModelRow" type="button" class="button small">+ 添加模型</button></div></div>
-      <p class="field-hint">别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。</p>
+      <div class="models-section-heading"><h3 id="providerHeading" data-i18n="添加供应商">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> <span data-i18n="启用">启用</span></label></div>
+      <div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPresetToggle" data-i18n="供应商预设">供应商预设</label><select id="providerPreset" hidden aria-hidden="true" tabindex="-1"></select><div class="provider-picker" id="providerPicker"><button type="button" id="providerPresetToggle" class="provider-picker-toggle" aria-haspopup="listbox" aria-expanded="false" aria-controls="providerPresetMenu" aria-labelledby="providerPresetLabel providerPresetValue"><span id="providerPresetValue"></span><span aria-hidden="true">⌄</span></button><div id="providerPresetMenu" class="provider-preset-menu" role="listbox" aria-labelledby="providerPresetLabel" hidden></div></div></div><div class="field"><label for="providerName" data-i18n="显示名称">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务" data-i18n-placeholder="例如：本机推理服务"></div></div>
+      <div class="field"><label for="providerURL">Base URL <span data-i18n="OpenAI 兼容 Chat Completions">OpenAI 兼容 Chat Completions</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint" data-i18n="填写 API 根路径；不要追加 /chat/completions。">填写 API 根路径；不要追加 /chat/completions。</p></div>
+      <div class="field"><label for="providerKey">API Key <span id="providerKeyState" data-i18n="未配置">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192" data-i18n-placeholder="本地无鉴权服务可留空"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> <span data-i18n="清除已保存密钥">清除已保存密钥</span></label><p class="field-hint" data-i18n="已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p></div>
+      <div class="models-section-heading"><h3 data-i18n="可用模型">可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small" data-i18n="获取模型列表">获取模型列表</button><button id="addModelRow" type="button" class="button small" data-i18n="+ 添加模型">+ 添加模型</button></div></div>
+      <p class="field-hint" data-i18n="别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。">别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。</p>
       <div id="providerModelRows"></div><datalist id="discoveredModelNames"></datalist>
-      <div class="provider-actions"><button id="deleteProvider" type="button" class="button danger">删除供应商</button><span id="providerDirty" class="field-hint"></span><button id="saveProvider" type="submit" class="button primary">保存供应商</button></div>
-      <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status"></p>
+      <div class="provider-actions"><button id="deleteProvider" type="button" class="button danger" data-i18n="删除供应商">删除供应商</button><span id="providerDirty" class="field-hint"></span><button id="saveProvider" type="submit" class="button primary" data-i18n="保存供应商">保存供应商</button></div>
+      <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型" data-i18n-aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button" data-i18n="测试模型连接">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status"></p>
     </form>
-    <section class="agent-model-bindings"><div class="models-section-heading"><h3>Agent 模型分工</h3><button id="saveAgentModels" class="button small primary">保存分工</button></div><div class="field"><label for="defaultAgentModel">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
+    <section class="agent-model-bindings"><div class="models-section-heading"><h3 data-i18n="Agent 模型分工">Agent 模型分工</h3><button id="saveAgentModels" class="button small primary" data-i18n="保存分工">保存分工</button></div><div class="field"><label for="defaultAgentModel" data-i18n="默认模型">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint" data-i18n="角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
     </section>
   </div>
 </dialog>
 <dialog id="ideaDialog" class="idea-dialog">
-  <div class="dialog-heading"><div><span class="eyebrow">从一个想法开始</span><h2>把你想讲的故事，交给 AI</h2></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div>
-  <p>不需要懂编剧或镜头术语。AI 会补全故事起伏、伏笔与呼应，并设计画面、运镜和对白；先给你看方案，再开始生成。</p>
-  <form id="ideaForm"><div class="field"><label for="filmIdea">你想做什么视频？</label><textarea id="filmIdea" rows="4" maxlength="6000" required placeholder="一只每天偷走面包的狐狸，最后发现它在照顾一只受伤的小鸟…"></textarea></div>
-  <div class="trim-grid"><div class="field"><label for="filmDuration">预计时长</label><select id="filmDuration"><option value="15">15 秒 · 3 镜</option><option value="20" selected>20 秒 · 4 镜</option><option value="30">30 秒 · 6 镜</option><option value="60">60 秒 · 12 镜</option></select></div><div class="field"><label for="filmStyle">画面风格</label><select id="filmStyle"><option>电影写实</option><option>温暖动画</option><option>纪录片</option><option>产品广告</option><option>由 AI 选择</option></select></div></div>
-  <label class="mute-label"><input id="filmDialogue" type="checkbox"> 加入简短对白或旁白（IndexTTS 2.5）</label>
-  <div class="idea-expectations"><span>01 想法与故事设计</span><span>02 你确认方案</span><span>03 生成并编排</span><span>04 预览、确认导出</span></div>
-  <p id="ideaError" class="workflow-error" role="status"></p><div class="dialog-actions"><button class="button" id="cancelIdea" type="button">取消</button><button class="button primary" type="submit">生成制作方案 →</button></div></form>
+  <div class="dialog-heading"><div><span class="eyebrow" data-i18n="从一个想法开始">从一个想法开始</span><h2 data-i18n="把你想讲的故事，交给 AI">把你想讲的故事，交给 AI</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
+  <p data-i18n="不需要懂编剧或镜头术语。AI 会补全故事起伏、伏笔与呼应，并设计画面、运镜和对白；先给你看方案，再开始生成。">不需要懂编剧或镜头术语。AI 会补全故事起伏、伏笔与呼应，并设计画面、运镜和对白；先给你看方案，再开始生成。</p>
+  <form id="ideaForm"><div class="field"><label for="filmIdea" data-i18n="你想做什么视频？">你想做什么视频？</label><textarea id="filmIdea" rows="4" maxlength="6000" required placeholder="一只每天偷走面包的狐狸，最后发现它在照顾一只受伤的小鸟…" data-i18n-placeholder="一只每天偷走面包的狐狸，最后发现它在照顾一只受伤的小鸟…"></textarea></div>
+  <div class="trim-grid"><div class="field"><label for="filmDuration" data-i18n="预计时长">预计时长</label><select id="filmDuration"><option value="15" data-i18n="15 秒 · 3 镜">15 秒 · 3 镜</option><option value="20" selected data-i18n="20 秒 · 4 镜">20 秒 · 4 镜</option><option value="30" data-i18n="30 秒 · 6 镜">30 秒 · 6 镜</option><option value="60" data-i18n="60 秒 · 12 镜">60 秒 · 12 镜</option></select></div><div class="field"><label for="filmStyle" data-i18n="画面风格">画面风格</label><select id="filmStyle"><option data-i18n="电影写实">电影写实</option><option data-i18n="温暖动画">温暖动画</option><option data-i18n="纪录片">纪录片</option><option data-i18n="产品广告">产品广告</option><option data-i18n="由 AI 选择">由 AI 选择</option></select></div></div>
+  <label class="mute-label"><input id="filmDialogue" type="checkbox"> <span data-i18n="加入简短对白或旁白（IndexTTS 2.5）">加入简短对白或旁白（IndexTTS 2.5）</span></label>
+  <div class="idea-expectations"><span data-i18n="01 想法与故事设计">01 想法与故事设计</span><span data-i18n="02 你确认方案">02 你确认方案</span><span data-i18n="03 生成并编排">03 生成并编排</span><span data-i18n="04 预览、确认导出">04 预览、确认导出</span></div>
+  <p id="ideaError" class="workflow-error" role="status"></p><div class="dialog-actions"><button class="button" id="cancelIdea" type="button" data-i18n="取消">取消</button><button class="button primary" type="submit" data-i18n="生成制作方案 →">生成制作方案 →</button></div></form>
 </dialog>
-<dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><div><span class="eyebrow">由你决定故事方向</span><h2>检查制作方案</h2></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
+<dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><div><span class="eyebrow" data-i18n="由你决定故事方向">由你决定故事方向</span><h2 data-i18n="检查制作方案">检查制作方案</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
 <dialog
   id="candidatesDialog"
   class="candidates-dialog"
@@ -154,18 +156,18 @@
 >
   <div class="dialog-heading">
     <div>
-      <span class="eyebrow">镜头候选库</span>
-      <h2 id="candidatesTitle">候选与对比</h2>
+      <span class="eyebrow" data-i18n="镜头候选库">镜头候选库</span>
+      <h2 id="candidatesTitle" data-i18n="候选与对比">候选与对比</h2>
     </div>
-    <button class="icon-button close-dialog" aria-label="关闭">×</button>
+    <button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button>
   </div>
   <p class="field-hint">
-    首个结果自动采用，后续生成保留为候选。预览和对比不会改变时间线，点击「采用到时间线」才会替换。
+    <span data-i18n="首个结果自动采用，后续生成保留为候选。预览和对比不会改变时间线，点击「采用到时间线」才会替换。">首个结果自动采用，后续生成保留为候选。预览和对比不会改变时间线，点击「采用到时间线」才会替换。</span>
   </p>
   <div class="candidate-toolbar">
     <span id="candidatesSummary" role="status"></span
     ><button id="generateCandidate" class="button primary small">
-      ＋ 再生成一个候选
+      <span data-i18n="＋ 再生成一个候选">＋ 再生成一个候选</span>
     </button>
   </div>
   <div class="candidate-compare">
@@ -197,9 +199,9 @@
     </section>
   </div>
   <div class="candidate-playback">
-    <button id="playCandidates" class="button small">同步播放</button
-    ><button id="pauseCandidates" class="button small">暂停</button
-    ><label for="candidateSeek">定位</label
+    <button id="playCandidates" class="button small"><span data-i18n="同步播放">同步播放</span></button
+    ><button id="pauseCandidates" class="button small"><span data-i18n="暂停">暂停</span></button
+    ><label for="candidateSeek"><span data-i18n="定位">定位</span></label
     ><input
       id="candidateSeek"
       type="range"
@@ -207,60 +209,63 @@
       max="100"
       step="0.1"
       value="0"
-    /><span class="field-hint">对比默认静音，可在播放器中开启声音</span>
+    /><span class="field-hint" data-i18n="对比默认静音，可在播放器中开启声音">对比默认静音，可在播放器中开启声音</span>
   </div>
   <div id="candidateList" class="candidate-list"></div>
   <p id="candidateNotice" class="field-hint" role="status"></p>
 </dialog>
 <dialog id="layoutDialog" class="layout-dialog">
   <div class="dialog-heading">
-    <h2>当前工作区布局</h2>
-    <button class="icon-button close-dialog" aria-label="关闭">×</button>
+    <h2 data-i18n="当前工作区布局">当前工作区布局</h2>
+    <button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button>
   </div>
   <p>
-    拖动面板边界调整宽度，拖动预览与时间线之间的分隔线调整高度。下次打开自动恢复。
+    <span data-i18n="拖动面板边界调整宽度，拖动预览与时间线之间的分隔线调整高度。下次打开自动恢复。">拖动面板边界调整宽度，拖动预览与时间线之间的分隔线调整高度。下次打开自动恢复。</span>
   </p>
   <div id="layoutPresets" class="layout-presets">
-    <button class="button small" data-layout-preset="create">创作布局</button
-    ><button class="button small" data-layout-preset="edit">剪辑布局</button
-    ><button class="button small" data-layout-preset="chat">专注对话</button>
+    <button class="button small" data-layout-preset="create"><span data-i18n="创作布局">创作布局</span></button
+    ><button class="button small" data-layout-preset="edit"><span data-i18n="剪辑布局">剪辑布局</span></button
+    ><button class="button small" data-layout-preset="chat" data-i18n="专注对话">专注对话</button>
   </div>
-  <div class="layout-dock-settings"><label><input id="layoutDocked" type="checkbox"> AI 与属性合并为标签组</label><p class="field-hint">取消后分别停靠。拖动面板标题可交换顺序；拖到右侧标签可合并。</p></div><h3>面板顺序与显示</h3>
+  <div class="layout-dock-settings"><label><input id="layoutDocked" type="checkbox"> <span data-i18n="AI 与属性合并为标签组">AI 与属性合并为标签组</span></label><p class="field-hint" data-i18n="取消后分别停靠。拖动面板标题可交换顺序；拖到右侧标签可合并。">取消后分别停靠。拖动面板标题可交换顺序；拖到右侧标签可合并。</p></div><h3 data-i18n="面板顺序与显示">面板顺序与显示</h3>
   <div id="layoutPanels"></div>
   <p class="field-hint">
-    ← / →
-    调整左右顺序；也可拖动面板标题交换位置。手机上按此顺序上下排列。
+    <span data-i18n="← / →
+    调整左右顺序；也可拖动面板标题交换位置。手机上按此顺序上下排列。">← / →
+    调整左右顺序；也可拖动面板标题交换位置。手机上按此顺序上下排列。</span>
   </p>
   <div class="layout-preview-settings">
-    <label><input id="layout-preview" type="checkbox" /> 显示预览</label
-    ><label><input id="layout-timeline" type="checkbox" /> 显示时间线</label
+    <label><input id="layout-preview" type="checkbox" /> <span data-i18n="显示预览">显示预览</span></label
+    ><label><input id="layout-timeline" type="checkbox" /> <span data-i18n="显示时间线">显示时间线</span></label
     ><label
-      >时间线位置
+      ><span data-i18n="时间线位置">时间线位置</span>
       <select id="layoutTimelinePosition">
-        <option value="bottom">预览下方</option>
-        <option value="top">预览上方</option>
+        <option value="bottom" data-i18n="预览下方">预览下方</option>
+        <option value="top" data-i18n="预览上方">预览上方</option>
       </select></label
     >
   </div>
   <p id="layoutSaveStatus" class="field-hint">
-    保存在当前浏览器，刷新或重启服务后恢复
+    <span data-i18n="保存在当前浏览器，刷新或重启服务后恢复">保存在当前浏览器，刷新或重启服务后恢复</span>
   </p>
   <div class="dialog-actions">
-    <button id="resetLayout" class="button">重置默认布局</button
-    ><button class="button primary close-dialog">完成</button>
+    <button id="resetLayout" class="button"><span data-i18n="重置默认布局">重置默认布局</span></button
+    ><button class="button primary close-dialog" data-i18n="完成">完成</button>
   </div>
 </dialog>
 <dialog id="assetsDialog" class="assets-dialog">
-  <div class="dialog-heading"><h2>统一素材库</h2><button class="icon-button" id="closeAssets" aria-label="关闭素材库">×</button></div>
-  <div class="assets-toolbar"><input id="assetsSearch" type="search" placeholder="搜索名称、描述、标签…" aria-label="搜索素材"><select id="assetsKind" aria-label="素材分类"></select><select id="assetsScope" aria-label="素材范围"><option value="">全部范围</option><option value="project">当前项目</option><option value="library">公共素材</option></select><label><input id="assetsArchived" type="checkbox">已归档</label><button id="newAsset" class="button">新建资产</button><button id="generateAssetImage" class="button">生成定帧</button><button id="uploadAsset" class="button primary">上传参考图</button><input id="assetImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" hidden></div>
-  <div class="assets-browser"><div id="assetsGrid" class="assets-grid"></div><section id="assetDetail" class="asset-detail"><p>选择素材查看版本、来源与使用位置。</p></section></div>
+  <div class="dialog-heading"><h2 data-i18n="统一素材库">统一素材库</h2><button class="icon-button" id="closeAssets" aria-label="关闭素材库" data-i18n-aria-label="关闭素材库">×</button></div>
+  <div class="assets-toolbar"><input id="assetsSearch" type="search" placeholder="搜索名称、描述、标签…" aria-label="搜索素材" data-i18n-placeholder="搜索名称、描述、标签…" data-i18n-aria-label="搜索素材"><select id="assetsKind" aria-label="素材分类" data-i18n-aria-label="素材分类"></select><select id="assetsScope" aria-label="素材范围" data-i18n-aria-label="素材范围"><option value="" data-i18n="全部范围">全部范围</option><option value="project" data-i18n="当前项目">当前项目</option><option value="library" data-i18n="公共素材">公共素材</option></select><label><input id="assetsArchived" type="checkbox"><span data-i18n="已归档">已归档</span></label><button id="newAsset" class="button" data-i18n="新建资产">新建资产</button><button id="generateAssetImage" class="button" data-i18n="生成定帧">生成定帧</button><button id="uploadAsset" class="button primary" data-i18n="上传参考图">上传参考图</button><input id="assetImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" hidden></div>
+  <div class="assets-browser"><div id="assetsGrid" class="assets-grid"></div><section id="assetDetail" class="asset-detail"><p data-i18n="选择素材查看版本、来源与使用位置。">选择素材查看版本、来源与使用位置。</p></section></div>
   <p id="assetError" class="asset-error" role="alert"></p>
 </dialog>
-<dialog id="bindingDialog" class="binding-dialog"><div class="dialog-heading"><h2 id="bindingTitle">镜头素材</h2><button id="closeBinding" class="icon-button" aria-label="关闭镜头素材">×</button></div><form id="bindingForm"></form><p id="bindingError" class="asset-error" role="alert"></p></dialog>
-<dialog id="localModelsDialog" class="local-models-dialog"><div class="dialog-heading"><div><h2>本机模型</h2><p class="field-hint">由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。</p></div><button id="closeLocalModels" class="icon-button" aria-label="关闭本机模型">×</button></div>
-<div id="localModelList"></div><section class="local-model-runs"><h3>运行记录</h3><p class="field-hint">每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。</p><div id="localModelRuns"></div><pre id="localModelLog" hidden></pre></section><p id="localModelMessage" role="status"></p></dialog>
-<dialog id="localImageDialog" class="binding-dialog"><div class="dialog-heading"><h2>生成镜头定帧</h2><button id="closeLocalImage" class="icon-button" aria-label="关闭定帧生成">×</button></div><form id="localImageForm"><label>画面描述<textarea id="localImagePrompt" required maxlength="12000" rows="6"></textarea></label><div class="local-image-parameters"><label>种子<input id="localImageSeed" value="42" inputmode="numeric"></label><label>步数<input id="localImageSteps" type="number" min="1" max="100" value="20"></label></div><p class="field-hint">本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。</p><button type="submit" class="button primary">加入生成队列</button><p id="localImageError" role="alert"></p></form></dialog>
+<dialog id="bindingDialog" class="binding-dialog"><div class="dialog-heading"><h2 id="bindingTitle" data-i18n="镜头素材">镜头素材</h2><button id="closeBinding" class="icon-button" aria-label="关闭镜头素材" data-i18n-aria-label="关闭镜头素材">×</button></div><form id="bindingForm"></form><p id="bindingError" class="asset-error" role="alert"></p></dialog>
+<dialog id="localModelsDialog" class="local-models-dialog"><div class="dialog-heading"><div><h2 data-i18n="本机模型">本机模型</h2><p class="field-hint" data-i18n="由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。">由 ShapeMove 启动独立进程，直接加载本机权重，不启动第三方服务。</p></div><button id="closeLocalModels" class="icon-button" aria-label="关闭本机模型" data-i18n-aria-label="关闭本机模型">×</button></div>
+<div id="localModelList"></div><section class="local-model-runs"><h3 data-i18n="运行记录">运行记录</h3><p class="field-hint" data-i18n="每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。">每次推理结束退出进程，释放模型内存；本机引擎共用资源锁，按顺序执行。</p><div id="localModelRuns"></div><pre id="localModelLog" hidden></pre></section><p id="localModelMessage" role="status"></p></dialog>
+<dialog id="localImageDialog" class="binding-dialog"><div class="dialog-heading"><h2 data-i18n="生成镜头定帧">生成镜头定帧</h2><button id="closeLocalImage" class="icon-button" aria-label="关闭定帧生成" data-i18n-aria-label="关闭定帧生成">×</button></div><form id="localImageForm"><label><span data-i18n="画面描述">画面描述</span><textarea id="localImagePrompt" required maxlength="12000" rows="6"></textarea></label><div class="local-image-parameters"><label><span data-i18n="种子">种子</span><input id="localImageSeed" value="42" inputmode="numeric"></label><label><span data-i18n="步数">步数</span><input id="localImageSteps" type="number" min="1" max="100" value="20"></label></div><p class="field-hint" data-i18n="本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。">本版为文本生成图片；角色参考图不会作为身份条件输入。结果进入素材库，需人工检查、确认，再绑定镜头。</p><button type="submit" class="button primary" data-i18n="加入生成队列">加入生成队列</button><p id="localImageError" role="alert"></p></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
+<script src="/locales.js" defer></script>
+<script src="/i18n.js" defer></script>
 <script src="/app.js" defer></script>
 <script src="/candidates.js" defer></script>
 <script src="/audio.js" defer></script>

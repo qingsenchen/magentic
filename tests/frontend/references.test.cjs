@@ -6,7 +6,10 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 function loadRegistry() {
-  const context = { window: {} };
+  const context = { window: {}, navigator: {language: "zh-CN"}, document: {
+    querySelectorAll:()=>[], documentElement:{}, getElementById:()=>({addEventListener(){}})
+  }};
+  for(const file of ["locales.js","i18n.js"])vm.runInNewContext(readFileSync(path.join(__dirname,"../../studio/static",file),"utf8"),context);
   vm.runInNewContext(
     readFileSync(
       path.join(__dirname, "../../studio/static/references.js"),

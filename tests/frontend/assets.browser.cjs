@@ -73,6 +73,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
       args: ["--no-sandbox"],
     });
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1600, height: 1050 },
     });
     const errors = [];
@@ -109,6 +110,12 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     await page
       .locator('#bindingForm [name="mode"]')
       .selectOption("first_frame");
+    await page.evaluate(()=>window.StudioI18n.setLocale("en"));
+    assert.equal(await page.locator('#bindingForm [name="frame_version_id"]').inputValue(),imageId);
+    assert.equal(await page.locator('#bindingForm [name="mode"]').inputValue(),"first_frame");
+    assert(await page.locator('#bindingForm [name="character"]').isChecked());
+    assert.match(await page.locator('#bindingForm [type="submit"]').innerText(),/Save shot bindings/);
+    await page.evaluate(()=>window.StudioI18n.setLocale("zh-CN"));
     await page.locator('#bindingForm [type="submit"]').click();
     await page.waitForFunction(
       () => !document.querySelector("#bindingDialog").open,

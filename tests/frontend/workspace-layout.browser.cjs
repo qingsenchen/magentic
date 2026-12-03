@@ -40,6 +40,7 @@ const root = path.resolve(__dirname, "../..");
       args: ["--no-sandbox"],
     });
     const context = await browser.newContext({
+      locale: "zh-CN",
       viewport: { width: 1800, height: 1100 },
     });
     let page = await context.newPage();
