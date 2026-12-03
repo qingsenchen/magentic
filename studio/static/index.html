@@ -30,7 +30,7 @@
   <select id="projectSelect" aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState">已保存到本机</span>
-  <div class="top-actions"><button id="openIdea" class="button primary small">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
+  <div class="top-actions"><button id="openLayout" class="button small">布局</button><button id="openIdea" class="button primary small">✦ 想法成片</button><button id="toggleChat" class="button small" aria-expanded="true">AI 助手</button><button id="headerModels" class="button small">模型配置</button><span class="engine-pill"><i></i> <span id="providerLabel">生成后端</span> <b id="providerBadge">LOCAL</b></span><button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg>导出整片</button></div>
 </header>
 <div class="workspace">
   <nav class="rail" aria-label="工作区导航">
@@ -56,7 +56,7 @@
       </div>
       <div class="preview-footer"><span class="scene-caption" id="previewCaption">每个故事，从一个画面开始。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg>下载此镜</a></div>
     </section>
-    <section class="timeline-section">
+    <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0"></div>
       <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2>故事时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="addDialogue" class="button small">＋ 对白</button><button id="playSequence" class="button small"><svg><use href="#i-play"/></svg>顺序预览</button><button id="generateAll" class="button primary small"><svg><use href="#i-spark"/></svg>生成待完成分镜</button></div></div>
       <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span>画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span>原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span>对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div></div>
       <div class="timeline-foot"><span><i class="green-dot"></i>本机渲染 · 单任务队列</span><span id="queueSummary">准备就绪</span></div>
@@ -131,6 +131,44 @@
   <p id="ideaError" class="workflow-error" role="status"></p><div class="dialog-actions"><button class="button" id="cancelIdea" type="button">取消</button><button class="button primary" type="submit">生成制作方案 →</button></div></form>
 </dialog>
 <dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><div><span class="eyebrow">由你决定故事方向</span><h2>检查制作方案</h2></div><button class="icon-button close-dialog" aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
+<dialog id="layoutDialog" class="layout-dialog">
+  <div class="dialog-heading">
+    <h2>工作区布局</h2>
+    <button class="icon-button close-dialog" aria-label="关闭">×</button>
+  </div>
+  <p>
+    拖动面板边界调整宽度，拖动预览与时间线之间的分隔线调整高度。下次打开自动恢复。
+  </p>
+  <div id="layoutPresets" class="layout-presets">
+    <button class="button small" data-layout-preset="create">创作布局</button
+    ><button class="button small" data-layout-preset="edit">剪辑布局</button
+    ><button class="button small" data-layout-preset="chat">专注对话</button>
+  </div>
+  <h3>面板顺序与显示</h3>
+  <div id="layoutPanels"></div>
+  <p class="field-hint">
+    ← / →
+    调整左右顺序；手机上按此顺序上下排列。窄屏自动收起分镜列表，返回大屏恢复。
+  </p>
+  <div class="layout-preview-settings">
+    <label><input id="layout-preview" type="checkbox" /> 显示预览</label
+    ><label><input id="layout-timeline" type="checkbox" /> 显示时间线</label
+    ><label
+      >时间线位置
+      <select id="layoutTimelinePosition">
+        <option value="bottom">预览下方</option>
+        <option value="top">预览上方</option>
+      </select></label
+    >
+  </div>
+  <p id="layoutSaveStatus" class="field-hint">
+    保存在当前浏览器，刷新或重启服务后恢复
+  </p>
+  <div class="dialog-actions">
+    <button id="resetLayout" class="button">重置默认布局</button
+    ><button class="button primary close-dialog">完成</button>
+  </div>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="/app.js" defer></script>
 <script src="/audio.js" defer></script>
@@ -138,6 +176,8 @@
 <script src="/references.js" defer></script>
 <script src="/workspace-references.js" defer></script>
 <script src="/production.js" defer></script>
+<script src="/layout-state.js" defer></script>
+<script src="/workspace-layout.js" defer></script>
 <script src="/chat-layout.js" defer></script>
 <script src="/chat-format.js" defer></script>
 <script src="/chat.js" defer></script>

@@ -610,3 +610,265 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
   .workspace:not(.chat-hidden):not(.chat-focused){grid-template-columns:48px minmax(280px,1fr) min(var(--chat-width),calc(100vw - 340px))}
   .workspace.chat-with-inspector>.inspector{right:min(var(--chat-width),calc(100vw - 340px))}
 }
+
+/* Persistent workspace docking. The controller supplies columns and panel order. */
+.workspace.dynamic-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspace.dynamic-layout > .rail {
+  grid-column: 1;
+  grid-row: 1;
+}
+.workspace.dynamic-layout > .library,
+.workspace.dynamic-layout > .inspector,
+.workspace.dynamic-layout > .ai-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  box-shadow: none;
+  order: initial;
+}
+.workspace.dynamic-layout > .library:not([hidden]),
+.workspace.dynamic-layout > .inspector:not([hidden]),
+.workspace.dynamic-layout > .ai-panel:not([hidden]) {
+  display: flex;
+}
+.workspace.dynamic-layout > .editor:not([hidden]) {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace.dynamic-layout > .library {
+  border-right: 1px solid var(--line);
+}
+.workspace.dynamic-layout > .inspector {
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.workspace.dynamic-layout .preview-section {
+  min-height: 140px;
+  flex: 1;
+  height: auto;
+  overflow: hidden;
+}
+.workspace.dynamic-layout .timeline-section {
+  position: relative;
+  height: var(--timeline-height, 334px);
+  min-height: 0;
+  flex: 0 0 var(--timeline-height, 334px);
+}
+.workspace.dynamic-layout.timeline-top .timeline-section {
+  order: -1;
+  border-bottom: 1px solid var(--line);
+}
+.workspace.dynamic-layout.preview-hidden .preview-section,
+.workspace.dynamic-layout.timeline-hidden .timeline-section {
+  display: none;
+}
+.workspace.dynamic-layout.preview-hidden .timeline-section {
+  flex: 1;
+  height: auto;
+}
+.workspace.dynamic-layout .workspace-resizer,
+.workspace.dynamic-layout .chat-resizer {
+  position: absolute;
+  left: -4px;
+  right: auto;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 20;
+  touch-action: none;
+  cursor: col-resize;
+}
+.workspace-resizer:after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  width: 2px;
+  top: 0;
+  bottom: 0;
+  background: transparent;
+}
+.workspace.dynamic-layout .workspace-resizer.on-right,
+.workspace.dynamic-layout .chat-resizer.on-right {
+  left: auto;
+  right: -4px;
+}
+.workspace-resizer:hover:after,
+.workspace-resizer:focus-visible:after,
+.resizing-workspace .workspace-resizer:after {
+  background: var(--accent-border);
+}
+.timeline-resizer {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+  z-index: 20;
+}
+.timeline-resizer:after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  height: 2px;
+  left: 0;
+  right: 0;
+}
+.timeline-resizer:hover:after,
+.timeline-resizer:focus-visible:after,
+.resizing-workspace .timeline-resizer:after {
+  background: var(--accent-border);
+}
+.timeline-top .timeline-resizer {
+  top: auto;
+  bottom: -4px;
+}
+.resizing-workspace {
+  user-select: none;
+}
+.resizing-workspace video {
+  pointer-events: none;
+}
+.workspace.dynamic-layout .scene-list {
+  display: block;
+}
+.workspace.dynamic-layout .scene-item {
+  width: 100%;
+  min-width: 0;
+}
+.workspace.dynamic-layout .project-caption,
+.workspace.dynamic-layout .library-tabs {
+  display: block;
+}
+.workspace.dynamic-layout .library-bottom {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.workspace.dynamic-layout .ai-panel .panel-title {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 64px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.workspace.dynamic-layout .ai-heading-actions {
+  gap: 2px;
+}
+.layout-dialog h3 {
+  font-size: 12px;
+  margin: 24px 0 12px;
+  color: var(--accent-text);
+}
+.layout-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.layout-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.layout-panel-row > span:first-child {
+  flex: 1;
+  font-size: 12px;
+}
+.layout-panel-row label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.layout-preview-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 22px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.layout-preview-settings select {
+  padding: 6px;
+  background: #29262f;
+  border: 1px solid #504958;
+  border-radius: 4px;
+  color: var(--ink);
+}
+@media (min-width: 761px) {
+  .workspace.dynamic-layout .preview-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .workspace.dynamic-layout .timeline-heading {
+    padding: 8px 10px;
+    height: auto;
+    min-height: 49px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .workspace.dynamic-layout .timeline-title h2 {
+    display: none;
+  }
+  .workspace.dynamic-layout .timeline-actions {
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+  .workspace.dynamic-layout .timeline-actions .button {
+    font-size: 9px;
+    padding: 6px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace.dynamic-layout,
+  .workspace.dynamic-layout.chat-hidden {
+    display: flex;
+    flex-direction: column;
+  }
+  .workspace.dynamic-layout > .library,
+  .workspace.dynamic-layout > .inspector,
+  .workspace.dynamic-layout > .editor,
+  .workspace.dynamic-layout > .ai-panel {
+    position: relative;
+    min-height: 0;
+  }
+  .workspace.dynamic-layout > .ai-panel {
+    height: calc(100dvh - 100px);
+    min-height: 600px;
+  }
+  .workspace.dynamic-layout > .editor {
+    min-height: 680px;
+  }
+  .workspace.dynamic-layout .preview-section {
+    min-height: 300px;
+  }
+  .workspace.dynamic-layout .timeline-section {
+    flex-basis: var(--timeline-height, 334px);
+  }
+  .workspace.dynamic-layout > .library {
+    max-height: 430px;
+    min-height: 250px;
+  }
+  .workspace.dynamic-layout > .inspector {
+    min-height: 450px;
+  }
+  .workspace.dynamic-layout .workspace-resizer,
+  .workspace.dynamic-layout .chat-resizer,
+  .workspace.dynamic-layout .timeline-resizer {
+    display: none;
+  }
+  .workspace.dynamic-layout.chat-focused > .ai-panel {
+    height: 100dvh;
+    min-height: 0;
+  }
+}

@@ -295,6 +295,6 @@
       poll();
     }
   });
-  toggle(localStorage.getItem("shapemove-chat-open") !== "0");
+  // Workspace layout restores panel visibility before chat initialization.
   setInterval(poll, 1500);
 })();
