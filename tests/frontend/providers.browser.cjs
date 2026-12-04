@@ -58,8 +58,40 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await page.locator('#providerURL').inputValue(),'https://api.deepseek.com/v1');
     assert.equal(await page.locator('.model-tokens').first().inputValue(),'8192');
     assert.equal((await config()).providers[0].has_api_key,true);
+    // Compact laptops, narrow tablets, phones and short landscape windows.
+    for(const [width,height] of [[1366,768],[1024,600],[800,600],[701,500],[390,844],[360,640],[667,375]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>document.querySelector('.models-content').scrollTop=0);
+      async function inView(selector) {
+        const box=await page.locator(selector).boundingBox();
+        assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,`${selector} clipped at ${width}x${height}: ${JSON.stringify(box)}`);
+        const hit=await page.locator(selector).evaluate(node=>{const b=node.getBoundingClientRect();return node.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));});
+        assert(hit,`${selector} covered at ${width}x${height}`);
+      }
+      await inView('#saveProvider');await inView('#saveAgentModels');
+      await page.click('#providerPresetToggle');
+      await page.click('[data-preset="custom"]');
+      await page.click('#providerPresetToggle');
+      await page.click('[data-preset="deepseek"]');
+      await page.locator('.model-name').first().fill('deepseek-chat');
+      await inView('#saveProvider');
+      await page.click('#saveProvider');
+      await page.waitForFunction(()=>document.querySelector('#providerDirty').textContent==='供应商已保存');
+      // Reach model selection without scrolling through every provider field.
+      await page.click('[data-model-section="agentModelBindings"]');
+      await inView('#defaultAgentModel');
+      await page.selectOption('#defaultAgentModel',saved.id+':chat');
+      await page.click('#saveAgentModels');
+      await page.waitForFunction(()=>document.querySelector('#providerTestResult').textContent.includes('Agent 默认模型和角色分工已保存'));
+      assert.equal((await config()).settings.default.model_alias,'chat');
+      const overflow=await page.locator('.models-content').evaluate(node=>node.scrollWidth>node.clientWidth+1);
+      assert.equal(overflow,false,`horizontal scroll in settings at ${width}x${height}`);
+      await page.click('[data-model-section="providerForm"]');
+      if(width===390)await page.screenshot({path:'/tmp/magentic-provider-mobile.png'});
+      if(width===1024)await page.screenshot({path:'/tmp/magentic-provider-compact.png'});
+    }
     assert.deepEqual(errors,[]);
-    console.log('PASS: DeepSeek save, retained key, reload, and visible URL/token validation without model requests');
+    console.log('PASS: DeepSeek persistence, validation, provider/model selection and visible save actions across 7 compact viewports; no model requests');
   } finally {
     await browser?.close();server.kill();
     await new Promise(resolve=>server.exitCode!==null?resolve():server.once('exit',resolve));

@@ -105,6 +105,13 @@
     changed=wasChanged;
     if(changed)notify(window.StudioI18n.t('有未保存的修改'));
   });
+  el('modelsDialog').querySelectorAll('[data-model-section]').forEach(button=>{
+    button.onclick=()=>{
+      const target=el(button.dataset.modelSection);
+      target.scrollIntoView({block:'start'});
+      if(target.id==='agentModelBindings')el('defaultAgentModel').focus({preventScroll:true});
+    };
+  });
   el('openModels').onclick=open;el('headerModels').onclick=open;
   el('addProvider').onclick=()=>{if(canLeave())show(null);};
   el('providerList').onclick=event=>{const item=event.target.closest('[data-provider]');if(item&&canLeave())show(item.dataset.provider);};

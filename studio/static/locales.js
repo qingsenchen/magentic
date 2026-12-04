@@ -1,6 +1,8 @@
 /* English UI catalog. Chinese source text is the stable translation key. */
 window.StudioMessages = {
   "en": {
+    "模型配置导航": "Model settings navigation",
+    "供应商配置": "Provider settings",
     "已取消": "Cancelled",
     "请求明细": "Request details",
     "镜头": "Shots",

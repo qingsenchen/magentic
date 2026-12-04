@@ -336,18 +336,23 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 ::selection{background:#654496;color:#ffffff}
 
 /* Model registry and Agent role setup. */
-.models-dialog{width:1080px;padding:24px;max-height:90vh;overflow:hidden}
+.models-dialog{width:1080px;max-width:calc(100vw - 24px);padding:20px;max-height:calc(100dvh - 24px);height:min(860px,calc(100dvh - 24px));overflow:hidden}
+.models-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.models-dialog>.dialog-heading{margin-bottom:0;gap:12px}
 .models-subtitle{font-size:11px;color:var(--muted);margin:8px 0 0}
-.models-layout{display:grid;grid-template-columns:205px minmax(0,1fr);border-top:1px solid var(--line);margin-top:20px;max-height:calc(90vh - 120px);overflow:auto}
-.models-sidebar{padding:20px 16px 20px 0;border-right:1px solid var(--line)}
+.models-layout{display:grid;grid-template-columns:205px minmax(0,1fr);border-top:1px solid var(--line);margin-top:16px;min-height:0;overflow:hidden}
+.models-sidebar{min-height:0;overflow:auto;padding:20px 16px 20px 0;border-right:1px solid var(--line)}
 .models-list-heading,.models-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}
 .models-list-heading strong{font-size:12px;font-weight:500}
-.models-content{min-width:0;padding:20px 0 10px 24px}
+.models-content{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 8px 16px 24px;scroll-padding-top:52px}
 .models-section-heading h3{font-size:13px;font-weight:550;margin:0}
 .provider-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .models-dialog .field{margin-bottom:17px}
 .models-dialog select{width:100%;padding:11px;background:#1b1d22;color:var(--ink);border:1px solid #454b56;border-radius:4px;min-width:0}
 .models-dialog .field label{line-height:1.6}
+.models-dialog input[type=checkbox]{width:auto;flex:0 0 auto;padding:0}
+.models-dialog .mute-label span{margin:0}
+.models-dialog .field label.mute-label{display:flex;align-items:center}
 .models-dialog .field label span{display:block;margin:3px 0 0}
 .provider-item{display:flex;align-items:center;gap:10px;width:100%;border:1px solid transparent;background:none;border-radius:4px;text-align:left;padding:12px 9px;margin-bottom:7px}
 .provider-item:hover{background:#303139}
@@ -362,16 +367,65 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .provider-model-row .field label{margin:0;font-size:9px}
 .provider-model-row .mute-label{margin-top:17px;white-space:nowrap}
 .provider-model-row .icon-button{margin-top:17px;width:25px}
-.provider-actions{display:flex;align-items:center;gap:12px;margin-top:18px}
-.provider-actions #saveProvider{margin-left:auto}
-.provider-actions .danger{font-size:11px}
 .model-test{display:flex;gap:12px;margin-top:23px;padding-top:20px;border-top:1px solid var(--line)}
 .model-test select{flex:1}
 .model-test-result{font-size:11px;color:var(--accent-text);line-height:1.8;min-height:20px;overflow-wrap:anywhere}
 .model-test-result.error{color:#ed9289}
 .agent-model-bindings{border-top:1px solid var(--line);margin-top:20px;padding-top:22px}
-@media(max-width:700px){.models-dialog{padding:17px;max-height:94vh}.models-layout{display:block;max-height:calc(94vh - 130px)}.models-sidebar{border-right:0;border-bottom:1px solid var(--line);padding:15px 0}#providerList{display:flex;overflow:auto;gap:8px}.provider-item{min-width:150px}.models-content{padding:20px 0}.provider-grid{grid-template-columns:1fr;gap:0}.provider-model-row{grid-template-columns:1fr 1fr}.provider-model-row .model-name-field{grid-column:1/3;grid-row:2}.provider-model-row .icon-button{grid-column:2;justify-self:end}.models-dialog .models-section-heading{flex-wrap:wrap}.provider-actions{flex-wrap:wrap}.model-test{flex-direction:column}.models-dialog .field label span{font-size:9px}}
-@media(min-width:701px){.models-layout{overflow:hidden}.models-sidebar{overflow:auto}.models-content{overflow:auto;padding-right:8px}}
+/* Keep actions outside the single editing scroll region, including short windows. */
+.model-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.model-dialog-actions>div{display:flex;gap:8px;flex-shrink:0}
+.model-dialog-actions .field-hint{min-width:0;overflow-wrap:anywhere}
+.model-section-links{position:sticky;top:-16px;z-index:2;display:flex;gap:8px;padding:10px 0;background:#25272d;border-bottom:1px solid var(--line);margin:-16px 0 16px}
+.model-section-links button{background:transparent;border:1px solid var(--line);border-radius:4px;color:var(--muted);padding:7px 10px;font-size:11px}
+.model-section-links button:hover,.model-section-links button:focus-visible{color:var(--ink);border-color:var(--accent-border)}
+.provider-model-row .field,.provider-grid>.field{min-width:0}
+.provider-model-row input{min-width:0}
+@media(max-width:1000px){
+  .provider-model-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .provider-model-row .model-name-field{grid-column:1/-1;grid-row:2}
+  .provider-model-row .mute-label{grid-column:2;grid-row:3;margin:0}
+  .provider-model-row .icon-button{grid-column:3;grid-row:1;margin:0}
+  .provider-model-row .field:nth-child(3){grid-column:1;grid-row:3}
+  .models-dialog .models-section-heading{flex-wrap:wrap}
+}
+@media(max-width:700px){
+  .models-dialog{padding:12px;max-height:calc(100dvh - 16px);height:calc(100dvh - 16px);max-width:calc(100vw - 16px)}
+  .models-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);margin-top:10px}
+  .models-sidebar{border-right:0;border-bottom:1px solid var(--line);padding:10px 0;max-height:150px}
+  .models-list-heading{margin-bottom:6px}
+  .models-sidebar>.field-hint{display:none}
+  #providerList{display:flex;overflow-x:auto;gap:8px}
+  .provider-item{min-width:150px;width:auto;flex-shrink:0;padding:8px;margin:4px 0 0}
+  .models-content{padding:16px 0}
+  .provider-grid{grid-template-columns:1fr;gap:0}
+  .model-test{flex-direction:column}
+  .models-dialog .field label span{font-size:10px}
+  .model-tools{flex-wrap:wrap}
+  .model-dialog-actions{gap:8px;flex-wrap:wrap;padding-top:8px}
+  .model-dialog-actions>div{margin-left:auto}
+  .model-dialog-actions .button{padding:9px 12px;font-size:12px}
+  .models-subtitle{display:none}
+  .models-dialog input:not([type=checkbox]),.models-dialog select{font-size:16px}
+}
+@media(max-height:500px){
+  .models-dialog{padding:10px}
+  .models-dialog .dialog-heading h2{font-size:15px}
+  .models-dialog .models-subtitle{display:none}
+  .models-sidebar{max-height:100px}
+  .models-layout{margin-top:8px}
+  .model-dialog-actions{padding-top:6px}
+  .model-section-links{padding:5px 0}
+  .model-section-links button{padding:5px 8px}
+}
+@media(max-height:500px) and (max-width:700px){
+  .models-sidebar{display:flex;align-items:center;gap:8px;max-height:56px;padding:4px 0}
+  .models-list-heading{margin:0;flex-shrink:0}
+  .models-list-heading strong{display:none}
+  #openLocalModels{flex-shrink:0}
+  #providerList{min-width:0;flex:1}
+  .provider-item{margin:0;padding:5px}
+}
 
 /* Right-side AI interaction panel, beside the inspector on wide workspaces. */
 .workspace{grid-template-columns:54px 208px minmax(330px,1fr) 280px 330px}
