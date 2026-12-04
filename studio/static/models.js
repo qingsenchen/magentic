@@ -3,7 +3,12 @@
   const el = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let data = null, selected = null, changed = false, busy = false;
-  const report = (message, error = false) => {el('providerTestResult').textContent=message;el('providerTestResult').classList.toggle('error',error);};
+  const report = (message, error = false) => {
+    const result=el('providerTestResult');
+    result.textContent=message;result.classList.toggle('error',error);
+    result.setAttribute('role',error?'alert':'status');
+    if(error){result.scrollIntoView({block:'nearest'});result.focus({preventScroll:true});}
+  };
   const notify = message => {el('providerDirty').textContent=message;};
   async function request(path, body, method='POST') {
     const response=await fetch(path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -66,7 +71,8 @@
     closePicker();renderPicker();
     el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?window.StudioI18n.t("已保存 · 留空保留"):window.StudioI18n.t("未配置");
     el('providerKey').placeholder=p?.has_api_key?window.StudioI18n.t("已保存，输入可替换"):window.StudioI18n.t("本地无鉴权服务可留空");
-    el('providerModelRows').innerHTML='';for(const model of p?.models||[])addRow(model);if(!p?.models.length)addRow();
+    const models=p?.models??initial?.models??[];
+    el('providerModelRows').innerHTML='';for(const model of models)addRow(model);if(!models.length)addRow();
     el('discoveredModelNames').innerHTML='';
     el('testModelSelect').innerHTML=p?.models.map(m=>`<option value="${esc(m.alias)}">${esc(m.alias)} / ${esc(m.model_name)}</option>`).join('')||`<option value="">${window.StudioI18n.html("请先保存一个模型")}</option>`;
     lock(false);
@@ -74,7 +80,7 @@
   function canLeave(){return !changed||confirm(window.StudioI18n.t("供应商有未保存修改，确定放弃？"));}
   function payload() {
     return {name:el('providerName').value,base_url:el('providerURL').value,preset:el('providerPreset').value,enabled:el('providerEnabled').checked,
-      api_key:el('providerKey').value,clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
+      api_key:el('providerKey').value.trim(),clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
       models:[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
   }
   async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
