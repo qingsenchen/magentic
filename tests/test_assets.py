@@ -3,6 +3,7 @@ import contextlib
 import json
 import sqlite3
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -115,7 +116,7 @@ class AssetTest(unittest.TestCase):
 
     def test_command_adapter_passes_actual_frame_as_argv(self):
         recipe = {'prompt': '人物', 'seed': '42', 'steps': 20, 'asset_inputs': {'first_frame_path': '/tmp/a frame.png'}}
-        args = generate_command({'provider': 'command', 'generator_script': '/bin/true'}, recipe, Path('/tmp/out.mp4'))
+        args = generate_command({'provider': 'command', 'generator_script': sys.executable}, recipe, Path('/tmp/out.mp4'))
         self.assertEqual(args[-2:], ['--first-frame', '/tmp/a frame.png'])
 
 

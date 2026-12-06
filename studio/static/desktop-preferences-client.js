@@ -6,7 +6,7 @@
 (() => {
   const saved = window.StudioDesktopPreferences;
   if (!saved) return;
-  const keys = ["magentic.locale", "magentic-workspace-layout-v1", "magentic-workspaces-v2", "story-project"];
+  const keys = ["magentic.locale", "magentic-workspace-layout-v1", "magentic-workspaces-v2", "story-project", "magentic.timeline-scale"];
   try {
     for (const key of keys) localStorage.removeItem(key);
     for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);

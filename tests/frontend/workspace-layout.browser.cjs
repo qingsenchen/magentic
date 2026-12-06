@@ -1,3 +1,4 @@
+const chooseDropdown = require("./dropdown-helper.cjs");
 /** Workspace docking and persistence across browser pages and server restarts. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
@@ -81,7 +82,7 @@ const root = path.resolve(__dirname, "../..");
     await page.locator("[data-layout-visible=inspector]").check();
     await page.locator('[data-layout-move=chat][data-direction="-1"]').click();
     await page.locator('[data-layout-move=chat][data-direction="-1"]').click();
-    await page.selectOption("#layoutTimelinePosition", "top");
+    await chooseDropdown(page, "#layoutTimelinePosition", "top");
     await page.locator("#layoutDialog .close-dialog").last().click();
     await resize("#inspectorResizer", -40, 0);
     const saved = await page.evaluate(() =>

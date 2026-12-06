@@ -142,10 +142,10 @@ Text, image, video, and speech backends are configured separately. Model environ
 | --- | --- |
 | Text | OpenAI-compatible Chat Completions APIs with tool calls; local GGUF through llama.cpp |
 | Image | Local Diffusers text-to-image |
-| Video | Local MiniMax H3 NVFP4, Wan T2V/I2V, or an executable adapter |
+| Video | Moark MiniMax-H3 API; local MiniMax H3 NVFP4, Wan T2V/I2V, or an executable adapter |
 | Speech | Local IndexTTS 2.5 or an executable adapter |
 
-Remote image, video, and speech API adapters are not built in yet. H3 has been tested on Linux with NVIDIA hardware; the other local engines currently have synthetic integration tests. See [backend support](docs/backend-modes.md).
+Video generation supports the [Moark MiniMax-H3 API](docs/moark-h3.md), configured in model settings, with 5/6-second video and generated audio. Remote image and speech API adapters are not built in yet. Local H3 has been tested on Linux with NVIDIA hardware; the other local engines currently have synthetic integration tests. See [backend support](docs/backend-modes.md).
 
 ### Text
 

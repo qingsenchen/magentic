@@ -20,10 +20,12 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle, video_api, extensions
 from .providers import generate_command
 from .render import inspect
 from . import platform_support
+from . import job_controls
+from . import timeline
 from .runtime_paths import helper_command, configure_media, default_desktop_data
 
 ROOT = Path(__file__).resolve().parent
@@ -143,11 +145,14 @@ def initialize():
         CREATE INDEX IF NOT EXISTS media_candidates ON media(project_id,scene_id);
         ''')
         model_config.initialize(con)
+        job_controls.initialize(con)
         audio.initialize(con)
         editorial.initialize(con)
         assets.initialize(con)
         local_runtime.initialize(con)
+        video_api.initialize(con)
         finishing.initialize(con)
+        timeline.initialize(con)
         usage.initialize(con)
         usage.recover(con)
         if con.execute('SELECT COUNT(*) FROM projects').fetchone()[0]:
@@ -226,13 +231,18 @@ def state(identity=None):
         projects = [dict(r) for r in con.execute('SELECT id,name,revision,updated FROM projects ORDER BY updated DESC')]
         p = project(con, identity or projects[0]['id'])
         media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
-        jobs = [dict(r) for r in con.execute('SELECT id,project_id,scene_id,kind,status,error,created,started,finished,media_id FROM jobs ORDER BY created DESC LIMIT 200')]
+        jobs = [dict(r) for r in con.execute('''SELECT j.id,j.project_id,j.scene_id,j.kind,j.status,j.error,
+            j.created,j.started,j.finished,j.media_id,t.task_id AS remote_task_id,t.phase AS remote_status,
+            t.price AS remote_price,t.currency AS remote_currency,COALESCE(g.paused,0) AS generation_paused
+            FROM jobs j LEFT JOIN video_api_tasks t ON t.job_id=j.id
+            LEFT JOIN generation_controls g ON g.project_id=j.project_id ORDER BY j.created DESC LIMIT 200''')]
         audio.public_state(con, p)
         candidates.attach(con, p)
         assets.attach(sys.modules[__name__], con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
-    return dict(project=p, projects=projects, jobs=jobs, provider=SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=local_runtime.public_capabilities(sys.modules[__name__]), local_video=local_runtime.selected_name(sys.modules[__name__], 'video'))
+        remote = video_api.public(con)
+    return dict(project=p, projects=projects, jobs=jobs, generation_paused=job_controls.paused(sys.modules[__name__],p['id']), provider='moark_h3' if remote['enabled'] else SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=local_runtime.public_capabilities(sys.modules[__name__]), local_video=local_runtime.selected_name(sys.modules[__name__], 'video'), video_api=remote)
 
 
 def enqueue(identity, requested, export=False, connection=None):
@@ -278,6 +288,15 @@ def enqueue(identity, requested, export=False, connection=None):
                     if local_profile['engine'] == 'wan_i2v' and not snapshot['asset_inputs'].get('first_frame_path'):
                         raise ValueError('所选 Wan I2V 模型需要首帧模式和已确认定帧')
                     snapshot['local_model'] = local_profile
+                else:
+                    remote = video_api.snapshot(con)
+                    if remote:
+                        if snapshot['asset_inputs'].get('first_frame_path'):
+                            raise ValueError('当前 Moark H3 API 仅接入文生音视频，不支持首帧输入')
+                        snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**31))
+                        if int(snapshot['seed']) >= 2**31:
+                            raise ValueError('Moark H3 实验种子需要为 0～2147483647')
+                        snapshot['remote_video'] = remote
                 entries.append((s['id'], 'generate', snapshot))
             if wanted - {s['id'] for s in p['scenes']}:
                 raise APIError(400, '分镜不存在，请刷新页面')
@@ -304,6 +323,10 @@ def alive(job):
     return platform_support.matching_process(job['pid'], [job['path']]) is not None
 
 
+def generation_checkpoint(job):
+    return job_controls.wait(sys.modules[__name__],job)
+
+
 def run_job(job):
     path = Path(job['path'])
     logpath = DATA / 'jobs' / f'{job["id"]}.log'
@@ -315,7 +338,11 @@ def run_job(job):
         if prior:
             job = dict(job, started=prior['created'], pid=prior['pid'])
     process = None
-    if not job['started']:
+    if isinstance(snapshot, dict) and snapshot.get('remote_video'):
+        job_controls.wait(sys.modules[__name__],job)
+        if not path.is_file():
+            video_api.generate(sys.modules[__name__], job, snapshot)
+    elif not job['started']:
         if managed:
             request = dict(snapshot, output=str(path))
             request['first_frame_path'] = snapshot.get('asset_inputs', {}).get('first_frame_path')
@@ -323,7 +350,10 @@ def run_job(job):
             with db() as con:
                 con.execute("UPDATE jobs SET pid=?,started=?,status=CASE WHEN status='cancelled' THEN status ELSE 'running' END WHERE id=?", (process.pid, time.time(), job['id']))
             logpath.write_text('本机直接推理，模型：' + snapshot['local_model']['name'] + '\n运行日志：/api/local-models/runs/' + identity + '/log\n')
-            local_runtime.wait(sys.modules[__name__], identity, process, snapshot['local_model']['timeout'])
+            if job['kind'] == 'generate':
+                job_controls.started(sys.modules[__name__], job)
+            pause_check = (lambda: job_controls.wait(sys.modules[__name__],job)) if job['kind'] == 'generate' else None
+            local_runtime.wait(sys.modules[__name__], identity, process, snapshot['local_model']['timeout'], pause_check=pause_check)
         elif job['kind'] == 'generate':
             args = generate_command(SETTINGS, snapshot, path)
         elif job['kind'] == 'speech':
@@ -337,7 +367,9 @@ def run_job(job):
                 process = platform_support.spawn(args, stdin=subprocess.DEVNULL, stdout=logfile,
                                            stderr=subprocess.STDOUT, env=platform_support.external_environment())
             with db() as con:
-                con.execute("UPDATE jobs SET pid=?,started=?,status='running' WHERE id=?", (process.pid, time.time(), job['id']))
+                con.execute("UPDATE jobs SET pid=?,started=?,status=CASE WHEN status='cancelled' THEN status ELSE 'running' END WHERE id=?", (process.pid, time.time(), job['id']))
+            if job['kind'] == 'generate':
+                job_controls.started(sys.modules[__name__],job)
             code = process.wait()
             if code != 0:
                 raise RuntimeError(logpath.read_text(errors='replace')[-5000:] or f'任务退出码 {code}')
@@ -376,11 +408,13 @@ def run_job(job):
             con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), job['id'], job['id']))
         return
     video_snapshot = snapshot.get('video', []) if isinstance(snapshot, dict) else snapshot
-    expected = 5 if job['kind'] == 'generate' else sum(s['trim_end'] - s['trim_start'] for s in video_snapshot)
-    if abs(duration - expected) > 0.12:
+    expected = (snapshot['remote_video']['duration_seconds'] if snapshot.get('remote_video') else local_runtime.video_duration(snapshot.get('local_model'))) if job['kind'] == 'generate' else sum(s['trim_end'] - s['trim_start'] for s in video_snapshot)
+    if not (isinstance(snapshot,dict) and snapshot.get('remote_video')) and abs(duration - expected) > 0.12:
         raise RuntimeError(f'成品时长不符：{duration} 秒，预期 {expected} 秒')
     thumb = thumbnail(path)
     with db() as con:
+        if con.execute('SELECT status FROM jobs WHERE id=?',(job['id'],)).fetchone()['status'] == 'cancelled':
+            return
         con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?,?)',
                     (job['id'], job['project_id'], job['scene_id'], str(path), str(thumb) if thumb else None,
                      duration, snapshot['prompt'] if job['kind'] == 'generate' else '',
@@ -389,7 +423,7 @@ def run_job(job):
             p = project(con, job['project_id'])
             for s in p['scenes']:
                 if s['id'] == job['scene_id'] and not s['media_id']:
-                    s.update(media_id=job['id'], trim_start=0, trim_end=5)
+                    s.update(media_id=job['id'], trim_start=0, trim_end=round(duration * 24) / 24)
             save_project(con, p)
         con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=?", (time.time(), job['id'], job['id']))
 
@@ -398,7 +432,9 @@ def worker():
     while not STOP.is_set():
         try:
             with db() as con:
-                row = con.execute("SELECT * FROM jobs WHERE status IN ('running','queued') ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END,created LIMIT 1").fetchone()
+                row = con.execute("""SELECT j.* FROM jobs j LEFT JOIN generation_controls g ON g.project_id=j.project_id
+                    WHERE j.status IN ('running','queued') AND (j.kind!='generate' OR COALESCE(g.paused,0)=0)
+                    ORDER BY CASE j.status WHEN 'running' THEN 0 ELSE 1 END,j.created LIMIT 1""").fetchone()
                 job = dict(row) if row else None
                 if job:
                     con.execute("UPDATE jobs SET status='running' WHERE id=?", (job['id'],))
@@ -407,6 +443,10 @@ def worker():
                 try:
                     usage_id = usage.begin_job(sys.modules[__name__], job)
                     run_job(job)
+                except video_api.Paused:
+                    break
+                except job_controls.Cancelled:
+                    pass
                 except Exception as exc:
                     with db() as con:
                         con.execute("UPDATE jobs SET status='failed',finished=?,error=? WHERE id=? AND status!='cancelled'", (time.time(), str(exc)[-6000:], job['id']))
@@ -424,6 +464,32 @@ def worker():
 
 class Handler(BaseHTTPRequestHandler):
     server_version = 'Storyboard/1.0'
+
+    def chat_stream(self, identity):
+        with db() as con:
+            project(con,identity)
+        self.send_response(200)
+        self.send_header('Content-Type','text/event-stream; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Accel-Buffering','no')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Connection','close')
+        self.end_headers()
+        self.close_connection=True
+        previous,heartbeat='',time.monotonic()
+        try:
+            while not STOP.is_set():
+                with db() as con:
+                    value=agent.history(sys.modules[__name__],con,identity)
+                encoded=json.dumps(value,ensure_ascii=False)
+                if encoded!=previous:
+                    self.wfile.write(('data: '+encoded+'\n\n').encode('utf-8'))
+                    self.wfile.flush();previous=encoded;heartbeat=time.monotonic()
+                elif time.monotonic()-heartbeat>12:
+                    self.wfile.write(b': heartbeat\n\n');self.wfile.flush();heartbeat=time.monotonic()
+                STOP.wait(.1 if any(run['status']=='running' for run in value['runs']) else .5)
+        except (BrokenPipeError,ConnectionResetError,OSError):
+            pass
 
     def log_message(self, fmt, *args):
         if '/api/state' not in self.path:
@@ -521,6 +587,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response({'busy': bool(active), 'active': active, 'locale': DESKTOP.preferences().get('magentic.locale', 'zh-CN')})
         if project_bundle.dispatch(self, sys.modules[__name__], method, path):
             return
+        if job_controls.dispatch(self, sys.modules[__name__], method, path):
+            return
+        if video_api.dispatch(self, sys.modules[__name__], method, path):
+            return
         if (method == 'GET' or path.endswith('/finishing/sound-upload')) and finishing.dispatch(self, sys.modules[__name__], method, path):
             return
         if method == 'GET' and local_runtime.dispatch(self, sys.modules[__name__], method, path):
@@ -529,6 +599,9 @@ class Handler(BaseHTTPRequestHandler):
             if assets.dispatch(self, sys.modules[__name__], method, path):
                 return
         if method == 'GET':
+            stream_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat/stream',path)
+            if stream_match:
+                return self.chat_stream(stream_match[1])
             chat_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/chat', path)
             if chat_match:
                 with db() as con:
@@ -555,6 +628,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(HARNESS.service('production').state(production_match[1]))
             if path == '/api/agent/plugins':
                 return self.json_response({'plugins': HARNESS.inventory()})
+            if path == '/api/extensions':
+                with db() as con:
+                    return self.json_response(extensions.inventory(sys.modules[__name__], con))
+            skill_match = re.fullmatch(r'/api/extensions/skills/([A-Za-z0-9][A-Za-z0-9_.-]{0,79})', path)
+            if skill_match:
+                try:
+                    return self.json_response(extensions.skill_detail(DATA, skill_match[1]))
+                except (OSError, UnicodeError, ValueError):
+                    raise APIError(404, '技能文件无法读取，请检查 UTF-8 编码、文件大小和路径') from None
+            clipboard_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/edit/clipboard', path)
+            if clipboard_match:
+                return self.json_response(timeline.clipboard_state(sys.modules[__name__], clipboard_match[1]))
             if path == '/api/usage':
                 with db() as con:
                     return self.json_response(usage.report(con, query))
@@ -579,7 +664,14 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/finishing.js': 'finishing.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/timeline-editor.js':'timeline-editor.js','/timeline-editor.css':'timeline-editor.css','/chat-sidebar.css': 'chat-sidebar.css', '/dropdowns.js': 'dropdowns.js', '/dropdowns.css': 'dropdowns.css', '/logo.svg': 'logo.svg', '/video-api.js': 'video-api.js', '/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/finishing.js': 'finishing.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static.update({
+                '/artplayer.js': 'artplayer.js', '/artplayer.css': 'artplayer.css',
+                '/artplayer-LICENSE.txt': 'artplayer-LICENSE.txt',
+                '/media-player.js': 'media-player.js', '/media-player.css': 'media-player.css',
+                '/timeline-menu.js': 'timeline-menu.js',
+                '/extensions.js': 'extensions.js', '/extensions.css': 'extensions.css',
+            })
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
             raise APIError(404, '页面不存在')
@@ -589,6 +681,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and match:
             return self.upload(match[1])
         body = self.body()
+        if timeline.dispatch(self, sys.modules[__name__], method, path, body):
+            return
         if finishing.dispatch(self, sys.modules[__name__], method, path, body):
             return
         if local_runtime.dispatch(self, sys.modules[__name__], method, path, body):

@@ -150,11 +150,12 @@ def begin_job(app, job):
     if job['kind'] not in ('generate', 'speech', 'image'): return None
     snapshot = json.loads(job['snapshot'])
     profile = snapshot.get('local_model')
+    remote = snapshot.get('remote_video')
     kind = {'generate': 'video', 'speech': 'audio', 'image': 'image'}[job['kind']]
     provider = app.SETTINGS['tts_provider'] if kind == 'audio' else app.SETTINGS['provider']
-    source = 'local' if profile else 'demo' if provider == 'demo' else 'command'
-    identity = begin(app.DATA, source=source, kind=kind, provider_name=profile['name'] if profile else provider,
-                     model=profile['id'] if profile else provider, operation='generate', job_id=job['id'],
+    source = 'api' if remote else 'local' if profile else 'demo' if provider == 'demo' else 'command'
+    identity = begin(app.DATA, source=source, kind=kind, provider_name='Moark' if remote else profile['name'] if profile else provider,
+                     model=remote['model'] if remote else profile['id'] if profile else provider, operation='generate', job_id=job['id'],
                      project_id=job['project_id'], started=job['started'] or time.time())
     if kind == 'audio' and number(snapshot.get('voice_duration')) is not None:
         with connect(app.DATA) as con:

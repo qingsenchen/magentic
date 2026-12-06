@@ -125,6 +125,22 @@ def setup(ctx):
         function("get_production", "读取当前制作进度、待确认方案和操作。"),
         lambda context: service.state(context["project_id"]),
     )
+    ctx.tool(
+        function(
+            "request_user_input",
+            "当必须让用户澄清范围或选择处理方式时，以界面选项提问。"
+            "用户也可填写其他回答。提交后停止本轮，等待用户在卡片中选择；不会执行项目操作。",
+            dict(question=TEXT, options=dict(
+                type="array", minItems=1, maxItems=3,
+                items=dict(type="object", properties=dict(label=TEXT, description=TEXT),
+                           required=["label", "description"], additionalProperties=False),
+            ), revision=REV),
+            ["question", "options", "revision"],
+        ),
+        lambda context, revision, question, options: service.ask(
+            context["project_id"], revision, question, options, context.get("run_id")
+        ),
+    )
     ctx.prompt(
         "production-guidance",
         """这是通用视频工作区，文稿、素材、镜头、剪辑和声音可独立处理，不预设制作顺序。
@@ -133,8 +149,10 @@ def setup(ctx):
 需要批量安排镜头并让用户审阅时可使用 propose_production；这是可选工具，不是所有任务的前置步骤。
 按用户意图自由编写 Markdown，不强制开场、伏笔、反转或固定叙事结构，不擅自增加剧情、对白或风格。
 镜头语言与用途按内容需要填写；当前批量方案工具每镜生成5秒、最多12镜，这是适配器约束，不是创作模板。
-不预设总时长、镜头数量或对白字数。尊重用户明确要求，缺少必要信息时简短询问。
-返回awaiting_confirmation表示只准备了方案，必须告知用户在卡片中检查和确认，不能声称已执行。
+不预设总时长、镜头数量或对白字数。尊重用户明确要求。
+必须让用户选择处理方式或澄清必要范围时调用request_user_input，用1～3个明确选项呈现；不要只在聊天文字中列编号、问“是否继续”并等待口头确认。
+用户意图和范围明确时，直接调用删除、生成、导出等工具准备操作确认卡，不先用文字再次征求许可。界面确认由系统处理，不能把聊天中的“同意”当作已经按下确认。
+返回awaiting_confirmation表示只准备了待确认内容，直接结束本轮，不能声称已执行，也不用再追加“请在上方卡片确认”等重复说明。
 一次只准备一个明确方案或一组操作，等待界面确认后结束本轮；后续模型请求可通过get_production读取确认与制作状态。
 用户选择批量生成后，系统跟踪该批任务并提供可选导出确认；不调用此工具时不强加批量流程，不用让模型反复轮询。""",
     )

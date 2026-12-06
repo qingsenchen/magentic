@@ -224,11 +224,13 @@ window.StudioReferences = (() => {
     });
 
     return {
+      add,
       setProject(id) {
         projectId = id;
         render();
       },
       setLocked(value) {
+        if (locked === value) return;
         locked = value;
         render();
       },

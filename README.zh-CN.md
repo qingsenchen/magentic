@@ -142,14 +142,14 @@ magentic --provider demo
 | --- | --- |
 | 文本 | 支持工具调用的 OpenAI 兼容 Chat Completions API；通过 llama.cpp 运行的本机 GGUF |
 | 图片 | 本机 Diffusers 文生图 |
-| 视频 | 本机 MiniMax H3 NVFP4、Wan T2V/I2V，或可执行适配脚本 |
+| 视频 | 模力方舟 MiniMax-H3 API；本机 MiniMax H3 NVFP4、Wan T2V/I2V，或可执行适配脚本 |
 | 语音 | 本机 IndexTTS 2.5，或可执行适配脚本 |
 
-图片、视频和语音的远程 API 适配器尚未内置。H3 已在 Linux NVIDIA 环境验证，其他本机引擎目前由合成集成测试覆盖。详见 [后端支持情况](docs/backend-modes.md)。
+视频已接入[模力方舟 MiniMax-H3 API](docs/moark-h3.md)，可在模型配置中启用，生成 5/6 秒画面与原声。图片和语音的远程 API 适配器尚未内置。本机 H3 已在 Linux NVIDIA 环境验证，其他本机引擎目前由合成集成测试覆盖。详见 [后端支持情况](docs/backend-modes.md)。
 
 ### 文本模型
 
-打开「模型配置」，添加供应商，填写 Base URL、API Key 和模型 ID，再选择默认模型。导演及各专业智能体可以分别配置模型，未单独绑定时使用默认模型。本机文本模型启用后供全体智能体共用。新供应商默认使用 [Moark](https://moark.com) 预设，也可选择其他供应商或手动填写地址。连接测试会向供应商发送一次短请求。
+打开「模型配置」，添加供应商，填写 Base URL、API Key 和模型 ID，首次保存后自动设为对话模型。导演及各专业智能体可以分别配置模型，未单独绑定时使用默认模型。本机文本模型启用后供全体智能体共用。新供应商默认使用 [Moark](https://moark.com) 预设，也可选择其他供应商或手动填写地址。连接测试会向供应商发送一次短请求。
 
 ### 本机推理
 

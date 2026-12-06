@@ -35,7 +35,10 @@ def main():
         sys.path.insert(0, profile['repo_path'])
     if args.check:
         missing = []
-        for name in spec['packages']:
+        packages = list(spec['packages'])
+        if profile['options'].get('text_encoder_quantization') == 'int8':
+            packages.append('optimum.quanto')
+        for name in packages:
             try:
                 if importlib.util.find_spec(name) is None:
                     missing.append(name)

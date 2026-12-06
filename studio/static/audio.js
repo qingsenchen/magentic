@@ -1,6 +1,5 @@
 'use strict';
 (() => {
-  const px = 40;
   let selectedAudio = null, mode = 'video', voices = [], projectId = null, moving = null;
   const players = new Map();
   let audioContext = null;
@@ -25,6 +24,7 @@
     return `<svg viewBox="0 0 ${Math.max(1,end-start)} 40" preserveAspectRatio="none" aria-hidden="true">${peaks.slice(start,end).map((v,i)=>`<path d="M${i} ${20-v*19}V${20+v*19}"/>`).join('')}</svg>`;
   }
   function paint() {
+    const px = timelinePixels();
     if(!project)return;
     const clips=project.audio_clips||[], total=cutScenes().reduce((n,s)=>n+clipLength(s),0);
     const width=Math.max(200,total*px,...clips.map(c=>(c.start+clipLength(c))*px));
@@ -39,7 +39,10 @@
     const finishing = project.finishing || {sounds:[],subtitles:[]};
     for (const [id, items, subtitle] of [['soundtrackLane',finishing.sounds,false],['subtitleLane',finishing.subtitles,true]]) {
       $(id).style.width=`${Math.max(width,...items.map(c=>(c.start+(subtitle?c.end-c.start:clipLength(c)))*px))}px`;
-      $(id).innerHTML=items.map(c=>`<button class="finishing-clip ${c.muted?'muted':''}" style="left:${c.start*px}px;width:${Math.max(8,(subtitle?c.end-c.start:clipLength(c))*px)}px" title="${escapeHTML(subtitle?c.text:window.StudioI18n.t('配乐与音效'))}">${escapeHTML(subtitle?c.text:window.StudioI18n.t('配乐与音效'))}</button>`).join('');
+      $(id).innerHTML=items.map(c=>`<button class="finishing-clip ${c.muted?'muted':''}" ${subtitle?`data-subtitle="${c.id}"`:`data-sound="${c.id}"`} title="${escapeHTML(subtitle?c.text:window.StudioTimeline?.soundAsset(c.asset_id)?.name||window.StudioI18n.t('配乐与音效'))}">${subtitle?escapeHTML(c.text):`<span class="sound-clip-name">${escapeHTML(window.StudioTimeline?.soundAsset(c.asset_id)?.name||window.StudioI18n.t('音频片段'))}</span>${waveform({...c,asset:window.StudioTimeline?.soundAsset(c.asset_id)})}<span class="audio-trim-handle" data-edge="in"></span><span class="audio-trim-handle" data-edge="out"></span>`}</button>`).join('');
+      $(id).querySelectorAll('.finishing-clip').forEach((node,index)=>{
+        const clip=items[index];node.style.left=`${clip.start*px}px`;node.style.width=`${Math.max(8,(subtitle?clip.end-clip.start:clipLength(clip))*px)}px`;
+      });
     }
     let sourceOffset=0;
     $('sourceTrack').querySelectorAll('[data-scene]').forEach((node,i)=>{
@@ -125,6 +128,7 @@
     $('dialogueTrack').setPointerCapture(e.pointerId);e.preventDefault();
   });
   $('dialogueTrack').addEventListener('pointermove',e=>{
+    const px = timelinePixels();
     if(!moving)return;const c=clip();if(!c)return;
     c.start=Math.min(3600,Math.max(0,Math.round((moving.start+(e.clientX-moving.x)/px)*24)/24));
     const el=$('dialogueTrack').querySelector(`[data-audio="${c.id}"]`);if(el)el.style.left=`${c.start*px}px`;
@@ -162,4 +166,6 @@
     requestAnimationFrame(syncAudio);
   }
   requestAnimationFrame(syncAudio);
+  window.StudioAudioEditing = {paint,selection:()=>mode==='audio'&&selectedAudio?{kind:'dialogue',id:selectedAudio}:null,
+    select(id){selectedAudio=id;show('audio');}};
 })();

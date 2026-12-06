@@ -39,6 +39,7 @@ window.StudioWorkspaceLayout = (() => {
     }
   }
   function effective() {
+    if (workspaces.page === "extensions") return [];
     if (workspaces.home) return ["chat"];
     if (state.focused && state.visible.chat) return ["chat"];
     const activeDock = state.visible[state.activeTab]
@@ -57,16 +58,24 @@ window.StudioWorkspaceLayout = (() => {
   }
 
   function render() {
+    const extensions = workspaces.page === "extensions";
     const ids = effective(),
       mobile = innerWidth <= 760,
-      focus = workspaces.home || (state.focused && state.visible.chat);
-    document.body.classList.toggle("chat-home", workspaces.home);
+      focus = !extensions && (workspaces.home || (state.focused && state.visible.chat));
+    document.body.classList.toggle("chat-home", workspaces.home && !extensions);
+    document.body.classList.toggle("extensions-open", extensions);
+    el("extensionsWorkspace").hidden = !extensions;
+    el("navExtensions").classList.toggle("active", extensions);
+    el("navExtensions").setAttribute("aria-pressed", String(extensions));
+    el("navScenes").classList.toggle("active", !extensions);
+    el("navScenes").setAttribute("aria-pressed", String(!extensions));
     el("returnConversation").hidden = workspaces.home;
     workspace.classList.add("dynamic-layout");
     document.body.dataset.workmode = mode;
     workspace.classList.toggle("dock-grouped", state.docked);
     workspace.dataset.libraryTab = state.libraryTab;
-    el("dockTabs").hidden = !state.docked || focus;
+    el("dockTabs").hidden = extensions || !state.docked || focus;
+    el("toggleChat").hidden = extensions;
     document.querySelectorAll("[data-dock-tab]").forEach((button) => {
       button.classList.toggle("selected", ids.includes(button.dataset.dockTab));
       button.setAttribute(
@@ -75,13 +84,13 @@ window.StudioWorkspaceLayout = (() => {
       );
     });
     document.querySelectorAll("[data-workspace]").forEach((button) => {
-      button.classList.toggle("selected", button.dataset.workspace === mode);
+      button.classList.toggle("selected", !extensions && button.dataset.workspace === mode);
       button.setAttribute(
         "aria-pressed",
-        String(button.dataset.workspace === mode),
+        String(!extensions && button.dataset.workspace === mode),
       );
     });
-    workspace.classList.toggle("chat-hidden", !state.visible.chat && !workspaces.home);
+    workspace.classList.toggle("chat-hidden", !extensions && !state.visible.chat && !workspaces.home);
     workspace.classList.toggle("chat-focused", focus);
     workspace.classList.remove("chat-with-inspector");
     workspace.classList.toggle(
@@ -91,18 +100,18 @@ window.StudioWorkspaceLayout = (() => {
     workspace.classList.toggle("preview-hidden", !state.visible.preview);
     workspace.classList.toggle("timeline-hidden", !state.visible.timeline);
     let widths = { ...state.widths };
-    if (!mobile && !focus) {
+    if (!mobile && !focus && !extensions) {
       const side = ids.filter((id) => id !== "editor");
-      const budget = Math.max(0, innerWidth - 54 - 260);
+      const budget = Math.max(0, innerWidth - 44 - 260);
       const requested = side.reduce((sum, id) => sum + widths[id], 0);
       if (requested > budget)
         side.forEach((id) => {
           widths[id] = Math.floor((widths[id] * budget) / requested);
         });
     }
-    workspace.style.gridTemplateColumns = workspaces.home ? "minmax(0,1fr)" : focus
-      ? "54px minmax(0,1fr)"
-      : "54px " +
+    workspace.style.gridTemplateColumns = extensions ? "44px minmax(0,1fr)" : workspaces.home ? "minmax(0,1fr)" : focus
+      ? "44px minmax(0,1fr)"
+      : "44px " +
         ids
           .map((id) => (id === "editor" ? "minmax(0,1fr)" : `${widths[id]}px`))
           .join(" ");
@@ -135,7 +144,9 @@ window.StudioWorkspaceLayout = (() => {
       }
     }
     el("toggleChat").setAttribute("aria-expanded", String(state.visible.chat));
-    el("focusChat").textContent = focus ? window.StudioI18n.t("返回剪辑 ↙") : window.StudioI18n.t("展开对话 ↗");
+    el("focusChat").textContent = focus ? "↙" : "↗";
+    el("focusChat").setAttribute("aria-label", window.StudioI18n.t(focus ? "返回剪辑 ↙" : "展开对话 ↗"));
+    el("focusChat").title = window.StudioI18n.t(focus ? "返回剪辑 ↙" : "展开对话 ↗");
     el("focusChat").setAttribute("aria-pressed", String(focus));
     el("chatInspector").setAttribute(
       "aria-pressed",
@@ -143,7 +154,7 @@ window.StudioWorkspaceLayout = (() => {
     );
     el("chatInspector").hidden = focus;
     el("timelineResizer").hidden =
-      mobile || focus || !state.visible.preview || !state.visible.timeline;
+      extensions || mobile || focus || !state.visible.preview || !state.visible.timeline;
     el("timelineResizer").setAttribute(
       "aria-valuenow",
       String(Math.min(state.timelineHeight, maxTimeline)),
@@ -156,7 +167,7 @@ window.StudioWorkspaceLayout = (() => {
     syncSettings();
     window.dispatchEvent(
       new CustomEvent("workspace-layout", {
-        detail: { mode, libraryTab: state.libraryTab, docked: state.docked },
+        detail: { mode, libraryTab: state.libraryTab, docked: state.docked, page: workspaces.page },
       }),
     );
   }
@@ -167,18 +178,20 @@ window.StudioWorkspaceLayout = (() => {
     save();
   }
   function toggle(open) {
+    if (open) workspaces.page = "workspace";
     if (workspaces.home && !open) { openWorkspace(mode); return; }
     update((s) => {
       s.visible.chat = open;
       if (open) s.activeTab = "chat";
       if (!open) {
-        s.visible.inspector = true;
+        // Closing the docked sidebar should free the editor space.
+        if (s.docked) s.visible.inspector = false;
         s.focused = false;
-        s.activeTab = "inspector";
       }
     });
   }
   function setFocus(value) {
+    workspaces.page = "workspace";
     if (workspaces.home && !value) { openWorkspace(mode); return; }
     update((s) => {
       s.focused = value;
@@ -342,6 +355,7 @@ window.StudioWorkspaceLayout = (() => {
       s.timelinePosition = el("layoutTimelinePosition").value;
     });
   el("resetLayout").onclick = () => {
+    workspaces.page = "workspace";
     workspaces.home = false;
     state = model.modeDefault(mode);
     render();
@@ -350,6 +364,7 @@ window.StudioWorkspaceLayout = (() => {
   el("layoutPresets").onclick = (event) => {
     const preset = event.target.dataset.layoutPreset;
     if (!preset) return;
+    workspaces.page = "workspace";
     workspaces.home = false;
     update((s) => {
       s.focused = preset === "chat";
@@ -369,6 +384,7 @@ window.StudioWorkspaceLayout = (() => {
       s.activeTab = s.activeTab === "inspector" ? "chat" : "inspector";
     });
   window.addEventListener("workspace-inspector", () => {
+    workspaces.page = "workspace";
     workspaces.home = false;
     update((s) => {
       s.visible.inspector = true;
@@ -379,6 +395,7 @@ window.StudioWorkspaceLayout = (() => {
   document.addEventListener("keydown", (event) => {
     if (
       event.key === "Escape" &&
+      workspaces.page !== "extensions" &&
       !workspaces.home &&
       state.focused &&
       state.visible.chat &&
@@ -386,37 +403,58 @@ window.StudioWorkspaceLayout = (() => {
     )
       setFocus(false);
   });
-  function setMode(next) {
+  function setMode(requested) {
+    const next = model.resolveMode(requested);
     if (!model.MODES.includes(next)) return;
-    const wasHome = workspaces.home;
+    workspaces.page = "workspace";
+    const wasHome = workspaces.home, changed = next !== mode;
     workspaces.home = false;
-    if (next === mode) { if (wasHome) state.focused = false; render(); save(); return; }
-    workspaces.layouts[mode] = state;
-    mode = next;
-    state = workspaces.layouts[mode];
+    if (changed) {
+      workspaces.layouts[mode] = state;
+      mode = next;
+      state = workspaces.layouts[mode];
+    }
     if (wasHome) state.focused = false;
     render();
     save();
-    if (mode === "sound")
-      window.dispatchEvent(new Event("workspace-audio-mode"));
-    else window.dispatchEvent(new Event("workspace-video-mode"));
+    // Older agents and links keep reaching the tools within the editing view.
+    if (requested === "sound") window.dispatchEvent(new Event("workspace-audio-mode"));
+    else if (changed || requested === "generate") window.dispatchEvent(new Event("workspace-video-mode"));
+    if (requested === "generate") window.StudioCandidates.open();
   }
   function openWorkspace(next) {
-    if (!model.MODES.includes(next)) return;
+    if (!model.MODES.includes(model.resolveMode(next))) return;
     setMode(next);
     if (state.focused) update(s => { s.focused = false; });
   }
   function showConversation() {
+    workspaces.page = "workspace";
     workspaces.home = true;
     render(); save();
     el("chatInput").focus({ preventScroll: true });
   }
   el("returnConversation").onclick = showConversation;
+  function showExtensions() {
+    for (const id of ["player", "sourcePlayer"]) el(id).pause();
+    workspaces.page = "extensions";
+    render(); save();
+    el("extensionsHeading").focus({preventScroll: true});
+  }
+  function returnToWorkspace() {
+    workspaces.page = "workspace";
+    render(); save();
+    (workspaces.home ? el("chatInput") : el("navScenes")).focus({preventScroll: true});
+  }
+  document.querySelectorAll("[data-open-extensions]").forEach(button => {
+    button.onclick = showExtensions;
+  });
+  el("extensionsBack").onclick = returnToWorkspace;
   document.querySelectorAll("[data-open-workspace]").forEach(button => {
     button.onclick = () => openWorkspace(button.dataset.openWorkspace);
   });
   function setLibraryTab(tab) {
     if (!["story", "media", "assets"].includes(tab)) return;
+    workspaces.page = "workspace";
     update((s) => {
       workspaces.home = false;
       s.focused = false;
@@ -432,6 +470,7 @@ window.StudioWorkspaceLayout = (() => {
     const button = event.target.closest("[data-dock-tab]");
     if (button)
       update((s) => {
+        workspaces.page = "workspace";
         s.visible[button.dataset.dockTab] = true;
         s.activeTab = button.dataset.dockTab;
         s.focused = false;
@@ -447,6 +486,7 @@ window.StudioWorkspaceLayout = (() => {
     const heading =
       node.querySelector(".panel-title") ||
       node.querySelector(".preview-heading");
+    if (!heading) continue;
     heading.draggable = true;
     heading.title = window.StudioI18n.t("拖动标题交换面板位置，拖到右侧标签合并 AI 与属性");
     heading.addEventListener("dragstart", (event) => {
@@ -495,7 +535,6 @@ window.StudioWorkspaceLayout = (() => {
   });
   window.addEventListener("resize", render);
   render();
-  if (mode === "sound") window.dispatchEvent(new Event("workspace-audio-mode"));
   return {
     toggle,
     setFocus,
@@ -504,6 +543,9 @@ window.StudioWorkspaceLayout = (() => {
     getMode: () => mode,
     openWorkspace,
     showConversation,
+    showExtensions,
+    returnToWorkspace,
+    getPage: () => workspaces.page,
     isHome: () => workspaces.home,
     getState: () => structuredClone(state),
   };

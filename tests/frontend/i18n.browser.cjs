@@ -1,3 +1,4 @@
+const chooseDropdown = require("./dropdown-helper.cjs");
 /** Real browser locale switches, draft preservation, persistence and overflow. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
@@ -71,7 +72,7 @@ const root = path.resolve(__dirname, "../..");
     const original = await page.locator("#projectName").inputValue();
     await page.fill("#chatInput", "未发送的故事想法 <保持原文>");
     await page.click("#headerMore > summary");
-    await page.selectOption("#languageSelect", "en");
+    await chooseDropdown(page, "#languageSelect", "en");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
     assert.equal(
@@ -83,17 +84,9 @@ const root = path.resolve(__dirname, "../..");
       await page.locator("#chatInput").inputValue(),
       "未发送的故事想法 <保持原文>",
     );
-    for (const mode of ["create", "generate", "edit", "sound"]) {
+    for (const mode of ["create", "edit"]) {
       await page.click(`[data-workspace="${mode}"]`);
-      assert.equal(
-        await page.locator(".workspace-description").innerText(),
-        {
-          create: "Writing · Shot planning",
-          generate: "Generate takes · Compare selections",
-          edit: "Browse assets · Edit film",
-          sound: "Dialogue · Original audio · Volume and timing",
-        }[mode],
-      );
+      assert.equal(await page.locator(`[data-workspace="${mode}"]`).getAttribute("aria-pressed"), "true");
     }
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu").evaluate(node => node.open = true);
@@ -128,7 +121,7 @@ const root = path.resolve(__dirname, "../..");
     await page.click("#openAssets");
     await page.click("#newAsset");
     await page.fill("#assetEditor input[name=name]", "角色草稿");
-    await page.selectOption("#assetEditor select[name=kind]", "look");
+    await chooseDropdown(page, "#assetEditor select[name=kind]", "look");
     await page.evaluate(() => window.StudioI18n.setLocale("zh-CN"));
     assert.equal(
       await page.locator("#assetEditor input[name=name]").inputValue(),
@@ -141,7 +134,7 @@ const root = path.resolve(__dirname, "../..");
     assert.equal(await page.locator("#lookCharacterField").isVisible(), true);
     await page.evaluate(() => document.getElementById("assetsDialog").close());
     await page.click("#headerMore > summary");
-    await page.selectOption("#languageSelect", "en");
+    await chooseDropdown(page, "#languageSelect", "en");
     await page.keyboard.press("Escape");
     await page.click("[data-workspace=create]");
     await page.screenshot({

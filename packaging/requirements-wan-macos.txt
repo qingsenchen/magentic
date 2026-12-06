@@ -1,0 +1,12 @@
+torch==2.8.0
+diffusers==0.35.2
+transformers==4.57.1
+accelerate==1.10.1
+optimum-quanto==0.2.7
+safetensors>=0.6,<0.8
+sentencepiece>=0.2,<0.3
+protobuf>=4,<7
+ftfy>=6,<7
+beautifulsoup4>=4,<5
+imageio>=2,<3
+imageio-ffmpeg>=0.6,<0.7

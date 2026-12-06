@@ -15,11 +15,13 @@ import time
 import uuid
 
 from .local_engines import ENGINES, H3_COMPONENTS
-from . import platform_support, usage
+from .local_engines.video import duration as wan_duration
+from . import platform_support, usage, video_api
 
 WORKER = Path(__file__).with_name('local_worker.py')
 OPTION_KEYS = {'dtype', 'offload', 'device', 'width', 'height', 'guidance_scale', 'context_size', 'gpu_layers', 'chat_format', 'max_tokens', 'temperature'}
 H3_OPTION_KEYS = {'width', 'height', 'offload', 'reserve_vram_gb', 'async_offload', 'fast_disk'}
+WAN_OPTION_KEYS = OPTION_KEYS | {'num_frames', 'max_sequence_length', 'text_encoder_quantization'}
 
 
 def initialize(con):
@@ -29,6 +31,8 @@ def initialize(con):
       operation TEXT NOT NULL,status TEXT NOT NULL,pid INTEGER,request_path TEXT NOT NULL,result_path TEXT NOT NULL,
       output_path TEXT,job_id TEXT,created REAL NOT NULL,finished REAL,error TEXT);
     ''')
+    if 'paused_seconds' not in {row[1] for row in con.execute('PRAGMA table_info(local_runs)')}:
+        con.execute('ALTER TABLE local_runs ADD COLUMN paused_seconds REAL NOT NULL DEFAULT 0')
 
 
 def load_manifest(path):
@@ -54,7 +58,8 @@ def load_manifest(path):
         if not isinstance(name, str) or not 1 <= len(name) <= 100:
             raise ValueError('本地模型名称需要 1～100 字')
         options = item.get('options', {})
-        if not isinstance(options, dict) or set(options) - (H3_OPTION_KEYS if engine == 'minimax_h3' else OPTION_KEYS):
+        allowed_options = H3_OPTION_KEYS if engine == 'minimax_h3' else WAN_OPTION_KEYS if engine.startswith('wan') else OPTION_KEYS
+        if not isinstance(options, dict) or set(options) - allowed_options:
             raise ValueError('本地模型推理选项无效')
         if engine == 'minimax_h3':
             if options.get('offload', True) is not True:
@@ -66,8 +71,23 @@ def load_manifest(path):
                 raise ValueError('H3 offload 流数需要 1～4')
             if type(options.get('fast_disk', False)) is not bool:
                 raise ValueError('fast_disk 需要布尔值')
-        if options.get('dtype', 'float16') not in ('float16', 'float32', 'bfloat16') or options.get('device', 'cuda') not in ('cpu', 'cuda'):
+        devices = ('cpu', 'cuda', 'mps') if engine == 'wan_video' else ('cpu', 'cuda')
+        if options.get('dtype', 'float16') not in ('float16', 'float32', 'bfloat16') or options.get('device', 'cuda') not in devices:
             raise ValueError('dtype 或 device 无效')
+        if engine.startswith('wan'):
+            frames = options.get('num_frames', 81)
+            if type(frames) is not int or not 9 <= frames <= 81 or frames % 4 != 1:
+                raise ValueError('Wan 帧数需要为 9～81 之间的 4n+1')
+            length = options.get('max_sequence_length', 226)
+            if type(length) is not int or not 32 <= length <= 512:
+                raise ValueError('Wan 提示词长度需要为 32～512')
+            quantization = options.get('text_encoder_quantization', 'none')
+            if quantization not in ('none', 'int8'):
+                raise ValueError('Wan 文本编码器量化需要为 none 或 int8')
+            if quantization == 'int8' and options.get('device') != 'mps':
+                raise ValueError('文本编码器 int8 仅用于 Wan MPS 分阶段推理')
+            if options.get('device') == 'mps' and options.get('offload', True) is not True:
+                raise ValueError('Wan MPS 需要开启分阶段卸载 offload')
         if type(options.get('offload', True)) is not bool:
             raise ValueError('offload 需要布尔值')
         for key, low, high in [('width', 64, 2048), ('height', 64, 2048), ('context_size', 512, 131072), ('gpu_layers', -1, 1000), ('max_tokens', 1, 32768)]:
@@ -99,6 +119,10 @@ def load_manifest(path):
             value[key] = str(Path(raw).expanduser().absolute() if key == 'python' else Path(raw).expanduser().resolve()) if raw else ''
         profiles[identity] = value
     return profiles
+
+
+def video_duration(profile):
+    return wan_duration(profile['options']) if profile and profile['engine'] in ('wan_video', 'wan_i2v') else 5
 
 
 def configured(profile):
@@ -147,7 +171,7 @@ def selection(app, con, kind):
 
 def capabilities(app, con):
     profile = selection(app, con, 'video')
-    return ENGINES[profile['engine']]['capabilities'] if profile else app.SETTINGS['generator_capabilities']
+    return ENGINES[profile['engine']]['capabilities'] if profile else video_api.CAPABILITIES if video_api.config(con)['enabled'] else app.SETTINGS['generator_capabilities']
 
 
 def snapshot(app, con, kind):
@@ -177,7 +201,12 @@ def reconcile(app, con):
                 timeout = json.loads(Path(row['request_path']).read_text())['profile']['timeout']
             except (OSError, ValueError, KeyError):
                 timeout = 86400
-            if time.time() - row['created'] > timeout:
+            generation_paused = False
+            if row['job_id']:
+                control = con.execute('''SELECT g.paused FROM jobs j JOIN generation_controls g ON g.project_id=j.project_id
+                    WHERE j.id=? AND j.kind='generate' ''',(row['job_id'],)).fetchone()
+                generation_paused = bool(control and control['paused'])
+            if not generation_paused and time.time() - row['created'] - row['paused_seconds'] > timeout:
                 try:
                     platform_support.stop_tree(pid)
                 except ProcessLookupError:
@@ -243,6 +272,8 @@ def bind(app, kind, identity):
             if not ok:
                 raise ValueError(message)
             con.execute('INSERT INTO local_bindings VALUES(?,?) ON CONFLICT(kind) DO UPDATE SET model_id=excluded.model_id', (kind, identity))
+            if kind == 'video':
+                video_api.disable(con)
 
 
 def start(app, profile, request, *, operation='infer', job_id=None):
@@ -255,7 +286,7 @@ def start(app, profile, request, *, operation='infer', job_id=None):
         json.dump({'profile': profile, 'request': request}, file, ensure_ascii=False)
     output = request.get('output')
     with app.db() as con:
-        con.execute('INSERT INTO local_runs VALUES(?,?,?,?,?,NULL,?,?,?,?,?,NULL,NULL)',
+        con.execute('INSERT INTO local_runs(id,model_id,kind,operation,status,pid,request_path,result_path,output_path,job_id,created,finished,error) VALUES(?,?,?,?,?,NULL,?,?,?,?,?,NULL,NULL)',
                     (identity, profile['id'], profile['kind'], operation, 'starting', str(input_path), str(result_path), output, job_id, time.time()))
         if job_id:
             # Persist the attempt before launching; recovery reattaches or fails
@@ -290,9 +321,22 @@ def finish(app, identity, code):
     return status
 
 
-def wait(app, identity, process, timeout):
+def wait(app, identity, process, timeout, pause_check=None):
     try:
-        code = process.wait(timeout=timeout)
+        if pause_check is None:
+            code = process.wait(timeout=timeout)
+        else:
+            deadline = time.monotonic() + timeout
+            while True:
+                deadline += pause_check()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(process.args,timeout)
+                try:
+                    code = process.wait(timeout=min(.5,remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
     except subprocess.TimeoutExpired:
         platform_support.stop_tree(process.pid)
         code = process.wait()
@@ -430,6 +474,8 @@ def public_capabilities(app):
         if row:
             profile = app.LOCAL_MODELS.get(row['model_id'])
             return ENGINES[profile['engine']]['capabilities'] if profile else []
+        if video_api.config(con)['enabled']:
+            return video_api.CAPABILITIES
     return app.SETTINGS['generator_capabilities']
 
 

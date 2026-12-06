@@ -1,3 +1,4 @@
+const chooseDropdown = require("./dropdown-helper.cjs");
 /** Real browser library workflow, persistence, version pins and chat reference. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn, execFileSync } = require("node:child_process");
@@ -118,12 +119,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
       .locator('#bindingForm [name="frame_version_id"] option')
       .nth(1)
       .getAttribute("value");
-    await page
-      .locator('#bindingForm [name="frame_version_id"]')
-      .selectOption(imageId);
-    await page
-      .locator('#bindingForm [name="mode"]')
-      .selectOption("first_frame");
+    await chooseDropdown(page, '#bindingForm [name="frame_version_id"]', imageId);
+    await chooseDropdown(page, '#bindingForm [name="mode"]', "first_frame");
     await page.evaluate(()=>window.StudioI18n.setLocale("en"));
     assert.equal(await page.locator('#bindingForm [name="frame_version_id"]').inputValue(),imageId);
     assert.equal(await page.locator('#bindingForm [name="mode"]').inputValue(),"first_frame");

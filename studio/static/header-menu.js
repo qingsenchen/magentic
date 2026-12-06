@@ -10,7 +10,7 @@
   }
   menu.addEventListener("click", (event) => {
     // Let the action open its dialog without leaving the popup behind it.
-    if (event.target.closest(".header-menu button")) close();
+    if (event.target.closest(".header-menu button") && !event.target.closest(".studio-select")) close();
   });
   document.addEventListener("pointerdown", (event) => {
     if (menu.open && !menu.contains(event.target)) close();

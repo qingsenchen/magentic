@@ -24,7 +24,7 @@
   function lock(value) {
     busy=value;
     el('modelsDialog').querySelectorAll('button,input,select').forEach(node=>node.disabled=value);
-    if(!value){el('deleteProvider').disabled=!selected;el('testProvider').disabled=!selected||!current()?.models.length;el('discoverModels').disabled=!selected;}
+    if(!value){el('deleteProvider').disabled=!selected;el('testProvider').disabled=!selected||!current()?.models.length;el('discoverModels').disabled=!selected;el('startModelChat').disabled=!(data?.settings.default||data?.settings.roles.planner);}
   }
   function options(placeholder) {
     let result=`<option value="">${placeholder}</option>`;
@@ -44,20 +44,6 @@
   function list() {
     el('providerList').innerHTML=data.providers.length?orderedProviders().map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}">${icon(p.preset)}<span class="provider-item-text"><strong>${esc(p.name)}</strong><small>${window.StudioI18n.html("{0} · {1} 个模型 {2}", [p.enabled?window.StudioI18n.t("已启用"):window.StudioI18n.t("已停用"), p.models.length, p.has_api_key?window.StudioI18n.t("· 已存密钥"):''])}</small></span></button>`).join(''):`<p class="field-hint">${window.StudioI18n.html("还没有供应商。点击 + 开始配置。")}</p>`;
   }
-  function renderPicker() {
-    const preset=data.presets.find(p=>p.id===el('providerPreset').value);
-    el('providerPresetValue').innerHTML=icon(preset?.id)+`<span>${esc(window.StudioI18n.t(preset?.name||"自定义兼容接口"))}</span>`;
-    el('providerPresetMenu').innerHTML=data.presets.map(p=>`<button type="button" role="option" aria-selected="${p.id===preset?.id}" data-preset="${p.id}" tabindex="-1">${icon(p.id)}<span>${esc(window.StudioI18n.t(p.name))}</span><span class="preset-check" aria-hidden="true">${p.id===preset?.id?'✓':''}</span></button>`).join('');
-  }
-  function closePicker(focus=false) {
-    el('providerPresetMenu').hidden=true;el('providerPresetToggle').setAttribute('aria-expanded','false');
-    if(focus)el('providerPresetToggle').focus();
-  }
-  function openPicker() {
-    if(busy)return;
-    el('providerPresetMenu').hidden=false;el('providerPresetToggle').setAttribute('aria-expanded','true');
-    (el('providerPresetMenu').querySelector('[aria-selected="true"]')||el('providerPresetMenu').firstElementChild)?.focus();
-  }
   function addRow(model={}) {
     const row=document.createElement('div');row.className='provider-model-row';
     row.innerHTML=`<div class="field"><label>${window.StudioI18n.html("模型别名")}<input class="model-alias" maxlength="80" placeholder="${window.StudioI18n.html("例如 storyboard")}" value="${esc(model.alias||'')}"></label></div><div class="field model-name-field"><label>${window.StudioI18n.html("实际模型名")}<input class="model-name" list="discoveredModelNames" maxlength="256" placeholder="${window.StudioI18n.html("供应商返回的模型 ID")}" value="${esc(model.model_name||'')}"></label></div><div class="field"><label>${window.StudioI18n.html("输出 Tokens")}<input class="model-tokens" type="number" min="1" max="1048576" value="${model.max_output_tokens||4096}"></label></div><label class="mute-label"><input class="model-reasoning" type="checkbox" ${model.is_reasoning?'checked':''}>${window.StudioI18n.html(" 推理")}</label><button type="button" class="icon-button remove-model" aria-label="${window.StudioI18n.html("移除模型")}">×</button>`;
@@ -66,9 +52,8 @@
   function show(identity) {
     selected=identity;changed=false;notify('');report('');
     const p=current(), initial=p||data.presets.find(p=>p.id===data.default_preset);list();el('providerHeading').textContent=p?window.StudioI18n.t("编辑供应商"):window.StudioI18n.t("添加供应商");
-    el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}">${esc(window.StudioI18n.t(p.name))}</option>`).join('');
+    el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}" data-icon="${p.id}">${esc(window.StudioI18n.t(p.name))}</option>`).join('');
     el('providerPreset').value=p?.preset||initial?.id||'custom';el('providerName').value=p?.name||window.StudioI18n.t(initial?.name||'');el('providerURL').value=initial?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
-    closePicker();renderPicker();
     el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?window.StudioI18n.t("已保存 · 留空保留"):window.StudioI18n.t("未配置");
     el('providerKey').placeholder=p?.has_api_key?window.StudioI18n.t("已保存，输入可替换"):window.StudioI18n.t("本地无鉴权服务可留空");
     const models=p?.models??initial?.models??[];
@@ -98,7 +83,6 @@
     });
     // show() clears secrets and model discovery; restore only the in-memory draft.
     el('providerPreset').value=snapshot.preset;
-    renderPicker();
     window.StudioI18n.preserve(document.querySelector('.agent-model-bindings'),renderBindings);
     el("discoveredModelNames").innerHTML=discovery;
     lock(wasBusy);
@@ -119,30 +103,17 @@
   el('providerForm').addEventListener('input',formEdited);el('providerForm').addEventListener('change',formEdited);
   el('providerPreset').onchange=()=>{
     const preset=data.presets.find(p=>p.id===el('providerPreset').value);if(!preset)return;
-    renderPicker();
     el('providerName').value=preset.id==='custom'?'':window.StudioI18n.t(preset.name);el('providerURL').value=preset.base_url;
     el('providerModelRows').innerHTML='';for(const m of preset.models)addRow(m);if(!preset.models.length)addRow();mark();
   };
-  el('providerPresetToggle').onclick=()=>el('providerPresetMenu').hidden?openPicker():closePicker();
-  el('providerPresetToggle').onkeydown=event=>{if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();openPicker();}};
-  el('providerPresetMenu').onclick=event=>{
-    const option=event.target.closest('[data-preset]');if(!option||busy)return;
-    el('providerPreset').value=option.dataset.preset;el('providerPreset').dispatchEvent(new Event('change',{bubbles:true}));closePicker(true);
-  };
-  el('providerPresetMenu').onkeydown=event=>{
-    const options=[...el('providerPresetMenu').children],index=options.indexOf(document.activeElement);
-    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePicker(true);}
-    else if(event.key==='Tab')closePicker();
-    else if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
-      event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?options.length-1:(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;options[next].focus();
-    }
-  };
-  document.addEventListener('click',event=>{if(!el('providerPicker').contains(event.target))closePicker();});
   el('addModelRow').onclick=()=>{addRow();mark();};
   el('providerForm').onsubmit=event=>{event.preventDefault();run(async()=>{
     const before=new Set(data.providers.map(p=>p.id));const body=payload();
     data=await request('/api/model-providers'+(selected?'/'+selected:''),body,selected?'PUT':'POST');
-    el('providerKey').value='';show(selected||data.providers.find(p=>!before.has(p.id)).id);renderBindings();notify(window.StudioI18n.t("供应商已保存"));
+    el('providerKey').value='';show(selected||data.providers.find(p=>!before.has(p.id)).id);renderBindings();
+    const choice=data.settings.default, provider=data.providers.find(p=>p.id===choice?.provider_id);
+    notify(provider?window.StudioI18n.t("已保存 · 对话正在使用 {0}",[provider.name+' / '+choice.model_alias]):window.StudioI18n.t("供应商已保存"));
+    window.dispatchEvent(new Event('model-providers-changed'));
   });};
   el('deleteProvider').onclick=()=>{if(!selected||!confirm(window.StudioI18n.t("删除此供应商？引用它的 Agent 模型绑定也会清除。")))return;run(async()=>{data=await request('/api/model-providers/'+selected,{},'DELETE');show(data.providers[0]?.id||null);renderBindings();notify(window.StudioI18n.t("供应商已删除"));});};
   el('discoverModels').onclick=()=>run(async()=>{
@@ -163,8 +134,15 @@
     if(changed)throw Error(window.StudioI18n.t("请先保存当前供应商修改"));
     const roles={};for(const role of data.roles)roles[role.id]=decodeChoice(el('role-'+role.id).value);
     data=await request('/api/agent-models',{default:decodeChoice(el('defaultAgentModel').value),roles},'PUT');renderBindings();report(window.StudioI18n.t("Agent 默认模型和角色分工已保存"));
+    window.dispatchEvent(new Event('model-providers-changed'));
   });
-  el('modelsDialog').addEventListener('close',()=>{closePicker();el('providerKey').value='';});
+  el('startModelChat').onclick=()=>{
+    if(busy||!canLeave())return;
+    el('modelsDialog').close();
+    window.StudioChatLayout.toggle(true);
+    el('chatInput').focus();
+  };
+  el('modelsDialog').addEventListener('close',()=>{el('providerKey').value='';});
   el('modelsDialog').addEventListener('cancel',event=>{if(busy||!canLeave())event.preventDefault();});
   el('modelsDialog').querySelector('.close-dialog').onclick=()=>{if(!busy&&canLeave())el('modelsDialog').close();};
 })();

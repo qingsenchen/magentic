@@ -214,6 +214,27 @@ class ProductionService:
             approvals=cards, production=production, voices=voices, speech=audio.status(self.app)
         )
 
+    def ask(self, identity, revision, question, options, run_id=None):
+        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 500:
+            raise ValueError("问题需要 1～500 字")
+        if not isinstance(options, list) or not 1 <= len(options) <= 3:
+            raise ValueError("问题需要 1～3 个选项")
+        clean = []
+        for option in options:
+            if not isinstance(option, dict) or set(option) - {"label", "description"}:
+                raise ValueError("问题选项格式无效")
+            label, description = option.get("label"), option.get("description", "")
+            if (not isinstance(label, str) or not 1 <= len(label.strip()) <= 80
+                    or not isinstance(description, str) or len(description) > 400):
+                raise ValueError("问题选项文字无效")
+            clean.append(dict(label=label.strip(), description=description.strip()))
+        with self.app.db() as con:
+            project = self.app.project(con, identity)
+            if revision != project["revision"]:
+                raise self.app.APIError(409, "项目已更新，请刷新后重试")
+            return self.create(con, project, "question", question.strip(),
+                               dict(question=question.strip(), options=clean), run_id)
+
     def decide(self, identity, approval_id, body):
         decision = body.get("decision")
         if decision not in ("approve", "reject"):
@@ -241,7 +262,18 @@ class ProductionService:
                 )
             else:
                 payload = json.loads(card["payload"])
-                if card["kind"] == "plan":
+                if card["kind"] == "question":
+                    if p["revision"] != card["revision"]:
+                        raise self.app.APIError(409, "项目已更新，请重新提问")
+                    index, answer = body.get("option_index"), body.get("answer", "")
+                    if index is not None and (type(index) is not int or not 0 <= index < len(payload["options"])):
+                        raise ValueError("请选择有效选项")
+                    if not isinstance(answer, str) or len(answer) > 2000 or (index is None and not answer.strip()):
+                        raise ValueError("请选择选项或填写回答")
+                    selected = payload["options"][index]["label"] if index is not None else ""
+                    text = "；".join(part for part in (selected, answer.strip()) if part)
+                    result = dict(status="answered", question=payload["question"], answer=text, option_index=index)
+                elif card["kind"] == "plan":
                     if p["revision"] != card["revision"]:
                         raise self.app.APIError(
                             409, "方案准备后项目已修改，请让 AI 基于最新项目重新规划"

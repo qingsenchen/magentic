@@ -1,6 +1,7 @@
 """Bounded agent loop plugin. All model, session, tool and prompt capabilities injected."""
 import json
 import threading
+import time
 from .. import references, usage
 NAME = 'bounded-agent-loop'
 DESCRIPTION = '每轮最多 8 次模型请求 / 24 次工具调用的 Agent 执行器'
@@ -81,8 +82,21 @@ def run(app, identity, run_id, row, model):
         for step in range(8):
             event(app, run_id, 'status', {'text': '正在思考…' if step == 0 else '正在处理工具结果…'})
             harness.emit('agent/pre-step', dict(run_id=run_id, step=step, project_id=identity))
+            buffered, last_flush, streamed = [], 0, False
+            message_id = f'{run_id}:{step}'
+            def flush():
+                nonlocal last_flush,streamed
+                if buffered:
+                    event(app,run_id,'assistant_delta',dict(message_id=message_id,text=''.join(buffered),agent_id=active_agent,agent_name=team.agents[active_agent].name if team else ''))
+                    buffered.clear();last_flush=time.monotonic();streamed=True
+            def delta(text):
+                buffered.append(text)
+                if time.monotonic()-last_flush>=.06:flush()
             with usage.scope(project_id=identity, run_id=run_id, agent_id=active_agent):
-                response = harness.service('models').request(row, model, messages, harness.schemas())
+                try:
+                    response = harness.service('models').request(row, model, messages, harness.schemas(),on_delta=delta)
+                finally:
+                    flush()
             try:
                 choice = response['choices'][0]
                 message = choice['message']
@@ -111,7 +125,7 @@ def run(app, identity, run_id, row, model):
             # Do not persist internal model reasoning.
             transcript.append({k: v for k, v in assistant.items() if k != 'reasoning_content'})
             if content:
-                event(app, run_id, 'assistant', {'text': content, 'agent_id': active_agent,
+                event(app, run_id, 'assistant', {'text': content, 'message_id':message_id, 'agent_id': active_agent,
                                                'agent_name': team.agents[active_agent].name if team else ''})
             if not calls:
                 if not content:
@@ -161,10 +175,6 @@ def run(app, identity, run_id, row, model):
             sessions.transcript(run_id, transcript)
             if awaiting_confirmation:
                 # Finish complete tool groups, then yield to the user's review UI.
-                text = '已准备好待确认内容。请在上方卡片查看、修改或确认；确认前不会执行。'
-                transcript.append({'role': 'assistant', 'content': text})
-                event(app, run_id, 'assistant', {'text': text, 'agent_id': active_agent,
-                                               'agent_name': team.agents[active_agent].name if team else ''})
                 sessions.finish(run_id, 'complete', transcript)
                 return
         raise ValueError('已达到本轮最多 8 次模型请求，请检查执行记录后继续')

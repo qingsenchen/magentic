@@ -71,7 +71,7 @@ const root = path.resolve(__dirname, "../..");
       .locator("#chatInput")
       .fill("请给我一个有伏笔、有反转的温暖故事。\n".repeat(12));
     const input = await page.locator("#chatInput").boundingBox();
-    if (input.height < 180 || input.height > 241)
+    if (input.height < 180 || input.height > 201)
       throw Error("input autosize failed");
     await page.click("#chatInspector");
     if (!(await page.locator(".inspector").isVisible()))

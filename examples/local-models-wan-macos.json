@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "models": [{
+    "id": "wan21-macos-short",
+    "name": "Wan 2.1 1.3B · Mac 短片实验",
+    "engine": "wan_video",
+    "python": "/absolute/path/to/wan-env/bin/python",
+    "model_path": "/absolute/path/to/Wan2.1-T2V-1.3B-Diffusers",
+    "timeout": 7200,
+    "options": {
+      "device": "mps",
+      "dtype": "bfloat16",
+      "offload": true,
+      "text_encoder_quantization": "int8",
+      "width": 320,
+      "height": 192,
+      "num_frames": 17,
+      "max_sequence_length": 128,
+      "guidance_scale": 5.0
+    }
+  }]
+}

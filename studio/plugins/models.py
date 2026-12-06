@@ -29,14 +29,15 @@ class Models:
             return {'local_profile': profile}, {'model_name': profile['id'], 'max_output_tokens': profile['options'].get('max_tokens', 4096)}, profile['name'] + ' / 本机直接推理'
         return resolve(con, role)
 
-    def request(self, row, model, messages, tools):
+    def request(self, row, model, messages, tools, on_delta=None):
         if 'local_profile' in row:
             from .. import local_runtime
             return local_runtime.request_text(self.app, row['local_profile'], messages, tools, model['max_output_tokens'])
         return model_config.remote(self.app.DATA, row, '/chat/completions', {
             'model': model['model_name'], 'messages': messages, 'tools': tools,
-            'tool_choice': 'auto', 'stream': False, 'max_tokens': model['max_output_tokens'],
-        }, timeout=120)
+            'tool_choice': 'auto', 'stream': bool(on_delta), 'max_tokens': model['max_output_tokens'],
+            **({'stream_options': {'include_usage': True}} if on_delta else {}),
+        }, timeout=120, on_delta=on_delta)
 
 
 def setup(ctx):

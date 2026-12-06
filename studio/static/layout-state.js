@@ -4,7 +4,8 @@
 window.StudioLayoutState = (() => {
   const KEY = "magentic-workspace-layout-v1";
   const WORKSPACES_KEY = "magentic-workspaces-v2";
-  const MODES = ["create", "generate", "edit", "sound"];
+  const MODES = ["create", "edit"];
+  const resolveMode = mode => ["generate", "sound", "studio"].includes(mode) ? "edit" : mode;
   const panels = ["library", "editor", "inspector", "chat"];
   const defaults = () => ({
     version: 1,
@@ -75,29 +76,30 @@ window.StudioLayoutState = (() => {
   }
   function modeDefault(mode) {
     const state = defaults();
-    state.widths.library = 250;
-    if (mode === "create" || mode === "generate")
-      state.visible.timeline = false;
-    if (mode === "edit" || mode === "sound") state.libraryTab = "media";
-    if (mode === "sound") {
-      state.activeTab = "inspector";
-      state.visible.inspector = true;
-      state.timelineHeight = 420;
-    }
+    state.widths.library = 210;
+    if (mode === "create") state.visible.timeline = false;
+    if (resolveMode(mode) === "edit") state.libraryTab = "media";
     return state;
   }
   function loadWorkspaces(storage) {
-    const result = { version: 2, active: "edit", home: true, layouts: {} };
+    const result = { version: 2, active: "edit", home: true, page: "workspace", layouts: {} };
     for (const mode of MODES) result.layouts[mode] = modeDefault(mode);
     try {
       const saved = JSON.parse(storage.getItem(WORKSPACES_KEY) || "null");
       if (saved?.version === 2) {
         // Existing users keep their workspace; new installations start in chat.
         result.home = saved.home === true;
-        if (MODES.includes(saved.active)) result.active = saved.active;
-        for (const mode of MODES)
-          if (saved.layouts?.[mode])
+        if (saved.page === "extensions") result.page = "extensions";
+        if (MODES.includes(resolveMode(saved.active))) result.active = resolveMode(saved.active);
+        // A reverted unified-layout preview must reopen a supported workspace.
+        if (saved.active === "studio") { result.active = "edit"; result.home = false; }
+        for (const mode of MODES) {
+          if (saved.layouts?.[mode]) {
             result.layouts[mode] = normalize(saved.layouts[mode]);
+            if (result.layouts[mode].widths.library === 250)
+              result.layouts[mode].widths.library = 210;
+          }
+        }
       } else if (
         storage.getItem(KEY) ||
         storage.getItem("magentic-chat-width")
@@ -113,6 +115,7 @@ window.StudioLayoutState = (() => {
     KEY,
     WORKSPACES_KEY,
     MODES,
+    resolveMode,
     defaults,
     normalize,
     load,

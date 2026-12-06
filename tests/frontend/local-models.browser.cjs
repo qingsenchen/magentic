@@ -1,3 +1,4 @@
+const chooseDropdown = require("./dropdown-helper.cjs");
 /** Managed local inference UI with explicit synthetic library fixtures, no GPU. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn, execFileSync } = require("node:child_process");
@@ -119,7 +120,7 @@ class Llama:
         .querySelector("#localModelList")
         .textContent.includes("依赖入口检查通过"),
     );
-    await page.selectOption('[data-local-kind="text"]', "fixture-text");
+    await chooseDropdown(page, '[data-local-kind="text"]', "fixture-text");
     await page.waitForFunction(() =>
       document
         .querySelector("#chatModelInfo")

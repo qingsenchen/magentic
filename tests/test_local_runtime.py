@@ -22,6 +22,24 @@ from studio import local_runtime
 
 
 class ManifestTest(unittest.TestCase):
+    def test_wan_mps_short_clip_options_and_duration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'models.json'
+            profile = dict(id='wan-mac', engine='wan_video', python=sys.executable, model_path='/models/wan',
+                           options=dict(device='mps', dtype='bfloat16', offload=True, num_frames=17,
+                                        max_sequence_length=128, text_encoder_quantization='int8'))
+            path.write_text(json.dumps({'version': 1, 'models': [profile]}))
+            model = local_runtime.load_manifest(path)['wan-mac']
+            self.assertEqual(local_runtime.video_duration(model), 1)
+            self.assertEqual(local_runtime.video_duration(dict(model, options={})), 5)
+            for options in [dict(num_frames=True), dict(num_frames=18), dict(num_frames=1),
+                            dict(max_sequence_length=0), dict(text_encoder_quantization='fp4'),
+                            dict(device='cpu'), dict(offload=False)]:
+                invalid = dict(profile, options={**profile['options'], **options})
+                path.write_text(json.dumps({'version': 1, 'models': [invalid]}))
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    local_runtime.load_manifest(path)
+
     def test_trusted_manifest_rejects_arbitrary_modules_and_invalid_options(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'models.json'
@@ -130,12 +148,15 @@ class IndexTTS2:
         weights = cls.root / 'synthetic.gguf'; weights.write_bytes(b'synthetic test weights, not a model')
         images = cls.root / 'image-model'; images.mkdir(); (images / 'model_index.json').write_text('{"_class_name":"DiffusionPipeline"}')
         video = cls.root / 'video-model'; video.mkdir(); (video / 'model_index.json').write_text('{"_class_name":"WanImageToVideoPipeline"}')
+        short_video = cls.root / 'short-video-model'; short_video.mkdir(); (short_video / 'model_index.json').write_text('{"_class_name":"WanPipeline"}')
         speech = cls.root / 'speech-model'; speech.mkdir(); (speech / 'config.yaml').write_text('synthetic: true')
         cls.manifest = cls.root / 'models.json'
         cls.manifest.write_text(json.dumps({'version': 1, 'models': [
             dict(id='fixture-text', name='测试文本（合成）', engine='llama_cpp', python=str(cls.python), model_path=str(weights), timeout=30),
             dict(id='fixture-image', name='测试图片（合成）', engine='diffusers_image', python=str(cls.python), model_path=str(images), timeout=30),
             dict(id='fixture-video', name='测试图生视频（合成）', engine='wan_i2v', python=str(cls.python), model_path=str(video), timeout=30),
+            dict(id='fixture-video-short', name='测试一秒短片（合成）', engine='wan_video', python=str(cls.python),
+                 model_path=str(short_video), timeout=30, options=dict(device='cpu', offload=False, dtype='float32', num_frames=17)),
             dict(id='fixture-speech', name='测试语音（合成）', engine='indextts25', python=str(cls.python), model_path=str(speech), timeout=30),
             dict(id='missing-video', name='未安装的视频', engine='wan_video', python=sys.executable, model_path='/not-installed'),
         ]}))
@@ -182,6 +203,36 @@ class IndexTTS2:
                 return run
             time.sleep(.05)
         self.fail('run did not finish')
+
+    def test_short_video_adopts_actual_duration_and_exports(self):
+        code, state = self.request('POST', '/api/projects', {'name': '一秒短片（合成测试）'})
+        self.assertEqual(code, 201, state)
+        project = state['project']; pid = project['id']; sid = project['scenes'][0]['id']
+        project['scenes'][0]['prompt'] = 'Synthetic one-second video test'
+        self.assertEqual(self.request('PUT', f'/api/projects/{pid}', project)[0], 200)
+        self.assertEqual(self.request('POST', '/api/local-models/bind', {'kind': 'video', 'model_id': 'fixture-video-short'})[0], 200)
+        code, queued = self.request('POST', f'/api/projects/{pid}/generate', {'scene_ids': [sid]})
+        self.assertEqual(code, 202, queued)
+        state = self.server_wait_jobs(pid, queued['job_ids'])
+        scene = state['project']['scenes'][0]
+        self.assertEqual(scene['trim_end'], 1)
+        self.assertAlmostEqual(scene['candidates'][0]['duration'], 1, delta=.05)
+        project = state['project']; project['timeline_order'] = [sid]
+        self.assertEqual(self.request('PUT', f'/api/projects/{pid}', project)[0], 200)
+        code, exported = self.request('POST', f'/api/projects/{pid}/export', {})
+        self.assertEqual(code, 202, exported)
+        state = self.server_wait_jobs(pid, exported['job_ids'])
+        self.assertTrue(all(job['status'] == 'complete' for job in state['jobs'] if job['id'] in exported['job_ids']))
+
+    def server_wait_jobs(self, pid, identities):
+        for _ in range(200):
+            state = self.request('GET', '/api/state?project=' + pid)[1]
+            jobs = [job for job in state['jobs'] if job['id'] in identities]
+            if len(jobs) == len(identities) and all(job['status'] in ('complete', 'failed') for job in jobs):
+                self.assertTrue(all(job['status'] == 'complete' for job in jobs), jobs)
+                return state
+            time.sleep(.1)
+        self.fail('Media jobs did not finish')
 
     def test_direct_checks_agent_tools_image_asset_and_restart(self):
         code, state = self.request('POST', '/api/projects', {'name': '本机执行测试'})

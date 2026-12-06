@@ -4,15 +4,23 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workspace-theme.css">
+  <title data-i18n="magentic · 分镜工作台">magentic · 分镜工作台</title><link id="artplayer-style" rel="stylesheet" href="/artplayer.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workspace-theme.css">
 </head>
 <body class="chat-home">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-extensions" viewBox="0 0 24 24"><path d="M9 3H4v6h2a2 2 0 1 1 0 4H4v7h7v-2a2 2 0 1 1 4 0v2h5v-7h-2a2 2 0 1 1 0-4h2V3h-5v2a3 3 0 1 1-6 0z"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-frame-back" viewBox="0 0 24 24"><path d="M6 5v14m12-14-9 7 9 7z"/></symbol>
+  <symbol id="i-frame-next" viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/></symbol>
+  <symbol id="i-fullscreen-exit" viewBox="0 0 24 24"><path d="M4 8h4V4m8 0v4h4M4 16h4v4m8 0v-4h4"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 8V4H4v11h4"/></symbol>
@@ -29,20 +37,97 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/></symbol>
   <symbol id="i-assets" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
   <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M9 6H4v12h5m6-12h5v12h-5M12 3v18"/></symbol>
+  <symbol id="avatar-planner" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#2d424a"/>
+    <path d="M9 64V56q2-12 17-14h12q16 2 17 14v8" fill="#387a73"/>
+    <path d="m24 44 8 12 8-12" fill="#e4dfd2"/><path d="M26 35h12v13l-6 6-6-6" fill="#bf8e70"/>
+    <ellipse cx="32" cy="26" rx="15" ry="18" fill="#d9aa85"/>
+    <path d="M17 27V15q3-12 17-10 15 0 15 16l-4 9-2-15q-10 6-24 2l1 13" fill="#263037"/>
+    <path d="M23 34q9 9 18 0-1 13-9 12-8 0-9-12" fill="#554a42"/>
+    <path d="M21 23h9v7h-9zm13 0h9v7h-9z" fill="none" stroke="#3b454b" stroke-width="1.8"/>
+    <path d="M30 25h4m-7 10q5 3 10 0" fill="none" stroke="#704e42" stroke-width="1.5"/>
+    <circle cx="26" cy="26" r="1.2" fill="#25313b"/><circle cx="38" cy="26" r="1.2" fill="#25313b"/>
+  </g></symbol>
+  <symbol id="avatar-writer" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#41483e"/>
+    <path d="M14 23q-2-19 18-19 21 0 19 22l3 22-12 7H18L11 44" fill="#654438"/>
+    <path d="M9 64V56q4-11 18-13h10q16 2 18 13v8" fill="#89927a"/>
+    <path d="M26 35h12v12q-6 8-12 0" fill="#d9a281"/>
+    <ellipse cx="32" cy="26" rx="14" ry="18" fill="#e9bd98"/>
+    <path d="M17 29q-4-22 15-23 21 1 16 26l-4-13q-12 1-18-7 0 12-9 17" fill="#754b39"/>
+    <circle cx="26" cy="26" r="1.3" fill="#39403d"/><circle cx="38" cy="26" r="1.3" fill="#39403d"/>
+    <path d="M28 35q4 3 8 0" fill="none" stroke="#a56f5e" stroke-width="1.5"/>
+    <circle cx="18" cy="32" r="2" fill="#d4bb87"/>
+  </g></symbol>
+  <symbol id="avatar-storyboard" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#514139"/>
+    <path d="M8 64V55q4-11 18-13h12q14 2 18 13v9" fill="#b7794a"/>
+    <path d="M24 41q-10 8 8 18 18-10 8-18" fill="#d89f67"/>
+    <path d="M26 34h12v13q-6 7-12 0" fill="#b78669"/>
+    <ellipse cx="32" cy="26" rx="15" ry="18" fill="#d0a17f"/>
+    <path d="M17 27 13 19l4-5-1-6 9-1 4-5 7 3 7-1 5 7 3 4-5 16-3-14q-11 6-23 0" fill="#2b3033"/>
+    <path d="m23 23 7-1m5 0 7 1m-14 12q4 2 8 0" fill="none" stroke="#664e40" stroke-width="1.5"/>
+    <circle cx="26" cy="27" r="1.3" fill="#293038"/><circle cx="38" cy="27" r="1.3" fill="#293038"/>
+    <path d="m48 22 3 20" stroke="#e7c274" stroke-width="2.5"/>
+  </g></symbol>
+  <symbol id="avatar-art" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#38494b"/>
+    <path d="M15 20Q15 3 33 4q18 1 18 20v18l-12 7-24-6" fill="#724c45"/>
+    <path d="M9 64V56q4-11 17-13h12q15 3 17 13v8" fill="#5f9291"/>
+    <path d="M26 35h12v13q-6 6-12 0" fill="#d3a080"/>
+    <ellipse cx="32" cy="26" rx="14" ry="18" fill="#ebc5a1"/>
+    <path d="M17 29V19q1-14 16-14 18 0 17 21l-7-9q-13 4-18-4l-6 18" fill="#85584b"/>
+    <circle cx="26" cy="26" r="1.3" fill="#354042"/><circle cx="38" cy="26" r="1.3" fill="#354042"/>
+    <path d="M28 35q4 3 8 0" fill="none" stroke="#b47a68" stroke-width="1.5"/>
+    <circle cx="45" cy="33" r="2" fill="#e3ba66"/>
+  </g></symbol>
+  <symbol id="avatar-editor" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#303e56"/>
+    <path d="M8 64V56q3-11 18-13h12q15 2 18 13v8" fill="#5478a7"/>
+    <path d="M26 34h12v13l-6 5-6-5" fill="#a6745e"/>
+    <ellipse cx="32" cy="26" rx="15" ry="18" fill="#bf9476"/>
+    <path d="M17 23V17Q18 5 32 5q14 0 15 12v5l-5-9q-10 2-20 0" fill="#29343d"/>
+    <path d="M20 33q12 12 24 0-3 13-12 13T20 33" fill="#5b4740"/>
+    <path d="M15 25V20a17 17 0 0 1 34 0v7" fill="none" stroke="#9ab0ce" stroke-width="3"/>
+    <rect x="12" y="23" width="7" height="14" rx="3" fill="#314b70"/><rect x="45" y="23" width="7" height="14" rx="3" fill="#314b70"/>
+    <circle cx="26" cy="26" r="1.3" fill="#26313a"/><circle cx="38" cy="26" r="1.3" fill="#26313a"/>
+    <path d="M28 35h8" stroke="#d6ae94" stroke-width="1.5"/>
+  </g></symbol>
+  <symbol id="avatar-sound" viewBox="0 0 64 64"><g stroke="none">
+    <rect width="64" height="64" rx="32" fill="#51483a"/>
+    <path d="M40 12q21-5 17 18L47 44 37 31" fill="#564033"/>
+    <path d="M9 64V56q3-11 17-13h12q15 2 17 13v8" fill="#ad925e"/>
+    <path d="M26 35h12v13q-6 7-12 0" fill="#d0a181"/>
+    <ellipse cx="32" cy="26" rx="14" ry="18" fill="#e9bd98"/>
+    <path d="M18 28Q10 8 28 5q21-4 20 22l-5-12q-14 4-19-3l-5 18" fill="#574033"/>
+    <path d="M15 26v-6a17 17 0 0 1 34 0v8" fill="none" stroke="#dac18c" stroke-width="3"/>
+    <rect x="12" y="23" width="7" height="14" rx="3" fill="#89704c"/><rect x="45" y="23" width="7" height="14" rx="3" fill="#89704c"/>
+    <circle cx="26" cy="26" r="1.3" fill="#39403e"/><circle cx="38" cy="26" r="1.3" fill="#39403e"/>
+    <path d="M28 35q4 3 8 0m16-1-6 7h-7" fill="none" stroke="#997350" stroke-width="1.5"/>
+  </g></symbol>
 </defs></svg>
 <header class="topbar">
-  <a class="brand" href="/" aria-label="magentic 首页" data-i18n-aria-label="magentic 首页"><img class="brand-icon" src="/logo.png" width="40" height="40" alt=""></a>
+  <a class="brand" href="/" aria-label="magentic 首页" data-i18n-aria-label="magentic 首页"><img class="brand-icon" src="/logo.svg" width="24" height="24" alt=""></a>
   <span class="header-divider"></span>
   <select id="projectSelect" aria-label="切换项目" data-i18n-aria-label="切换项目"></select>
   <button id="newProject" class="icon-button" title="新建项目" aria-label="新建项目" data-i18n-title="新建项目" data-i18n-aria-label="新建项目"><svg><use href="#i-plus"/></svg></button>
   <span class="save-state" id="saveState" data-i18n="已保存到本机">已保存到本机</span>
+<div class="workspace-bar">
+  <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区" data-i18n-aria-label="制作工作区">
+    <button data-workspace="create"><svg aria-hidden="true"><use href="#i-script"/></svg><span data-i18n="创作">创作</span></button>
+    <button data-workspace="edit"><svg aria-hidden="true"><use href="#i-cut"/></svg><span data-i18n="剪辑">剪辑</span></button>
+  </nav>
+  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板" data-i18n-aria-label="右侧面板"><button data-dock-tab="chat" title="AI 助手" aria-label="AI 助手" data-i18n-title="AI 助手" data-i18n-aria-label="AI 助手"><svg aria-hidden="true"><use href="#i-chat"/></svg></button>
+<button data-dock-tab="inspector" title="分镜设置" aria-label="分镜设置" data-i18n-title="分镜设置" data-i18n-aria-label="分镜设置"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></div>
+  <button id="toggleChat" class="icon-button chat-panel-toggle" aria-expanded="true" aria-controls="aiPanel" aria-label="显示或隐藏 AI 助手" title="显示或隐藏 AI 助手" data-i18n-aria-label="显示或隐藏 AI 助手" data-i18n-title="显示或隐藏 AI 助手"><svg><use href="#i-chat"/></svg></button>
+</div>
   <div class="top-actions">
-    <button id="returnConversation" class="button small" hidden data-i18n="回到对话">回到对话</button>
     <button id="exportProject" class="button dark"><svg><use href="#i-download"/></svg><span data-i18n="导出整片">导出整片</span></button>
     <details id="headerMore" class="header-more">
       <summary class="icon-button" aria-label="更多操作" title="更多操作" data-i18n-aria-label="更多操作" data-i18n-title="更多操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary>
       <div class="header-menu" role="group" aria-label="工作区设置" data-i18n-aria-label="工作区设置">
         <div class="header-menu-section">
+          <button id="returnConversation" hidden><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="回到对话">回到对话</span></button>
           <button id="openAssets"><svg><use href="#i-grid"/></svg><span data-i18n="素材库">素材库</span></button>
         </div>
         <div class="header-menu-section header-menu-grid">
@@ -51,7 +136,9 @@
           <button id="openOutput"><svg><use href="#i-settings"/></svg><span data-i18n="导出设置">导出设置</span></button>
         </div>
         <details class="header-submenu"><summary data-i18n="项目与设置">项目与设置</summary><div class="header-menu-section">
+          <label class="header-project-name" for="projectName"><span data-i18n="项目名称">项目名称</span><input id="projectName" aria-label="项目名称" maxlength="80" data-i18n-aria-label="项目名称"></label>
           <button id="headerModels"><svg><use href="#i-settings"/></svg><span data-i18n="模型配置">模型配置</span></button>
+          <button data-open-extensions><svg><use href="#i-extensions"/></svg><span data-i18n="扩展">扩展</span></button>
           <button id="backupProject"><svg><use href="#i-download"/></svg><span data-i18n="备份项目">备份项目</span></button>
           <button id="restoreProject"><svg><use href="#i-plus"/></svg><span data-i18n="导入项目包">导入项目包</span></button>
           <input id="bundleInput" type="file" accept=".zip" hidden>
@@ -59,42 +146,49 @@
           <button id="openLayout"><svg><use href="#i-list"/></svg><span data-i18n="布局">布局</span></button>
         </div>
         </details>
-        <div class="header-menu-section header-menu-grid"><span class="field-hint" data-i18n="打开工作区">打开工作区</span><button data-open-workspace="create" data-i18n="文稿编辑">文稿编辑</button><button data-open-workspace="generate" data-i18n="候选选片">候选选片</button><button data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button data-open-workspace="sound" data-i18n="声音">声音</button></div>
+        <div class="header-menu-section header-menu-grid"><span class="field-hint" data-i18n="打开工作区">打开工作区</span><button data-open-workspace="create" data-i18n="文稿编辑">文稿编辑</button><button data-open-workspace="edit" data-i18n="剪辑">剪辑</button></div>
         <label class="header-language" for="languageSelect"><span data-i18n="界面语言">界面语言</span><select id="languageSelect" class="language-select" aria-label="界面语言" data-i18n-aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select></label>
         <div class="engine-pill"><i></i><span id="providerLabel" data-i18n="生成后端">生成后端</span><b id="providerBadge">LOCAL</b></div>
       </div>
     </details>
   </div>
 </header>
-<div class="workspace-bar">
-  <nav id="workspaceModes" class="workspace-modes" aria-label="制作工作区" data-i18n-aria-label="制作工作区">
-    <button data-workspace="create"><svg aria-hidden="true"><use href="#i-script"/></svg><span data-i18n="创作">创作</span></button>
-    <button data-workspace="generate"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="生成">生成</span></button>
-    <button data-workspace="edit"><svg aria-hidden="true"><use href="#i-cut"/></svg><span data-i18n="剪辑">剪辑</span></button>
-    <button data-workspace="sound"><svg aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="声音">声音</span></button>
-  </nav>
-  <span id="workspaceDescription" class="workspace-description"></span>
-  <div id="dockTabs" class="dock-tabs" aria-label="右侧面板" data-i18n-aria-label="右侧面板"><button data-dock-tab="chat" title="AI 助手" aria-label="AI 助手" data-i18n-title="AI 助手" data-i18n-aria-label="AI 助手"><svg aria-hidden="true"><use href="#i-chat"/></svg></button>
-<button data-dock-tab="inspector" title="分镜设置" aria-label="分镜设置" data-i18n-title="分镜设置" data-i18n-aria-label="分镜设置"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></div>
-  <button id="toggleChat" class="icon-button chat-panel-toggle" aria-expanded="true" aria-controls="aiPanel" aria-label="显示或隐藏 AI 助手" title="显示或隐藏 AI 助手" data-i18n-aria-label="显示或隐藏 AI 助手" data-i18n-title="显示或隐藏 AI 助手"><svg><use href="#i-chat"/></svg></button>
-</div>
 <div class="workspace">
   <nav class="rail" aria-label="工作区导航" data-i18n-aria-label="工作区导航">
     <button class="rail-button active" id="navScenes" title="分镜" aria-label="分镜" data-i18n-title="分镜" data-i18n-aria-label="分镜"><svg><use href="#i-grid"/></svg><span data-i18n="分镜">分镜</span></button>
     <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录" data-i18n-title="任务记录" data-i18n-aria-label="任务记录"><svg><use href="#i-list"/></svg><span data-i18n="任务">任务</span></button>
     <button class="rail-button" id="openModels" title="模型与 Agent 配置" aria-label="模型与 Agent 配置" data-i18n-title="模型与 Agent 配置" data-i18n-aria-label="模型与 Agent 配置"><svg><use href="#i-settings"/></svg><span data-i18n="模型">模型</span></button>
+    <button class="rail-button" id="navExtensions" data-open-extensions aria-pressed="false" aria-controls="extensionsWorkspace" title="扩展" aria-label="扩展" data-i18n-title="扩展" data-i18n-aria-label="扩展"><svg aria-hidden="true"><use href="#i-extensions"/></svg><span data-i18n="扩展">扩展</span></button>
     <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南" data-i18n-title="使用指南" data-i18n-aria-label="使用指南"><svg><use href="#i-help"/></svg><span data-i18n="帮助">帮助</span></button>
   </nav>
+  <section id="extensionsWorkspace" class="extensions-workspace" role="main" aria-labelledby="extensionsHeading" hidden>
+    <div class="extensions-browser">
+      <aside class="extensions-sidebar">
+        <h1 id="extensionsHeading" tabindex="-1" data-i18n="扩展">扩展</h1>
+        <div id="extensionsTabs" class="extensions-tabs" role="tablist" aria-orientation="vertical" aria-label="扩展类别" data-i18n-aria-label="扩展类别">
+          <button id="extensionsTab-agents" type="button" role="tab" aria-controls="extensionsContent" aria-selected="false" tabindex="-1" data-extension-category="agents"><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="智能体">智能体</span><small data-extension-count="agents">0</small></button>
+          <button id="extensionsTab-plugins" type="button" role="tab" aria-controls="extensionsContent" aria-selected="true" data-extension-category="plugins"><svg aria-hidden="true"><use href="#i-extensions"/></svg><span data-i18n="插件">插件</span><small data-extension-count="plugins">0</small></button>
+          <button id="extensionsTab-skills" type="button" role="tab" aria-controls="extensionsContent" aria-selected="false" tabindex="-1" data-extension-category="skills"><svg aria-hidden="true"><use href="#i-script"/></svg><span>Skills</span><small data-extension-count="skills">0</small></button>
+        </div>
+        <button id="extensionsBack" class="extensions-back" type="button" data-i18n="返回">返回</button>
+      </aside>
+      <div id="extensionsContent" class="extensions-main" role="tabpanel" aria-labelledby="extensionsTab-plugins">
+        <header class="extensions-content-heading"><h2 id="extensionsCategoryHeading" data-i18n="插件">插件</h2><div class="extensions-actions"><label class="sr-only" for="extensionsSearch" data-i18n="搜索扩展">搜索扩展</label><input id="extensionsSearch" type="search" autocomplete="off" placeholder="搜索扩展" data-i18n-placeholder="搜索扩展"><button id="extensionsRefresh" type="button" class="extensions-refresh" aria-label="刷新" title="刷新" data-i18n-aria-label="刷新" data-i18n-title="刷新"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 17.9 17"/></svg></button></div></header>
+        <p id="extensionsError" class="extensions-error" role="alert" hidden></p>
+        <p id="extensionsStatus" class="extensions-status" role="status" hidden></p>
+        <div class="extensions-scroll"><div id="extensionsList" class="extensions-list"></div><article id="extensionDetail" class="extension-detail" aria-label="扩展详情" data-i18n-aria-label="扩展详情" hidden></article></div>
+      </div>
+    </div>
+  </section>
   <aside class="library">
-    <div class="panel-title"><h2><span data-i18n="项目资源">项目资源</span> <span id="sceneCount">0</span></h2><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div>
-    <div class="project-caption"><span class="tiny-label" data-i18n="当前项目">当前项目</span><input id="projectName" aria-label="项目名称" maxlength="80" data-i18n-aria-label="项目名称"></div>
+    <div class="panel-title"><h2><span data-i18n="项目资源">项目资源</span> <span id="sceneCount">0</span></h2><div class="library-heading-actions"><button id="deleteSelectedScene" class="icon-button" title="删除选中镜头" aria-label="删除选中镜头" data-i18n-title="删除选中镜头" data-i18n-aria-label="删除选中镜头"><svg aria-hidden="true"><use href="#i-trash"/></svg></button><button id="addScene" class="icon-button" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div></div>
     <div class="resource-browser">
       <nav class="resource-tabs" aria-label="项目资源" data-i18n-aria-label="项目资源">
         <button id="storyLibraryTab" title="故事" aria-label="故事" data-i18n-title="故事" data-i18n-aria-label="故事"><svg aria-hidden="true"><use href="#i-script"/></svg></button>
         <button id="mediaLibraryTab" title="视频" aria-label="视频" data-i18n-title="视频" data-i18n-aria-label="视频"><svg aria-hidden="true"><use href="#i-film"/></svg></button>
         <button id="assetLibraryTab" title="资产" aria-label="资产" data-i18n-title="资产" data-i18n-aria-label="资产"><svg aria-hidden="true"><use href="#i-assets"/></svg></button>
       </nav>
-      <div class="resource-content"><div class="library-tabs"><span id="libraryHint" data-i18n="故事镜头">故事镜头</span><span id="readyCount" data-i18n="0 已完成">0 已完成</span></div>
+      <div class="resource-content"><div class="library-tabs"><span id="readyCount" data-i18n="0 已完成">0 已完成</span></div>
     <div id="sceneList" class="scene-list"></div><div id="mediaLibrary" class="media-library" hidden><label class="sr-only" for="mediaSearch" data-i18n="搜索素材">搜索素材</label><input id="mediaSearch" placeholder="搜索镜头或生成描述…" data-i18n-placeholder="搜索镜头或生成描述…"><label class="resource-filter"><input id="onlyAdopted" type="checkbox"> <span data-i18n="只看已采用">只看已采用</span></label><div id="mediaLibraryItems"></div></div>
     <div id="assetLibrary" class="asset-library" hidden></div>
       </div>
@@ -111,28 +205,26 @@
     <section id="generationWorkspace" class="generation-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow" data-i18n="候选选片工作区">TAKES &amp; SELECTION</span><h1 id="generationTitle" data-i18n="候选选片">候选选片</h1><p data-i18n="同一镜头反复尝试，预览对比后再采用。">同一镜头反复尝试，预览对比后再采用。</p></div><button id="generationRecipe" class="button small" data-i18n="生成参数 ☷">生成参数 ☷</button></div><div id="generationAssetsSummary" class="shot-assets-summary"></div><div id="candidateDock"></div></section>
     <section id="sourceWorkspace" class="source-workspace" hidden><div class="workspace-heading"><div><span class="eyebrow" data-i18n="源素材预览">SOURCE PREVIEW</span><h1 id="sourceTitle" data-i18n="素材预览">素材预览</h1></div><button id="returnCut" class="button small" data-i18n="返回时间线预览">返回时间线预览</button></div><video id="sourcePlayer" controls preload="metadata" playsinline></video><div class="source-actions"><span id="sourceMeta"></span><button id="sourceCompare" class="button small" data-i18n="A/B 对比">A/B 对比</button><button id="sourceAdopt" class="button primary small" data-i18n="采用此版本">采用此版本</button></div></section>
     <section class="preview-section">
-      <div class="preview-heading"><div><span class="eyebrow" data-i18n="预览监视器">预览监视器</span><h1 id="previewTitle" data-i18n="选择一个分镜">选择一个分镜</h1></div><button id="openCandidates" class="button small" data-i18n="候选与对比">候选与对比</button><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span></div>
-      <div class="video-stage" id="videoStage"><button id="referencePreview" data-reference-action class="preview-reference" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n-title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n="↗ 引用到 AI">↗ 引用到 AI</button>
-        <div class="stage-top"><span id="stageLabel">SHOT 01</span><span><i></i> <span data-i18n="预览">预览</span></span></div>
+      <div class="preview-heading"><span id="stageLabel" class="monitor-shot">01</span><h1 id="previewTitle" data-i18n="选择一个分镜">选择一个分镜</h1><span class="format-tag">864 × 480 <span>·</span> 24 FPS</span><button id="openCandidates" class="button small" data-i18n="候选与对比">候选与对比</button><button id="referencePreview" data-reference-action class="icon-button" draggable="true" title="拖入 AI 对话框引用当前分镜；点击添加引用" aria-label="引用到 AI" data-i18n-title="拖入 AI 对话框引用当前分镜；点击添加引用" data-i18n-aria-label="引用到 AI"><svg><use href="#i-chat"/></svg></button></div>
+      <div class="video-stage" id="videoStage">
         <video id="player" controls preload="metadata" playsinline></video>
         <div id="subtitleOverlay" class="subtitle-overlay" hidden aria-live="off"></div>
-        <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3 data-i18n="尚未生成视频">尚未生成视频</h3><p data-i18n="填写分镜描述后生成视频，或导入已有素材。">填写分镜描述后生成视频，或导入已有素材。</p><button id="emptyGenerate" class="button primary"><svg><use href="#i-film"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button></div>
+        <div id="emptyPreview" class="empty-preview" hidden><div class="empty-icon"><svg><use href="#i-film"/></svg></div><h3 data-i18n="尚未生成视频">尚未生成视频</h3><button id="emptyGenerate" class="button primary"><svg><use href="#i-film"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button></div>
       </div>
-      <div class="preview-footer"><span class="scene-caption" id="previewCaption" data-i18n="选择镜头以查看预览。">选择镜头以查看预览。</span><a id="downloadScene" class="text-link" hidden><svg><use href="#i-download"/></svg><span data-i18n="下载此镜">下载此镜</span></a></div>
     </section>
     <section class="timeline-section"><div id="timelineResizer" class="timeline-resizer" role="separator" aria-label="调整时间线高度" aria-orientation="horizontal" tabindex="0" data-i18n-aria-label="调整时间线高度"></div>
-      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="toggleCutShot" class="icon-button timeline-tool" title="移出剪辑" aria-label="移出剪辑"><svg aria-hidden="true"><use href="#i-unlink"/></svg></button><button id="addDialogue" class="icon-button timeline-tool audio-tool" title="＋ 对白" aria-label="＋ 对白" data-i18n-title="＋ 对白" data-i18n-aria-label="＋ 对白"><svg aria-hidden="true"><use href="#i-mic"/></svg></button><button id="playSequence" class="icon-button timeline-tool play-tool" title="顺序预览" aria-label="顺序预览" data-i18n-title="顺序预览" data-i18n-aria-label="顺序预览"><svg aria-hidden="true"><use href="#i-play"/></svg></button><button id="generateAll" class="button primary small"><svg><use href="#i-film"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
-      <div class="timeline-scroll"><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div>
+      <div class="timeline-heading"><div class="timeline-title"><svg><use href="#i-film"/></svg><h2 data-i18n="剪辑时间线">剪辑时间线</h2><span id="timelineTime" aria-label="播放时间码" data-i18n-aria-label="播放时间码">00:00:00:00</span><span id="durationLabel">00:00</span></div><div class="timeline-actions"><button id="splitClip" class="icon-button timeline-tool" title="分割片段 · ⌘/Ctrl+B" aria-label="分割片段" data-i18n-title="分割片段 · ⌘/Ctrl+B" data-i18n-aria-label="分割片段"><svg><use href="#i-cut"/></svg></button><button id="detachAudio" class="button small" data-i18n="分离原声">分离原声</button><button id="toggleCutShot" class="icon-button timeline-tool" title="移出剪辑" aria-label="移出剪辑"><svg aria-hidden="true"><use href="#i-unlink"/></svg></button><button id="addDialogue" class="icon-button timeline-tool audio-tool" title="＋ 对白" aria-label="＋ 对白" data-i18n-title="＋ 对白" data-i18n-aria-label="＋ 对白"><svg aria-hidden="true"><use href="#i-mic"/></svg></button><button id="playSequence" class="icon-button timeline-tool play-tool" title="顺序预览" aria-label="顺序预览" data-i18n-title="顺序预览" data-i18n-aria-label="顺序预览"><svg aria-hidden="true"><use href="#i-play"/></svg></button><button id="generateAll" class="button primary small"><svg><use href="#i-film"/></svg><span data-i18n="生成待完成分镜">生成待完成分镜</span></button></div></div>
+      <div class="timeline-scroll"><div id="timelineCanvas" class="timeline-canvas"><div id="timelinePlayhead" class="timeline-playhead"><button id="playheadHandle" type="button" role="slider" aria-label="播放位置" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="播放位置"></button></div><div id="ruler" class="ruler"></div><div class="timeline-track"><div class="track-label">V1<span data-i18n="画面">画面</span></div><div id="timeline" class="timeline-clips"></div><button id="timelineAdd" class="timeline-add" title="添加分镜" aria-label="添加分镜" data-i18n-title="添加分镜" data-i18n-aria-label="添加分镜"><svg><use href="#i-plus"/></svg></button></div><div class="timeline-track sound-row"><div class="track-label">A1<span data-i18n="原声">原声</span></div><div id="sourceTrack" class="sound-lane"></div></div><div class="timeline-track sound-row"><div class="track-label">A2<span data-i18n="对白">对白</span></div><div id="dialogueTrack" class="sound-lane"></div></div>
       <div class="timeline-track sound-row finishing-track"><button class="track-label" id="editSoundtrack" title="配乐与音效" data-i18n-title="配乐与音效">A3<span data-i18n="配乐与音效">配乐与音效</span></button><div id="soundtrackLane" class="sound-lane"></div></div>
-      <div class="timeline-track sound-row finishing-track"><button class="track-label" id="editSubtitles" title="字幕" data-i18n-title="字幕">S1<span data-i18n="字幕">字幕</span></button><div id="subtitleLane" class="sound-lane"></div></div></div>
-      <div class="timeline-foot"><span><i class="green-dot"></i><span data-i18n="本机渲染 · 单任务队列">本机渲染 · 单任务队列</span></span><span id="queueSummary" data-i18n="准备就绪">准备就绪</span></div>
+      <div class="timeline-track sound-row finishing-track"><button class="track-label" id="editSubtitles" title="字幕" data-i18n-title="字幕">S1<span data-i18n="字幕">字幕</span></button><div id="subtitleLane" class="sound-lane"></div></div></div></div>
+      <div class="timeline-foot"><span id="queueSummary" data-i18n="准备就绪">准备就绪</span><div id="timelineGenerationControls" class="generation-controls" hidden></div><div class="timeline-zoom" role="group" aria-label="时间轴缩放" data-i18n-aria-label="时间轴缩放"><button id="timelineZoomOut" type="button" aria-label="缩小时间轴" title="缩小时间轴" data-i18n-aria-label="缩小时间轴" data-i18n-title="缩小时间轴">−</button><input id="timelineZoom" type="range" min="0" max="100" step="1" aria-label="时间轴缩放" data-i18n-aria-label="时间轴缩放"><button id="timelineZoomIn" type="button" aria-label="放大时间轴" title="放大时间轴" data-i18n-aria-label="放大时间轴" data-i18n-title="放大时间轴">+</button><button id="timelineFit" type="button" title="适应全部素材" data-i18n-title="适应全部素材" data-i18n="适应">适应</button></div></div>
     </section>
   </main>
   <aside class="inspector">
     <div class="panel-title"><h2 id="inspectorTitle" data-i18n="分镜设置">分镜设置</h2><span id="shotBadge" class="shot-badge">01</span></div>
     <div class="inspector-tabs"><button id="videoTab" class="selected"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="画面">画面</span></button><button id="dialogueTab"><svg aria-hidden="true"><use href="#i-wave"/></svg><span data-i18n="对白 / 音频">对白 / 音频</span></button></div><div class="inspector-body" id="inspectorBody">
       <div class="field"><label for="sceneTitle" data-i18n="分镜名称">分镜名称</label><input id="sceneTitle" maxlength="100" placeholder="为这一幕命名" data-i18n-placeholder="为这一幕命名"></div>
-      <div class="field prompt-field"><div class="label-row"><label for="scenePrompt" data-i18n="画面与声音描述">画面与声音描述</label><span id="promptCount" data-i18n="0 字">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？" data-i18n-placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea><p class="field-hint" data-i18n="建议包含：主体、场景、动作、运镜、光线与声音。">建议包含：主体、场景、动作、运镜、光线与声音。</p></div>
+      <div class="field prompt-field"><div class="label-row"><label for="scenePrompt" data-i18n="画面与声音描述">画面与声音描述</label><span id="promptCount" data-i18n="0 字">0 字</span></div><textarea id="scenePrompt" maxlength="12000" placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？" data-i18n-placeholder="主体在什么场景做什么？镜头如何移动？希望听到什么声音？"></textarea></div>
       <div class="trim-settings"><div class="label-row"><label data-i18n="片段裁切">片段裁切</label><span id="sourceDuration" data-i18n="原片 5 秒">原片 5 秒</span></div><div class="trim-grid"><div class="field"><label for="trimStart" data-i18n="入点（秒）">入点（秒）</label><input id="trimStart" type="number" min="0" step="0.041667" value="0"></div><div class="field"><label for="trimEnd" data-i18n="出点（秒）">出点（秒）</label><input id="trimEnd" type="number" min="0.041667" step="0.041667" value="5"></div></div><label class="mute-label"><input id="sceneMuted" type="checkbox"> <span data-i18n="静音此片段">静音此片段</span></label></div><div class="settings-row"><div class="fixed-setting"><span data-i18n="镜头时长">镜头时长</span><strong id="clipDuration">5 <small><span data-i18n="秒">秒</span></small></strong></div><div class="fixed-setting"><span data-i18n="画面比例">画面比例</span><strong>16:9 <small><span data-i18n="近似">近似</span></small></strong></div></div>
       <details class="advanced"><summary><span data-i18n="高级设置">高级设置</span> <svg><use href="#i-arrow"/></svg></summary><div class="advanced-fields"><div class="field"><label for="sceneSeed"><span data-i18n="随机种子">随机种子</span> <span data-i18n="留空则随机">留空则随机</span></label><input id="sceneSeed" inputmode="numeric" placeholder="随机" data-i18n-placeholder="随机"></div><div class="field"><label for="sceneSteps" data-i18n="采样步数">采样步数</label><input id="sceneSteps" type="number" min="1" max="100" value="20"></div></div></details>
       <div class="shot-tools"><button id="moveLeft" class="icon-button" title="前移" aria-label="分镜前移" data-i18n-title="前移" data-i18n-aria-label="分镜前移"><svg><use href="#i-left"/></svg></button><button id="moveRight" class="icon-button" title="后移" aria-label="分镜后移" data-i18n-title="后移" data-i18n-aria-label="分镜后移"><svg><use href="#i-right"/></svg></button><button id="duplicateScene" class="tool-button"><svg><use href="#i-copy"/></svg><span data-i18n="复制">复制</span></button><button id="deleteScene" class="icon-button danger" title="删除分镜" aria-label="删除分镜" data-i18n-title="删除分镜" data-i18n-aria-label="删除分镜"><svg><use href="#i-trash"/></svg></button></div>
@@ -152,32 +244,54 @@
         <div class="dialogue-buttons"><button id="deleteDialogue" class="button danger" data-i18n="删除对白">删除对白</button><button id="generateDialogue" class="button primary" data-i18n="生成对白">生成对白</button></div>
       </div>
     </div>
+    <div id="clipAudioInspector" class="clip-audio-inspector" hidden>
+      <strong id="clipAudioName"></strong>
+      <div class="field"><label for="clipAudioStart" data-i18n="起点（秒）">起点（秒）</label><input id="clipAudioStart" type="number" min="0" step="0.0416667"></div>
+      <div class="field"><label for="clipAudioIn" data-i18n="入点（秒）">入点（秒）</label><input id="clipAudioIn" type="number" min="0" step="0.0416667"></div>
+      <div class="field"><label for="clipAudioOut" data-i18n="出点（秒）">出点（秒）</label><input id="clipAudioOut" type="number" min="0" step="0.0416667"></div>
+      <div class="field"><label for="clipAudioVolume" data-i18n="音量（%）">音量（%）</label><input id="clipAudioVolume" type="number" min="0" max="400" step="1"></div>
+      <label class="checkbox"><input id="clipAudioMuted" type="checkbox"><span data-i18n="静音">静音</span></label>
+      <div class="clip-audio-actions"><button id="splitAudio" class="button" data-i18n="分割音频">分割音频</button><button id="deleteAudioClip" class="button" data-i18n="移除音频">移除音频</button><button id="detachSelectedAudio" class="button" data-i18n="分离原声">分离原声</button></div>
+      <p id="clipAudioError" class="workflow-error" role="alert"></p>
+    </div>
     <div class="generation-footer"><div class="generation-note"><span id="sceneStatus" data-i18n="等待创作">等待创作</span></div><button id="generateScene" class="button primary full"><svg><use href="#i-film"/></svg><span data-i18n="生成此分镜">生成此分镜</span></button><p><span id="generationProvider" data-i18n="生成后端">生成后端</span></p></div>
   </aside>
   <aside class="ai-panel" id="aiPanel">
     <div id="chatResizer" class="chat-resizer" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0" data-i18n-aria-label="调整 AI 面板宽度"></div>
-    <div class="panel-title ai-panel-heading"><div class="ai-heading-title"><h2><svg><use href="#i-chat"/></svg> <span data-i18n="AI 助手">AI 助手</span></h2><span id="chatActivity" class="chat-activity" data-i18n="准备就绪">准备就绪</span></div><div class="ai-heading-actions"><button id="chatInspector" class="icon-button" title="显示或隐藏片段设置" aria-label="显示片段设置" aria-pressed="false" data-i18n-title="显示或隐藏片段设置" data-i18n-aria-label="显示片段设置">☷</button><button id="focusChat" class="button small" title="展开为专注对话工作区" aria-pressed="false" data-i18n-title="展开为专注对话工作区" data-i18n="展开对话 ↗">展开对话 ↗</button><button id="closeChat" class="icon-button" aria-label="收起 AI 助手" data-i18n-aria-label="收起 AI 助手">×</button></div></div>
-    <div class="ai-selector"><span id="chatAgentStatus" class="chat-agent-status" data-i18n="导演统筹 · 自动分工">导演统筹 · 自动分工</span><button id="chatModelConfig" class="text-link" data-i18n="配置模型">配置模型</button></div>
-    <div id="productionStatus" class="production-status" hidden></div><div id="approvalCards" class="approval-cards" aria-live="polite"></div><div class="ai-model-info" id="chatModelInfo"><span data-i18n="读取模型配置…">读取模型配置…</span></div>
-    <div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite" data-i18n-aria-label="AI 对话记录"></div>
-    <div class="chat-workspace-links"><span data-i18n="需要时再打开">需要时再打开</span><button class="text-link" data-open-workspace="create" data-i18n="文稿">文稿</button><button class="text-link" data-open-workspace="generate" data-i18n="选片">选片</button><button class="text-link" data-open-workspace="edit" data-i18n="剪辑">剪辑</button><button class="text-link" data-open-workspace="sound" data-i18n="声音">声音</button></div>
-    <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目" data-i18n-title="拖入输入框引用当前项目"><span data-i18n="当前项目">当前项目</span></div><div id="chatDropHint" class="chat-drop-hint"><span data-i18n="拖入分镜、原声或对白，指定 AI 操作对象">拖入分镜、原声或对白，指定 AI 操作对象</span></div><form id="chatForm"><div id="agentMentionMenu" class="agent-mention-menu" role="listbox" aria-label="选择智能体" data-i18n-aria-label="选择智能体" hidden></div><div id="agentMentionHint" class="agent-mention-hint" data-i18n="输入 @ 指定智能体，默认自动分工">输入 @ 指定智能体，默认自动分工</div><div id="chatReferences" class="chat-references" aria-label="引用的元素" data-i18n-aria-label="引用的元素"></div><label class="sr-only" for="chatInput" data-i18n="向 AI 发送消息">向 AI 发送消息</label><textarea aria-controls="agentMentionMenu" aria-autocomplete="list" aria-expanded="false" id="chatInput" maxlength="12000" placeholder="描述你的想法，或拖入片段让我修改…" rows="4" data-i18n-placeholder="描述你的想法，或拖入片段让我修改…"></textarea><div class="chat-send-row"><span data-i18n="Enter 发送 · Shift+Enter 换行">Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit" data-i18n="发送 ↑">发送 ↑</button></div></form><p id="chatStatus" data-i18n="AI 可直接编辑项目；生成和导出会加入任务队列。">AI 可直接编辑项目；生成和导出会加入任务队列。</p></div>
+    <div id="generationControls" class="generation-controls" hidden></div><div class="sr-only" id="chatModelInfo"><span data-i18n="读取模型配置…">读取模型配置…</span></div>
+    <div class="chat-transcript"><div class="chat-messages" id="chatMessages" role="log" aria-label="AI 对话记录" aria-live="polite" data-i18n-aria-label="AI 对话记录"></div><button id="chatLatest" type="button" class="button small chat-latest" hidden data-i18n="回到最新">回到最新</button></div>
+    <div class="chat-workspace-links"><span data-i18n="需要时再打开">需要时再打开</span><button class="text-link" data-open-workspace="create" data-i18n="文稿">文稿</button><button class="text-link" data-open-workspace="edit" data-i18n="剪辑">剪辑</button></div>
+    <div class="chat-composer"><div class="chat-context" id="chatContext" draggable="true" title="拖入输入框引用当前项目" data-i18n-title="拖入输入框引用当前项目"><span data-i18n="当前项目">当前项目</span></div><div id="chatDropHint" class="chat-drop-hint"><span data-i18n="拖入分镜、原声或对白，指定 AI 操作对象">拖入分镜、原声或对白，指定 AI 操作对象</span></div><form id="chatForm"><div id="agentMentionMenu" class="agent-mention-menu" role="listbox" aria-label="选择智能体" data-i18n-aria-label="选择智能体" hidden></div><div id="agentMentionHint" class="agent-mention-hint" data-i18n="输入 @ 指定智能体，默认自动分工">输入 @ 指定智能体，默认自动分工</div><div id="chatReferences" class="chat-references" aria-label="引用的元素" data-i18n-aria-label="引用的元素"></div><label class="sr-only" for="chatInput" data-i18n="向 AI 发送消息">向 AI 发送消息</label><textarea aria-controls="agentMentionMenu" aria-autocomplete="list" aria-expanded="false" id="chatInput" maxlength="12000" placeholder="输入消息…" rows="2" data-i18n-placeholder="输入消息…"></textarea><div class="chat-send-row"><select id="chatContextChoice" aria-label="添加上下文引用" data-i18n-aria-label="添加上下文引用"><option value="" data-i18n="＋ 添加引用">＋ 添加引用</option><option value="scene" data-i18n="当前分镜">当前分镜</option><option value="project" data-i18n="当前项目">当前项目</option></select><div class="ai-heading-actions"><button id="chatInspector" class="icon-button" title="显示或隐藏片段设置" aria-label="显示片段设置" aria-pressed="false" data-i18n-title="显示或隐藏片段设置" data-i18n-aria-label="显示片段设置">☷</button><button id="focusChat" class="icon-button" title="展开为专注对话工作区" aria-pressed="false" data-i18n-title="展开为专注对话工作区" data-i18n="展开对话 ↗">展开对话 ↗</button><button id="closeChat" class="icon-button" aria-label="收起 AI 助手" data-i18n-aria-label="收起 AI 助手">×</button></div><span class="chat-key-hint" data-i18n="Enter 发送 · Shift+Enter 换行">Enter 发送 · Shift+Enter 换行</span><button id="chatSend" class="button primary" type="submit" disabled data-i18n="发送 ↑">发送 ↑</button></div></form><p id="chatStatus" role="status"></p></div>
   </aside>
 </div>
-<footer class="statusbar"><span><i class="green-dot"></i><span data-i18n="本机工作区">本机工作区</span></span><span data-i18n="文本 → 分镜 → 成片">文本 → 分镜 → 成片</span><span data-i18n="项目自动保存 · 素材存储在本机">项目自动保存 · 素材存储在本机</span></footer>
+
 <dialog id="textDialog"><form method="dialog"><div class="dialog-heading"><h2 data-i18n="从文本添加分镜">从文本添加分镜</h2><button class="icon-button" value="cancel" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><p data-i18n="用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。">用空行分隔镜头。每段文字将直接作为一镜的提示词，可在右侧继续编辑。</p><textarea id="scriptText" placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。&#10;&#10;镜头二：一只橘猫走过街角，镜头侧面跟拍。" data-i18n-placeholder="镜头一：清晨的街道，雨水映着柔和灯光，镜头缓缓向前。
 
 镜头二：一只橘猫走过街角，镜头侧面跟拍。"></textarea><div class="dialog-actions"><button class="button" value="cancel" data-i18n="取消">取消</button><button id="confirmImport" class="button primary" type="button" data-i18n="添加到时间线">添加到时间线</button></div></form></dialog>
-<dialog id="jobsDialog"><div class="dialog-heading"><h2 data-i18n="任务记录">任务记录</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><p data-i18n="生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。">生成任务按顺序执行。排队中的任务可以移除，执行中的任务会继续完成。</p><div id="jobsList"></div></dialog>
+<dialog id="jobsDialog"><div class="dialog-heading"><h2 data-i18n="任务记录">任务记录</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><p data-i18n="生成任务按顺序执行。">生成任务按顺序执行。</p><div id="jobsList"></div></dialog>
 <dialog id="helpDialog"><div class="dialog-heading"><h2 data-i18n="从一幕，到一个故事">从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><ol class="help-list"><li><strong data-i18n="添加分镜">添加分镜</strong><p data-i18n="点击左上角「+」，或从文本按段落添加。">点击左上角「+」，或从文本按段落添加。</p></li><li><strong data-i18n="描述这一幕">描述这一幕</strong><p data-i18n="填写画面、动作、运镜和声音；内容会自动保存。">填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong data-i18n="生成与预览">生成与预览</strong><p data-i18n="生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。">生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong data-i18n="排出你的故事">排出你的故事</strong><p data-i18n="拖拽时间线调整顺序，全部完成后导出整片。">拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note"><span data-i18n="当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</span></div></dialog>
 <dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2 data-i18n="新建项目">新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div class="field"><label for="newProjectName" data-i18n="项目名称">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required data-i18n-placeholder="为你的故事命名"></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate data-i18n="取消">取消</button><button id="confirmNewProject" type="button" class="button primary" data-i18n="创建项目">创建项目</button></div></form></dialog>
+<dialog id="videoApiDialog">
+  <form id="videoApiForm" autocomplete="off">
+    <div class="dialog-heading"><h2 data-i18n="模力方舟视频生成">模力方舟视频生成</h2><button type="button" class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
+    <p>MiniMax-H3 · <span data-i18n="文生音视频">文生音视频</span></p>
+    <p class="field-hint" data-i18n="提示词会发送至模力方舟，按平台规则计费。生成的画面和原声会保存到当前工作区。">提示词会发送至模力方舟，按平台规则计费。生成的画面和原声会保存到当前工作区。</p>
+    <div class="field"><label for="videoApiKey">API Key <span id="videoApiKeyState"></span></label><input id="videoApiKey" type="password" autocomplete="new-password" maxlength="8192"><p class="field-hint" data-i18n="已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p><label class="mute-label"><input id="videoApiClear" type="checkbox"> <span data-i18n="清除已保存密钥">清除已保存密钥</span></label></div>
+    <div class="field"><label for="videoApiRatio" data-i18n="宽高比">宽高比</label><select id="videoApiRatio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select></div>
+    <div class="field"><label for="videoApiDuration" data-i18n="视频时长（秒）">视频时长（秒）</label><select id="videoApiDuration"><option value="5">5</option><option value="6">6</option></select></div>
+    <label class="mute-label"><input id="videoApiEnabled" type="checkbox"> <span data-i18n="启用远程视频生成（切换当前视频后端）">启用远程视频生成（切换当前视频后端）</span></label>
+    <p class="field-hint" data-i18n="使用镜头的提示词、采样步数和种子；当前仅支持文本输入。">使用镜头的提示词、采样步数和种子；当前仅支持文本输入。</p>
+    <p id="videoApiMessage" class="model-test-result" role="status"></p>
+    <div class="dialog-actions"><button type="submit" class="button primary" data-i18n="保存配置">保存配置</button></div>
+  </form>
+</dialog>
 <dialog id="modelsDialog" class="models-dialog">
-  <div class="dialog-heading"><div><h2 data-i18n="模型与 Agent 配置">模型与 Agent 配置</h2><p class="models-subtitle" data-i18n="供应商管理 / 模型别名 / Agent 角色绑定">供应商管理 / 模型别名 / Agent 角色绑定</p></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
+  <div class="dialog-heading"><div><h2 data-i18n="模型与 Agent 配置">模型与 Agent 配置</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
   <div class="models-layout">
-    <aside class="models-sidebar"><div class="models-list-heading"><strong data-i18n="模型供应商">模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商" data-i18n-title="添加供应商" data-i18n-aria-label="添加供应商">+</button></div><button id="openLocalModels" class="button small" data-i18n="本机直接推理">本机直接推理</button><div id="providerList"></div><p class="field-hint" data-i18n="配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
+    <aside class="models-sidebar"><div class="models-list-heading"><strong data-i18n="模型供应商">模型供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商" data-i18n-title="添加供应商" data-i18n-aria-label="添加供应商">+</button></div><button id="openLocalModels" class="button small" data-i18n="本机直接推理">本机直接推理</button><button id="openVideoAPI" class="button small" data-i18n="视频 API · 模力方舟">视频 API · 模力方舟</button><div id="providerList"></div><p class="field-hint" data-i18n="配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。">配置用于 Agent 的文本模型。视频生成继续使用当前生成后端。</p></aside>
     <section class="models-content"><nav class="model-section-links" aria-label="模型配置导航" data-i18n-aria-label="模型配置导航"><button type="button" data-model-section="providerForm" data-i18n="供应商配置">供应商配置</button><button type="button" data-model-section="agentModelBindings" data-i18n="Agent 模型分工">Agent 模型分工</button></nav><form id="providerForm" autocomplete="off" novalidate>
       <div class="models-section-heading"><h3 id="providerHeading" data-i18n="添加供应商">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> <span data-i18n="启用">启用</span></label></div>
-      <div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPresetToggle" data-i18n="供应商预设">供应商预设</label><select id="providerPreset" hidden aria-hidden="true" tabindex="-1"></select><div class="provider-picker" id="providerPicker"><button type="button" id="providerPresetToggle" class="provider-picker-toggle" aria-haspopup="listbox" aria-expanded="false" aria-controls="providerPresetMenu" aria-labelledby="providerPresetLabel providerPresetValue"><span id="providerPresetValue"></span><span aria-hidden="true">⌄</span></button><div id="providerPresetMenu" class="provider-preset-menu" role="listbox" aria-labelledby="providerPresetLabel" hidden></div></div></div><div class="field"><label for="providerName" data-i18n="显示名称">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务" data-i18n-placeholder="例如：本机推理服务"></div></div>
+      <div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPreset" data-i18n="供应商预设">供应商预设</label><select id="providerPreset"></select></div><div class="field"><label for="providerName" data-i18n="显示名称">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务" data-i18n-placeholder="例如：本机推理服务"></div></div>
       <div class="field"><label for="providerURL">Base URL <span data-i18n="OpenAI 兼容 Chat Completions">OpenAI 兼容 Chat Completions</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint" data-i18n="填写 API 根路径；不要追加 /chat/completions。">填写 API 根路径；不要追加 /chat/completions。</p></div>
       <div class="field"><label for="providerKey">API Key <span id="providerKeyState" data-i18n="未配置">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192" data-i18n-placeholder="本地无鉴权服务可留空"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> <span data-i18n="清除已保存密钥">清除已保存密钥</span></label><p class="field-hint" data-i18n="已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p></div>
       <div class="models-section-heading"><h3 data-i18n="可用模型">可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small" data-i18n="获取模型列表">获取模型列表</button><button id="addModelRow" type="button" class="button small" data-i18n="+ 添加模型">+ 添加模型</button></div></div>
@@ -186,12 +300,11 @@
       <button id="deleteProvider" type="button" class="button danger" data-i18n="删除供应商">删除供应商</button>
       <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型" data-i18n-aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button" data-i18n="测试模型连接">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status" tabindex="-1"></p>
     </form>
-    <section id="agentModelBindings" class="agent-model-bindings"><div class="models-section-heading"><h3 data-i18n="Agent 模型分工">Agent 模型分工</h3></div><div class="field"><label for="defaultAgentModel" data-i18n="默认模型">默认模型</label><select id="defaultAgentModel"></select></div><div id="agentRoleBindings"></div><p class="field-hint" data-i18n="角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
+    <section id="agentModelBindings" class="agent-model-bindings"><div class="models-section-heading"><h3 data-i18n="Agent 模型分工">Agent 模型分工</h3></div><div class="field"><label for="defaultAgentModel" data-i18n="默认模型">默认模型</label><select id="defaultAgentModel"></select></div><details class="specialist-models"><summary data-i18n="高级模型分工">高级模型分工</summary><div id="agentRoleBindings"></div></details><p class="field-hint" data-i18n="角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
     </section>
   </div>
-  <footer class="model-dialog-actions"><span id="providerDirty" class="field-hint" role="status"></span><div><button id="saveAgentModels" type="button" class="button" data-i18n="保存分工">保存分工</button><button id="saveProvider" type="submit" form="providerForm" class="button primary" data-i18n="保存供应商">保存供应商</button></div></footer>
+  <footer class="model-dialog-actions"><span id="providerDirty" class="field-hint" role="status"></span><div><button id="saveAgentModels" type="button" class="button" data-i18n="保存模型选择">保存模型选择</button><button id="saveProvider" type="submit" form="providerForm" class="button primary" data-i18n="保存供应商">保存供应商</button><button id="startModelChat" class="button" type="button" disabled data-i18n="开始对话">开始对话</button></div></footer>
 </dialog>
-<dialog id="planDialog" class="plan-dialog"><div class="dialog-heading"><h2 id="approvalTitle"></h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div id="planContent"></div></dialog>
 <dialog
   id="candidatesDialog"
   class="candidates-dialog"
@@ -330,11 +443,14 @@
 <script src="/desktop-preferences-client.js" defer></script>
 <script src="/locales.js" defer></script>
 <script src="/i18n.js" defer></script>
+<script src="/artplayer.js" defer></script>
+<script src="/media-player.js" defer></script>
 <script src="/app.js" defer></script>
 <script src="/header-menu.js" defer></script>
 <script src="/candidates.js" defer></script>
 <script src="/audio.js" defer></script>
 <script src="/models.js" defer></script>
+<script src="/video-api.js" defer></script>
 <script src="/references.js" defer></script>
 <script src="/workspace-references.js" defer></script>
 <script src="/chat-format.js" defer></script>
@@ -350,4 +466,13 @@
 <script src="/usage.js" defer></script>
 <script src="/agent-mentions.js" defer></script>
 <script src="/chat.js" defer></script>
+<script src="/dropdowns.js" defer></script>
+<script src="/timeline-editor.js" defer></script>
+<script src="/timeline-menu.js" defer></script>
+<script src="/extensions.js" defer></script>
+<link rel="stylesheet" href="/dropdowns.css">
+<link rel="stylesheet" href="/chat-sidebar.css">
+<link rel="stylesheet" href="/timeline-editor.css">
+<link rel="stylesheet" href="/media-player.css">
+<link rel="stylesheet" href="/extensions.css">
 </body></html>

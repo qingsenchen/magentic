@@ -1,4 +1,4 @@
-/** Four task views, independent preferences, separate story/cut and source preview. */
+/** Writing and editing views; candidates and audio stay within editing. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
@@ -113,14 +113,15 @@ const root = path.resolve(__dirname, "../.."),
     const createWidth = await page
       .locator(".library")
       .evaluate((n) => n.getBoundingClientRect().width);
-    await page.click("[data-workspace=generate]");
-    if (!(await page.locator("#candidateDock .candidate-compare").isVisible()))
-      throw Error("compare not docked");
-    if (await page.locator("#candidatesDialog").isVisible())
-      throw Error("generation still modal");
-    if ((await page.locator(".candidate-card").count()) !== 2)
-      throw Error("candidate history missing");
     await page.click("[data-workspace=edit]");
+    if (await page.locator("[data-workspace=generate],[data-workspace=sound]").count())
+      throw Error("duplicate task tabs remain");
+    await page.click("#openCandidates");
+    if (!(await page.locator("#candidatesDialog .candidate-compare").isVisible()))
+      throw Error("editing lacks candidate comparison");
+    if ((await page.locator("#candidatesDialog .candidate-card").count()) !== 2)
+      throw Error("candidate history missing");
+    await page.locator("#candidatesDialog .close-dialog").click();
     await page.locator(".media-item").last().click();
     if (!(await page.locator("#sourceWorkspace").isVisible()))
       throw Error("source preview missing");
@@ -197,11 +198,12 @@ const root = path.resolve(__dirname, "../.."),
     await page.click("#openLayout");
     await page.locator("#layoutDocked").check();
     await page.locator("#layoutDialog .close-dialog").last().click();
-    await page.click("[data-workspace=sound]");
+    await page.click("[data-dock-tab=inspector]");
+    await page.click("#dialogueTab");
     if (!(await page.locator("#dialogueInspector").isVisible()))
       throw Error("sound inspector missing");
     await page.reload();
-    await page.waitForSelector("#dialogueInspector");
+    await page.waitForSelector(".timeline-section");
     await page.click("[data-workspace=create]");
     if ((await page.locator(".library").boundingBox()).width !== createWidth)
       throw Error("independent layout overwritten");
@@ -230,7 +232,7 @@ const root = path.resolve(__dirname, "../.."),
       (await page.evaluate(() => document.body.dataset.workmode)) !== "create"
     )
       throw Error("active mode lost after restart");
-    for (const mode of ["create", "generate", "edit", "sound"]) {
+    for (const mode of ["create", "edit"]) {
       await page.click(`[data-workspace=${mode}]`);
       for (const width of [1920, 1440, 1100, 800, 390]) {
         await page.setViewportSize({ width, height: 1100 });
@@ -258,7 +260,7 @@ const root = path.resolve(__dirname, "../.."),
     }
     if (errors.length) throw Error(errors.join("\n"));
     console.log(
-      "four views, inline candidates, source preview isolation, separate story/cut, dock tabs/drag, independent layouts, story save, reload/restart and responsive bounds passed",
+      "writing/editing, candidate comparison and audio within editing, source preview isolation, separate story/cut, dock tabs/drag, independent layouts, story save, reload/restart and responsive bounds passed",
     );
   } finally {
     await browser?.close();

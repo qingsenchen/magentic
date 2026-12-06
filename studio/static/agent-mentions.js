@@ -1,5 +1,27 @@
 "use strict";
 
+/** Stable human portraits for the six production specialists. */
+window.StudioAgentAvatars = (() => {
+  const labels = {planner:"导演",writer:"编剧",storyboard:"分镜师",art:"美术",editor:"剪辑师",sound:"声音设计师"};
+  const role = id => Object.hasOwn(labels, id) ? id : "planner";
+  function markup(id) {
+    const key = role(id);
+    return `<svg class="agent-avatar" role="img" aria-label="${window.StudioI18n.html(labels[key])}" viewBox="0 0 64 64"><use href="#avatar-${key}"></use></svg>`;
+  }
+  function element(id) {
+    const key = role(id), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("agent-avatar");
+    svg.setAttribute("viewBox", "0 0 64 64");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", window.StudioI18n.t(labels[key]));
+    const use = document.createElementNS(svg.namespaceURI, "use");
+    use.setAttribute("href", `#avatar-${key}`);
+    svg.append(use);
+    return svg;
+  }
+  return {markup, element};
+})();
+
 /** Explicit @mentions are plain draft text; the server validates routing again. */
 window.StudioAgentMentions = (() => {
   function mount(input, { onChange = () => {} } = {}) {
@@ -22,6 +44,7 @@ window.StudioAgentMentions = (() => {
     }
     function refresh() {
       const chosen = selected();
+      hint.hidden = !chosen.length;
       hint.textContent = chosen.length
         ? t.t("本轮：{0}", [chosen.map(item => t.t(item.name)).join(" · ")])
         : t.t("输入 @ 指定智能体，默认自动分工");
@@ -42,6 +65,10 @@ window.StudioAgentMentions = (() => {
         const name = document.createElement("strong"); name.textContent = "@" + t.t(item.name);
         const kind = document.createElement("small"); kind.textContent = t.t(item.kind === "agent" ? "专业智能体" : "风格顾问");
         const description = document.createElement("span"); description.textContent = t.t(item.description);
+        if (item.kind === "agent") {
+          button.classList.add("has-agent-avatar");
+          button.append(window.StudioAgentAvatars.element(item.id));
+        }
         button.append(name, kind, description);
         button.onmousedown = event => event.preventDefault();
         button.onclick = () => choose(index);

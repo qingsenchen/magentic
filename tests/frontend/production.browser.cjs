@@ -147,35 +147,37 @@ const http = require("node:http"),
     await page.click("#storyDiscuss");
     await page.fill("#chatInput", "狐狸偷面包的温暖小故事，请准备两个镜头供我审阅。");
     await page.locator("#chatForm").evaluate(form => form.requestSubmit());
-    await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
+    await page.waitForSelector(".approval-pending [data-plan-start]", { timeout: 15000 });
     await page.waitForSelector(".chat-agent-event small");
     if (!(await page.locator(".chat-agent-event").allTextContents()).some(text => text.includes("编剧") && text.includes("日漫")))
       throw Error("specialist and style handoff are missing from the conversation");
     await page.waitForFunction(
-      () => !document.getElementById("chatInput").disabled,
+      () => !document.querySelector("[data-plan-start]").disabled,
     );
     if ((await page.locator(".scene-item").count()) !== 3)
       throw Error("project changed before approval");
-    await page.click("[data-approval-open]");
-    await page.waitForSelector("#planScriptEditor textarea");
-    if (await page.locator("#planVoice").isVisible()) throw Error("voice controls shown without dialogue");
-    if (await page.locator("#planShotDetails").getAttribute("open") !== null) throw Error("shot properties should be optional");
-    await page.locator("#planShotDetails > summary").click();
+    if (await page.locator("dialog[open]").count()) throw Error("approval opened a modal");
+    if (!await page.locator("#chatMessages .approval-pending").count()) throw Error("approval is outside the transcript");
+    await page.locator(".approval-pending .approval-details > summary").click();
+    await page.waitForSelector(".approval-pending .plan-script-editor textarea");
+    if (await page.locator(".plan-voice").isVisible()) throw Error("voice controls shown without dialogue");
+    if (await page.locator(".approval-pending .plan-section").getAttribute("open") !== null) throw Error("shot properties should be optional");
+    await page.locator(".approval-pending .plan-section > summary").click();
     await page.locator(".plan-shot > summary").first().click();
     await page.locator(".plan-shot-options > summary").first().click();
     await page.locator('[data-plan-field="camera"]').first().fill("固定机位，保留冲泡动作。");
     await page.locator('[data-plan-field="dialogue"]').first().fill("准备器具。");
-    if (!await page.locator("#planVoice").isVisible()) throw Error("voice controls missing after dialogue edit");
+    if (!await page.locator(".plan-voice").isVisible()) throw Error("voice controls missing after dialogue edit");
     await page.locator('[data-plan-field="dialogue"]').first().fill("");
-    if (await page.locator("#planVoice").isVisible()) throw Error("unused voice controls remain visible");
-    await page.locator('#planScriptEditor textarea').fill('# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n');
+    if (await page.locator(".plan-voice").isVisible()) throw Error("unused voice controls remain visible");
+    await page.locator('.approval-pending .plan-script-editor textarea').fill('# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n');
     if (await page.locator('[data-plan-field="story.hook"]').count()) throw Error('fixed narrative fields remain');
     await page
-      .locator(".plan-overview [data-plan-field=title]")
+      .locator(".approval-pending .plan-overview [data-plan-field=title]")
       .fill("面包的秘密 · 用户确认");
     await page.evaluate(()=>window.StudioI18n.setLocale("en"));
-    if (await page.locator('#planScriptEditor textarea').inputValue() !== '# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n') throw Error('locale switch lost Markdown');
-    if(await page.locator(".plan-overview [data-plan-field=title]").inputValue() !== "面包的秘密 · 用户确认")throw Error("locale switch lost plan edits");
+    if (await page.locator('.approval-pending .plan-script-editor textarea').inputValue() !== '# 咖啡教程\n\n**准备器具**，介绍冲泡步骤。\n') throw Error('locale switch lost Markdown');
+    if(await page.locator(".approval-pending .plan-overview [data-plan-field=title]").inputValue() !== "面包的秘密 · 用户确认")throw Error("locale switch lost plan edits");
     if(!await page.locator("[data-plan-start]").textContent().then(text=>text.includes("Apply and generate")))throw Error("plan labels not translated");
     if(await page.locator('[data-plan-field="camera"]').first().inputValue() !== "固定机位，保留冲泡动作。")throw Error("locale switch lost camera notes");
     if(!await page.locator('[data-plan-field="camera"]').first().isVisible())throw Error("locale switch collapsed optional fields");
@@ -185,33 +187,26 @@ const http = require("node:http"),
       fullPage: true,
     });
     await page.click("[data-plan-start]");
+    await page.waitForSelector(".approval-approved");
+    if (await page.locator(".approval-approved [data-plan-start]").count()) throw Error("approval can execute twice");
     await page.waitForFunction(
       () => document.querySelectorAll(".scene-item").length === 2,
       { timeout: 15000 },
     );
-    await page.waitForFunction(
-      () =>
-        document
-          .getElementById("productionStatus")
-          .textContent.includes("等待成片检查"),
-      null,
-      { timeout: 25000 },
-    );
-    if (await page.locator("#productionStatus a").count())
-      throw Error("exported without review");
+    await page.waitForSelector('.approval-pending [data-decision="approve"]', {timeout:25000});
+    if (await page.locator('#productionStatus,.ai-panel-heading,#chatModelConfig').count()) throw Error('redundant chat chrome remains');
     await page.reload();
-    await page.waitForSelector("[data-approval-open]");
-    await page.click("[data-approval-open]");
-    await page.click("[data-action-approve]");
-    await page.waitForSelector("#productionStatus a", { timeout: 20000 });
-    const response = await page.request.get(
-      new URL(
-        await page.locator("#productionStatus a").getAttribute("href"),
-        "http://127.0.0.1:8195",
-      ).href,
-    );
-    if (response.status() !== 200 || (await response.body()).length < 1000)
-      throw Error("invalid export");
+    await page.waitForSelector('.approval-pending [data-decision="approve"]');
+    if (await page.locator('dialog[open]').count()) throw Error('confirmation opened a modal');
+    await page.click('.approval-pending [data-decision="approve"]');
+    await page.waitForFunction(async()=>{
+      const state=await fetch('/api/state').then(r=>r.json());
+      return state.jobs.some(job=>job.kind==='export'&&job.status==='complete');
+    }, null, {timeout:20000});
+    const finalState=await (await page.request.get('http://127.0.0.1:8195/api/state')).json();
+    const exported=finalState.jobs.find(job=>job.kind==='export'&&job.status==='complete');
+    const response=await page.request.get(`http://127.0.0.1:8195/media/${exported.media_id}?download=1`);
+    if(response.status()!==200 || (await response.body()).length<1000)throw Error('invalid export');
     await page.screenshot({
       path: path.join(dir, "production-complete.png"),
       fullPage: true,
@@ -231,7 +226,10 @@ const http = require("node:http"),
     );
   } finally {
     if (browser) await browser.close();
-    server?.kill();
+    if (server && server.exitCode === null) {
+      server.kill();
+      await new Promise(resolve => server.on('exit', resolve));
+    }
     await new Promise((r) => mock.close(r));
     fs.rmSync(dir, { recursive: true, force: true });
   }

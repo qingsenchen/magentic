@@ -226,6 +226,7 @@ class StudioTest(unittest.TestCase):
             self.assertTrue(result['ok'])
             self.assertTrue(all(key == 'Bearer ' + secret for _, key in seen))
             choice = dict(provider_id=identity, model_alias='chat')
+            self.assertEqual(data['settings']['default'], choice, 'first provider should be ready for chat without a separate binding step')
             code, bound = self.request('PUT', '/api/agent-models', {'default': choice, 'roles': {'planner': choice}})
             self.assertEqual(code, 200, bound)
             self.assertEqual(bound['settings']['roles']['planner'], choice)

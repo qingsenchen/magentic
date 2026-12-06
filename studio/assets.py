@@ -108,6 +108,9 @@ def sync_legacy(app, con, project_id):
                         metadata['inputs'] = {key: value for key, value in recipe.get('asset_inputs', {}).items() if key != 'first_frame_path'}
                         if recipe.get('local_model'):
                             metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
+                        if recipe.get('remote_video'):
+                            remote = recipe['remote_video']
+                            metadata['model'] = {key: remote[key] for key in ('provider', 'model', 'duration_seconds', 'aspect_ratio', 'task')}
             elif prefix == 'speech':
                 job = con.execute('SELECT snapshot FROM jobs WHERE id=?', (item['id'],)).fetchone()
                 recipe = json.loads(job['snapshot']) if job else {}

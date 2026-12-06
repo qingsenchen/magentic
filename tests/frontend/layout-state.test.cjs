@@ -62,18 +62,46 @@ test("workspaces validate independently and migrate the previous layout", () => 
   assert.equal(migrated.layouts.edit.widths.chat, 620);
   assert.equal(migrated.home, false);
   assert.equal(migrated.layouts.create.visible.timeline, false);
-  assert.equal(migrated.layouts.sound.activeTab, "inspector");
-  migrated.active = "generate";
-  migrated.layouts.generate.widths.chat = 580;
+  assert.equal(Object.keys(migrated.layouts).join(","), "create,edit");
+  migrated.active = "edit";
+  migrated.layouts.edit.widths.chat = 580;
   const restored = model.loadWorkspaces({
     getItem: (key) =>
       key === model.WORKSPACES_KEY ? JSON.stringify(migrated) : null,
   });
-  assert.equal(restored.active, "generate");
-  assert.equal(restored.layouts.generate.widths.chat, 580);
+  assert.equal(restored.active, "edit");
+  assert.equal(restored.layouts.edit.widths.chat, 580);
   assert.equal(restored.layouts.create.widths.chat, 460);
   const previous = { ...migrated }; delete previous.home;
   assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(previous) }).home, false);
   migrated.home = true;
   assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(migrated) }).home, true);
+});
+
+test("reverted unified preview restores supported editing view and saved layouts", () => {
+  const saved = {version: 2, active: "studio", home: false, layouts: {
+    edit: {...model.modeDefault("edit"), widths: {library: 310, inspector: 290, chat: 520}},
+    studio: {...model.defaults()}
+  }};
+  const restored = model.loadWorkspaces({getItem: key => key === model.WORKSPACES_KEY ? JSON.stringify(saved) : null});
+  assert.equal(restored.active, "edit");
+  assert.equal(restored.home, false);
+  assert.equal(restored.layouts.edit.widths.library, 310);
+  assert.equal(restored.layouts.edit.widths.chat, 520);
+  assert.equal(restored.layouts.studio, undefined);
+});
+
+test("old generation and audio workspaces reopen editing with its timeline and preferences", () => {
+  for (const active of ["generate", "sound"]) {
+    const saved = {version: 2, active, home: false, layouts: {
+      edit: {...model.modeDefault("edit"), widths: {library: 210, inspector: 290, chat: 540}},
+      [active]: {...model.defaults(), visible: {...model.defaults().visible, timeline: false}}
+    }};
+    const restored = model.loadWorkspaces({getItem: key => key === model.WORKSPACES_KEY ? JSON.stringify(saved) : null});
+    assert.equal(restored.active, "edit");
+    assert.equal(restored.layouts.edit.widths.chat, 540);
+    assert.equal(restored.layouts.edit.visible.timeline, true);
+    assert.equal(restored.layouts[active], undefined);
+    assert.equal(model.resolveMode(active), "edit");
+  }
 });

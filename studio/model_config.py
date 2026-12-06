@@ -19,8 +19,8 @@ DEFAULT_PRESET = 'moark'
 # This is a product ordering, not a live market-share ranking.
 PRESETS = [
     {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1',
-     'models': [{'alias': 'chat', 'model_name': 'deepseek-chat'},
-                {'alias': 'reasoner', 'model_name': 'deepseek-reasoner', 'is_reasoning': True}]},
+     'models': [{'alias': 'flash', 'model_name': 'deepseek-flash'},
+                {'alias': 'pro', 'model_name': 'deepseek-v4-pro'}]},
     {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'models': []},
     {'id': 'siliconflow', 'name': '硅基流动', 'base_url': 'https://api.siliconflow.cn/v1', 'models': []},
     {'id': 'volcano', 'name': '火山方舟', 'base_url': 'https://ark.cn-beijing.volces.com/api/v3', 'models': []},
@@ -150,6 +150,13 @@ def save(con, data, payload, identity=None):
         con.execute('INSERT INTO model_providers VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,key_ref=excluded.key_ref,updated=excluded.updated',
                     (identity, json.dumps(config, ensure_ascii=False), key_ref, time.time()))
         prune_settings(con)
+        settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
+        # Saving the first usable provider completes chat setup in one step.
+        # An existing default and specialist bindings remain the user's choices.
+        if settings.get('default') is None and config['enabled'] and config['models']:
+            model = next((m for m in config['models'] if not m['is_reasoning']), config['models'][0])
+            save_settings(con, {'default': {'provider_id': identity, 'model_alias': model['alias']},
+                                'roles': settings.get('roles', {})})
     except BaseException:
         if new_ref:
             (data / 'credentials' / new_ref).unlink(missing_ok=True)
@@ -207,7 +214,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def remote(data, row, suffix, payload=None, timeout=20):
+def remote(data, row, suffix, payload=None, timeout=20, on_delta=None):
     config = json.loads(row['config'])
     identity = usage.begin(data, source='api', kind='text' if suffix == '/chat/completions' else 'request',
                            provider_id=row['id'], provider_name=config['name'],
@@ -215,7 +222,7 @@ def remote(data, row, suffix, payload=None, timeout=20):
                            operation='model_list' if suffix == '/models' else 'chat_completion')
     telemetry = {}
     try:
-        response = _remote(data, row, suffix, payload, timeout, telemetry)
+        response = _remote(data, row, suffix, payload, timeout, telemetry, on_delta)
     except BaseException as exc:
         usage.finish(data, identity, 'failed', http_status=telemetry.get('status'),
                      error_code='http_error' if telemetry.get('status', 0) >= 400 else type(exc).__name__)
@@ -224,12 +231,12 @@ def remote(data, row, suffix, payload=None, timeout=20):
     return response
 
 
-def _remote(data, row, suffix, payload, timeout, telemetry):
+def _remote(data, row, suffix, payload, timeout, telemetry, on_delta=None):
     config = json.loads(row['config'])
     if not config['enabled']:
         raise ValueError('请先启用供应商')
     key = read_key(data, row)
-    headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
+    headers = {'Accept': 'text/event-stream' if on_delta else 'application/json', 'Content-Type': 'application/json'}
     if key:
         headers['Authorization'] = 'Bearer ' + key
     request = urllib.request.Request(config['base_url'] + suffix,
@@ -242,6 +249,8 @@ def _remote(data, row, suffix, payload, timeout, telemetry):
     try:
         with urllib.request.build_opener(*handlers).open(request, timeout=timeout) as response:
             telemetry['status'] = response.status
+            if on_delta and 'text/event-stream' in response.headers.get('Content-Type',''):
+                return read_stream(response,on_delta)
             raw = response.read(2_000_001)
             if len(raw) > 2_000_000:
                 raise ValueError('供应商响应过大，请检查接口地址')
@@ -287,3 +296,54 @@ def test_connection(data, row, alias):
         raise ValueError('接口响应为空，请检查模型名或输出 token 限额')
     return dict(ok=True, model=model['model_name'], latency_ms=round((time.monotonic()-start)*1000),
                 message='模型调用成功')
+
+
+def read_stream(response, on_delta):
+    """Assemble a bounded OpenAI SSE response, including fragmented tool arguments."""
+    message = {'role':'assistant','content':''}
+    calls, event_lines, total, finish, done, counters = {}, [], 0, None, False, None
+    def consume(raw):
+        nonlocal finish,done,counters
+        if raw.strip() == '[DONE]':
+            done=True
+            return
+        value=json.loads(raw)
+        if not isinstance(value,dict) or value.get('error'):
+            raise ValueError('模型流式回复失败，请检查模型服务')
+        if isinstance(value.get('usage'),dict):counters=value['usage']
+        for choice in value.get('choices',[]):
+            if choice.get('index',0)!=0:continue
+            delta=choice.get('delta',choice.get('message',{}))
+            content=delta.get('content')
+            if isinstance(content,str) and content:
+                message['content']+=content
+                on_delta(content)
+            reasoning=delta.get('reasoning_content')
+            if isinstance(reasoning,str):message['reasoning_content']=message.get('reasoning_content','')+reasoning
+            for item in delta.get('tool_calls') or []:
+                index=item.get('index',0)
+                if type(index) is not int or not 0<=index<24:raise ValueError('模型工具调用格式无效')
+                target=calls.setdefault(index,{'id':'','type':'function','function':{'name':'','arguments':''}})
+                if item.get('id'):target['id']+=item['id']
+                for key in ('name','arguments'):
+                    fragment=item.get('function',{}).get(key)
+                    if fragment is not None:
+                        if not isinstance(fragment,str):raise ValueError('模型工具调用格式无效')
+                        target['function'][key]+=fragment
+            if choice.get('finish_reason') is not None:finish=choice['finish_reason']
+    while True:
+        raw=response.readline(2_000_001)
+        if not raw:break
+        total+=len(raw)
+        if total>2_000_000:raise ValueError('供应商响应过大，请检查接口地址')
+        line=raw.decode('utf-8').rstrip('\r\n')
+        if not line:
+            if event_lines:consume('\n'.join(event_lines));event_lines=[]
+            if done:break
+        elif line.startswith('data:'):event_lines.append(line[5:].lstrip(' '))
+    if event_lines:consume('\n'.join(event_lines))
+    if not done and finish is None:raise ValueError('模型回复中断，已收到的文字已保留，请重试')
+    if calls:message['tool_calls']=[calls[index] for index in sorted(calls)]
+    result={'choices':[{'index':0,'message':message,'finish_reason':finish or 'stop'}]}
+    if counters is not None:result['usage']=counters
+    return result

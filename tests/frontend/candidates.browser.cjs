@@ -1,3 +1,4 @@
+const chooseDropdown = require("./dropdown-helper.cjs");
 /** Real demo generation -> compare without edits -> adopt -> reload. */
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn } = require("node:child_process");
@@ -86,8 +87,8 @@ const base = "http://127.0.0.1:8198";
     await page.click("#openCandidates");
     if ((await page.locator(".candidate-card").count()) !== 2)
       throw Error("missing history");
-    await page.selectOption("#candidateA", second);
-    await page.selectOption("#candidateB", first);
+    await chooseDropdown(page, "#candidateA", second);
+    await chooseDropdown(page, "#candidateB", first);
     await page.waitForFunction(() =>
       [
         document.getElementById("candidatePlayerA"),

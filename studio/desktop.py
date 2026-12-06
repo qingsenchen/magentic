@@ -11,7 +11,7 @@ from pathlib import Path
 import secrets
 import threading
 
-PREFERENCE_KEYS = {'magentic.locale', 'magentic-workspace-layout-v1', 'magentic-workspaces-v2', 'story-project'}
+PREFERENCE_KEYS = {'magentic.locale', 'magentic-workspace-layout-v1', 'magentic-workspaces-v2', 'story-project', 'magentic.timeline-scale'}
 
 
 class Session:

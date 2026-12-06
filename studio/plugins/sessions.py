@@ -36,6 +36,20 @@ def history(con, identity):
         run['events'] = [dict(event) for event in con.execute('SELECT seq,kind,content,created FROM chat_events WHERE run_id=? ORDER BY seq', (row['id'],))]
         for event in run['events']:
             event['content'] = json.loads(event['content'])
+        combined, streams = [], {}
+        for event in run['events']:
+            content = event['content']
+            if event['kind'] == 'assistant_delta':
+                key=content['message_id']
+                if key not in streams:
+                    streams[key]=dict(event,kind='assistant',content={**content,'text':'','streaming':run['status']=='running'})
+                    combined.append(streams[key])
+                streams[key]['content']['text']+=content['text']
+            elif event['kind']=='assistant' and content.get('message_id') in streams:
+                streams[content['message_id']]['content']={**content,'streaming':False}
+            else:
+                combined.append(event)
+        run['events']=combined
         runs.append(run)
     return {'runs': list(reversed(runs))}
 
