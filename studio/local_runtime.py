@@ -157,10 +157,11 @@ def configured(profile):
 
 
 def selection(app, con, kind):
+    from . import model_library
     row = con.execute('SELECT model_id FROM local_bindings WHERE kind=?', (kind,)).fetchone()
     if not row:
         return None
-    profile = app.LOCAL_MODELS.get(row['model_id'])
+    profile = model_library.profile(app, con, row['model_id'])
     if not profile or profile['kind'] != kind:
         raise ValueError('已选择的本地模型未注册，请重新选择或切回已有后端')
     ok, message = configured(profile)
@@ -169,7 +170,10 @@ def selection(app, con, kind):
     return profile
 
 
-def capabilities(app, con):
+def capabilities(app, con, project_id=None):
+    if project_id:
+        from . import model_library
+        return model_library.resolve(app, con, project_id, validate=False)['capabilities']
     profile = selection(app, con, 'video')
     return ENGINES[profile['engine']]['capabilities'] if profile else video_api.CAPABILITIES if video_api.config(con)['enabled'] else app.SETTINGS['generator_capabilities']
 
@@ -236,12 +240,13 @@ def reconcile(app, con):
 
 
 def inventory(app):
+    from . import model_library
     with app.db() as con:
         reconcile(app, con)
         bindings = {r['kind']: r['model_id'] for r in con.execute('SELECT * FROM local_bindings')}
         runs = [dict(r) for r in con.execute('SELECT id,model_id,kind,operation,status,job_id,created,finished,error FROM local_runs ORDER BY created DESC LIMIT 100')]
         models = []
-        for profile in app.LOCAL_MODELS.values():
+        for profile in model_library.profiles(app, con).values():
             ok, message = configured(profile)
             latest = next((r for r in runs if r['model_id'] == profile['id']), None)
             check = next((r for r in runs if r['model_id'] == profile['id'] and r['operation'] == 'check'), None)
@@ -252,6 +257,7 @@ def inventory(app):
 
 
 def bind(app, kind, identity):
+    from . import model_library
     if kind not in ('text', 'image', 'video', 'speech'):
         raise ValueError('模型类型无效')
     with app.db() as con:
@@ -265,7 +271,7 @@ def bind(app, kind, identity):
         if identity is None:
             con.execute('DELETE FROM local_bindings WHERE kind=?', (kind,))
         else:
-            profile = app.LOCAL_MODELS.get(identity)
+            profile = model_library.profile(app, con, identity)
             if not profile or profile['kind'] != kind:
                 raise ValueError('未注册该类型的本地模型')
             ok, message = configured(profile)
@@ -368,7 +374,9 @@ def stop(app, identity):
 
 
 def check(app, identity):
-    profile = app.LOCAL_MODELS.get(identity)
+    from . import model_library
+    with app.db() as con:
+        profile = model_library.profile(app, con, identity)
     if not profile:
         raise ValueError('模型未注册')
     ok, message = configured(profile)

@@ -1,8 +1,9 @@
 'use strict';
 (() => {
   const el = id => document.getElementById(id);
-  let current, busy = false;
-  el('openVideoAPI').onclick = async () => {
+  let current, busy = false, configureOnly = false;
+  async function open(options={}) {
+    configureOnly=!!options.configureOnly;
     try {
       current = await api('/api/video-api');
       el('videoApiKey').value = '';
@@ -11,10 +12,13 @@
       el('videoApiRatio').value = current.aspect_ratio;
       el('videoApiDuration').value = String(current.duration_seconds);
       el('videoApiEnabled').checked = current.enabled;
+      el('videoApiEnabled').closest('label').hidden=configureOnly;
       el('videoApiMessage').textContent = '';
       el('videoApiDialog').showModal();
     } catch (error) { toast(error.message, true); }
-  };
+  }
+  el('openVideoAPI').onclick=()=>open();
+  window.StudioVideoAPI={open};
   el('videoApiForm').onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
@@ -25,7 +29,7 @@
       if (window.StudioAgentBridge.isLocked()) throw Error(window.StudioI18n.t("请等待 AI 完成后切换模型"));
       await window.StudioAgentBridge.prepare();
       current = await api('/api/video-api', {
-        enabled: el('videoApiEnabled').checked, duration_seconds: Number(el('videoApiDuration').value),
+        configure_only:configureOnly, enabled: el('videoApiEnabled').checked, duration_seconds: Number(el('videoApiDuration').value),
         aspect_ratio: el('videoApiRatio').value, api_key: el('videoApiKey').value.trim(),
         clear_api_key: el('videoApiClear').checked, updated: current.updated,
       }, 'PUT');

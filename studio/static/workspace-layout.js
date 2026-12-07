@@ -39,7 +39,7 @@ window.StudioWorkspaceLayout = (() => {
     }
   }
   function effective() {
-    if (workspaces.page === "extensions") return [];
+    if (["extensions","models"].includes(workspaces.page)) return [];
     if (workspaces.home) return ["chat"];
     if (state.focused && state.visible.chat) return ["chat"];
     const activeDock = state.visible[state.activeTab]
@@ -58,15 +58,20 @@ window.StudioWorkspaceLayout = (() => {
   }
 
   function render() {
-    const extensions = workspaces.page === "extensions";
+    const extensions = ["extensions","models"].includes(workspaces.page);
+    const models = workspaces.page === "models";
     const ids = effective(),
       mobile = innerWidth <= 760,
       focus = !extensions && (workspaces.home || (state.focused && state.visible.chat));
     document.body.classList.toggle("chat-home", workspaces.home && !extensions);
-    document.body.classList.toggle("extensions-open", extensions);
-    el("extensionsWorkspace").hidden = !extensions;
-    el("navExtensions").classList.toggle("active", extensions);
-    el("navExtensions").setAttribute("aria-pressed", String(extensions));
+    document.body.classList.toggle("extensions-open", extensions && !models);
+    document.body.classList.toggle("models-open", models);
+    el("modelLibraryWorkspace").hidden = !models;
+    el("navModels").classList.toggle("active", models);
+    el("navModels").setAttribute("aria-pressed",String(models));
+    el("extensionsWorkspace").hidden = !extensions || models;
+    el("navExtensions").classList.toggle("active", extensions && !models);
+    el("navExtensions").setAttribute("aria-pressed", String(extensions && !models));
     el("navScenes").classList.toggle("active", !extensions);
     el("navScenes").setAttribute("aria-pressed", String(!extensions));
     el("returnConversation").hidden = workspaces.home;
@@ -395,7 +400,7 @@ window.StudioWorkspaceLayout = (() => {
   document.addEventListener("keydown", (event) => {
     if (
       event.key === "Escape" &&
-      workspaces.page !== "extensions" &&
+      workspaces.page === "workspace" &&
       !workspaces.home &&
       state.focused &&
       state.visible.chat &&
@@ -439,6 +444,13 @@ window.StudioWorkspaceLayout = (() => {
     workspaces.page = "extensions";
     render(); save();
     el("extensionsHeading").focus({preventScroll: true});
+  }
+  function showModels() {
+    for (const id of ["player", "sourcePlayer"]) el(id).pause();
+    workspaces.page = "models";
+    render();save();
+    el("modelLibraryTitle").tabIndex=-1;
+    el("modelLibraryTitle").focus({preventScroll:true});
   }
   function returnToWorkspace() {
     workspaces.page = "workspace";
@@ -544,6 +556,7 @@ window.StudioWorkspaceLayout = (() => {
     openWorkspace,
     showConversation,
     showExtensions,
+    showModels,
     returnToWorkspace,
     getPage: () => workspaces.page,
     isHome: () => workspaces.home,

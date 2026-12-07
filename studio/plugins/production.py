@@ -1,7 +1,7 @@
 """Idea-to-film planning, review policies and durable production service."""
 
 from ..production import ProductionService
-from .. import audio, editorial
+from .. import audio, editorial, model_library
 from .video import function, TEXT, REV
 
 NAME = "production-workflow"
@@ -45,7 +45,7 @@ PLAN_TOOL = function(
 )
 
 
-def describe_action(name):
+def describe_action(name, app=None):
     """Server-owned summaries use actual item titles, never model-written labels."""
 
     def describe(con, project, args):
@@ -64,7 +64,13 @@ def describe_action(name):
         if not ids or len({c["id"] for c in items}) != len(set(ids)):
             raise ValueError("操作元素不存在或不属于当前项目")
         deleting = name.startswith("delete_")
+        model = model_library.public_selection(app, con, project['id']) if app and name == 'generate_scenes' else None
+        if model and args.get('model_id'):
+            resolved=model_library.resolve(app, con, project['id'], args['model_id'], validate=False)
+            model={key:resolved[key] for key in ('id','name','source','duration')}
+            model['paid']=resolved['source']=='api'
         return dict(
+            model=model,
             title=("确认删除" if deleting else "确认生成") + ("对白" if dialogue else "分镜"),
             items=[c["title"] for c in items],
             detail=(
@@ -84,7 +90,7 @@ def execute_action(app, name):
         identity = project["id"]
         if name in ("generate_scenes", "export_video"):
             ids = app.enqueue(
-                identity, args.get("scene_ids"), export=name == "export_video", connection=con
+                identity, args.get("scene_ids"), export=name == "export_video", connection=con, model_id=args.get("model_id")
             )
             return dict(job_ids=ids, status="queued")
         if name == "generate_dialogue":
@@ -113,7 +119,7 @@ def setup(ctx):
         "delete_dialogue",
     ):
         ctx.defer(
-            service.register_action(name, describe_action(name), execute_action(ctx.host, name))
+            service.register_action(name, describe_action(name, ctx.host), execute_action(ctx.host, name))
         )
     ctx.tool(
         PLAN_TOOL,

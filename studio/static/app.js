@@ -11,6 +11,7 @@ let agentLocked = false;
 let speech = null;
 let generatorCapabilities = [];
 let localVideo = null;
+let videoModels = [], selectedVideoModel = null;
 let remoteVideo = null;
 let generationPaused = false;
 let generationControlBusy = false;
@@ -62,6 +63,7 @@ function mergeMedia(incoming) {
   }
 }
 function accept(data, force = false) {
+  videoModels=data.video_models||[]; selectedVideoModel=data.video_model||null;
   generationPaused = !!data.generation_paused;
   generatorCapabilities = data.generator_capabilities || []; localVideo = data.local_video || null; remoteVideo = data.video_api || null;
   projects = data.projects; jobs = data.jobs; provider = data.provider || provider; speech = data.speech || speech;
@@ -264,6 +266,7 @@ async function refresh() {
 }
 
 async function generate(ids) {
+  if(selectedVideoModel&&!selectedVideoModel.ready)throw Error(window.StudioI18n.t(selectedVideoModel.error||'请配置模型'));
   await persist();
   const result = await api(`/api/projects/${project.id}/generate`,{scene_ids:ids});
   toast(result.job_ids.length ? window.StudioI18n.t("已加入 {0} 个生成任务，后台会依次处理。", [result.job_ids.length]) : window.StudioI18n.t("所选分镜已在队列中。"));
@@ -275,7 +278,7 @@ function renderJobs() {
     const scene = project.scenes.find(s => s.id === j.scene_id);
     const title = (j.project_id !== project.id ? (projects.find(p=>p.id===j.project_id)?.name || '') + ' · ' : '') + (j.kind === 'image' ? window.StudioI18n.t("镜头定帧") : j.kind === 'export' ? window.StudioI18n.t("整片导出") : j.kind === 'speech' ? (project.audio_clips?.find(c=>c.id===j.scene_id)?.title || window.StudioI18n.t("历史对白")) : scene?.title || window.StudioI18n.t("历史分镜"));
     const elapsed = j.started ? Math.floor(((j.finished || Date.now()/1000)-j.started)) : 0;
-    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${j.generation_paused && ['queued','running'].includes(j.status) && j.kind==='generate' ? window.StudioI18n.t("已暂停") : labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString(window.StudioI18n.locale,{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}${j.remote_task_id?` · ${escapeHTML(j.remote_task_id)}`:''}</p>${j.error?`<details><summary>${window.StudioI18n.html("查看错误")}</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='failed'&&j.remote_task_id&&!['failure','failed','cancelled'].includes(j.remote_status)?`<button class="button resume-job" data-job="${j.id}" title="${window.StudioI18n.html("复用原任务，不重新提交生成")}">${window.StudioI18n.html("继续查询 / 下载")}</button>`:''}${j.kind==='generate' && ['queued','running'].includes(j.status)?`<button type="button" class="button generation-control-action" data-project="${j.project_id}" data-control="${j.generation_paused?'resume':'pause'}">${window.StudioI18n.html(j.generation_paused?"继续生成":"暂停生成")}</button>`:''}${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">${window.StudioI18n.html("移除")}</button>`:''}${j.media_id&&j.kind!=='image'?`<a class="button" href="${j.kind==='speech'?'/audio/'+j.media_id:mediaURL(j.media_id)}?download=1">${window.StudioI18n.html("下载{0}", [j.kind==='export'?window.StudioI18n.t("整片"):''])}</a>`:''}<button class="button job-log" data-job="${j.id}">${window.StudioI18n.html("日志")}</button></div></div>`;
+    return `<div class="job-row"><div class="job-main"><strong>${escapeHTML(title)}</strong><p><span class="state ${j.status}">${j.generation_paused && ['queued','running'].includes(j.status) && j.kind==='generate' ? window.StudioI18n.t("已暂停") : labels[j.status]}</span> · ${new Date(j.created*1000).toLocaleTimeString(window.StudioI18n.locale,{hour:'2-digit',minute:'2-digit'})}${j.started?` · ${minute(elapsed)}`:''}${j.remote_task_id?` · ${escapeHTML(j.remote_task_id)}`:''}${j.model?` · ${escapeHTML(j.model.name)} · ${escapeHTML(j.model.source)}`:''}</p>${j.error?`<details><summary>${window.StudioI18n.html("查看错误")}</summary><pre>${escapeHTML(j.error)}</pre></details>`:''}</div><div class="job-actions">${j.status==='failed'&&j.remote_task_id&&!['failure','failed','cancelled'].includes(j.remote_status)?`<button class="button resume-job" data-job="${j.id}" title="${window.StudioI18n.html("复用原任务，不重新提交生成")}">${window.StudioI18n.html("继续查询 / 下载")}</button>`:''}${j.kind==='generate' && ['queued','running'].includes(j.status)?`<button type="button" class="button generation-control-action" data-project="${j.project_id}" data-control="${j.generation_paused?'resume':'pause'}">${window.StudioI18n.html(j.generation_paused?"继续生成":"暂停生成")}</button>`:''}${j.status==='queued'?`<button class="button cancel-job" data-job="${j.id}">${window.StudioI18n.html("移除")}</button>`:''}${j.media_id&&j.kind!=='image'?`<a class="button" href="${j.kind==='speech'?'/audio/'+j.media_id:mediaURL(j.media_id)}?download=1">${window.StudioI18n.html("下载{0}", [j.kind==='export'?window.StudioI18n.t("整片"):''])}</a>`:''}<button class="button job-log" data-job="${j.id}">${window.StudioI18n.html("日志")}</button></div></div>`;
   }).join('') : `<div class="no-scenes">${window.StudioI18n.html("还没有任务。")}<br>${window.StudioI18n.html("生成的每个镜头都会记录在这里。")}</div>`;
 }
 
@@ -411,8 +414,8 @@ window.StudioAgentBridge={
   async includeShot(id,include){if(agentLocked)throw Error(window.StudioI18n.t("AI 正在处理"));if(include&&!project.timeline_order.includes(id))project.timeline_order.push(id);else if(!include)project.timeline_order=project.timeline_order.filter(s=>s!==id);edit();render();await persist();},
   async generateCandidate(sceneId){if(agentLocked)throw Error(window.StudioI18n.t("AI 正在处理，请稍后生成"));await generate([sceneId]);},
   referenceDrag(value){referenceDragging=value;},
-  referenceContext(){return {projectId:project?.id,selected,project,generatorCapabilities,
-    videoBackend:{id:provider,name:localVideo || (provider==='moark_h3'?'MiniMax-H3':provider==='demo'?window.StudioI18n.t("演示"):provider),duration:remoteVideo?.duration_seconds || 5,paid:provider==='moark_h3'}};},
+  referenceContext(){return {projectId:project?.id,selected,project,generatorCapabilities,videoModels,
+    videoBackend:selectedVideoModel || {id:provider,name:localVideo || (provider==='moark_h3'?'MiniMax-H3':provider==='demo'?window.StudioI18n.t("演示"):provider),duration:remoteVideo?.duration_seconds || 5,paid:provider==='moark_h3'}};},
   async prepare(){if(uploading)throw Error(window.StudioI18n.t("请等待素材导入完成"));await persist();if(!project)throw Error(window.StudioI18n.t("项目尚未加载"));return {project_id:project.id,revision:project.revision,selected_scene:selected};},
   lock(value){agentLocked=value;if(value){lockWorkspaceControls();}else{for(const [node,disabled] of agentDisabledControls)node.disabled=disabled;agentDisabledControls.clear();render();}},
   async sync(identity,preview){if(project?.id!==identity)return;if(dirty)throw Error(window.StudioI18n.t("本地有未保存的编辑，请保存后再同步 AI 操作"));const data=await api(`/api/state?project=${identity}`);shownScene=null;accept(data,true);if(preview)selectScene(preview);},

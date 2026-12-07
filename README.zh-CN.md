@@ -146,6 +146,16 @@ magentic --provider demo
 [查看全部截图与复现方式](docs/screenshots/README.md)
 
 
+## 模型管理
+
+左侧「模型」统一查看本机模型与 API 模型，按「我的模型 / 发现模型 / 运行中 / 下载」管理。H3 本机 NVFP4 与 Moark API 可以并存；在片段设置选择当前项目使用哪一个，切换不会修改已提交任务。
+
+支持已有权重目录导入、组件检查、环境检查、工作区默认模型，以及 H3 的 ModelScope 分组件下载、暂停续传与 SHA-256 校验。推理环境由管理员清单提供；当前 worker 随任务启动并在结束后释放，不需要常驻服务。
+
+![模型工作区：本机与 API](docs/screenshots/model-library.png)
+
+[模型管理说明](docs/model-library.md)
+
 ## 接入模型
 
 文本、图片、视频和语音分别配置。推理环境与模型权重独立安装。

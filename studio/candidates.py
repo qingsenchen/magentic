@@ -16,6 +16,7 @@ def list_for_project(con, identity):
     for row in rows:
         item = dict(row)
         snapshot = json.loads(item.pop('snapshot') or '{}')
+        item['model'] = snapshot.get('model_selection') if isinstance(snapshot, dict) else None
         item['steps'] = snapshot.get('steps') if isinstance(snapshot, dict) else None
         item['kind'] = 'import' if item['prompt'] == '__import__' else 'generate'
         takes = grouped.setdefault(item.pop('scene_id'), [])

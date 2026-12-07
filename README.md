@@ -146,6 +146,16 @@ Track each model request, input/output tokens, cache hits, and generated audio/v
 The gallery also shows the default Chinese interface. [All screenshots and capture instructions](docs/screenshots/README.md).
 
 
+## Model library
+
+Open **Models** to browse local and API models under My models, Discover, Running, and Downloads. Local H3 NVFP4 and Moark H3 can coexist. Select a project model in the inspector; submitted jobs keep their original model snapshot.
+
+Import existing weight directories, inspect components and environment checks, set workspace defaults, or download the supported H3 components from ModelScope with pause/resume and SHA-256 verification. Inference environments come from the operator manifest. Workers start per task and release resources afterward.
+
+![Model workspace: local and API models](docs/screenshots/model-library.png)
+
+[Model library guide](docs/model-library.md)
+
 ## Models
 
 Text, image, video, and speech backends are configured separately. Model environments and weights are installed outside the application.

@@ -89,7 +89,7 @@ window.StudioLayoutState = (() => {
       if (saved?.version === 2) {
         // Existing users keep their workspace; new installations start in chat.
         result.home = saved.home === true;
-        if (saved.page === "extensions") result.page = "extensions";
+        if (["extensions", "models"].includes(saved.page)) result.page = saved.page;
         if (MODES.includes(resolveMode(saved.active))) result.active = resolveMode(saved.active);
         // A reverted unified-layout preview must reopen a supported workspace.
         if (saved.active === "studio") { result.active = "edit"; result.home = false; }

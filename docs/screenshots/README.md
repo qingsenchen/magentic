@@ -28,6 +28,8 @@ README gallery refreshed on 2026-12-07 from the current interface at 1680 × 105
 | [timeline-menu.png](timeline-menu.png) | Clip editing context menu / 时间线片段操作 |
 | [extensions.png](extensions.png) | Loaded plugins / 已加载插件 |
 | [agents.png](agents.png) | Specialists and style advisers / 智能体与风格顾问 |
+| [model-library.png](model-library.png) | Model workspace, current local H3 registration / 模型工作区与现有本机 H3 |
+| [model-discover.png](model-discover.png) | Supported H3 downloads and API / H3 下载与 API 目录 |
 | [desktop-linux.png](desktop-linux.png) | Earlier native Tauri capture / 旧版 Linux 客户端截图 |
 
 ## Media and demo content / 素材说明
@@ -54,3 +56,7 @@ MAGENTIC_PLAYWRIGHT=/tmp/magentic-browser/node_modules/playwright \
 Supply five-second video files you have permission to use. Inputs are read only and copied into the temporary workspace. The script runs a disposable backend and mock model, populates project data through application APIs, and opens the same UI controls a user would use. It captures 22 views, checks for overflow and JavaScript errors, then stops its services and removes temporary data. `PYTHON` selects the interpreter. Omit `CHROME_PATH` to use a Playwright browser.
 
 Without video arguments it uses FFmpeg test patterns and skips the reference-binding screenshot, which requires extracted image references. The older native desktop image was captured separately. README images are displayed directly; click an image to inspect it at full size.
+
+The model-library and model-discover images show the current local registration and public catalog. No inference or downloads were started for those captures. They were captured separately from the staged project gallery.
+
+模型管理两张截图单独展示当前本机 H3 登记与公开目录，未启动推理或下载，与故事演示项目图库分别截取。

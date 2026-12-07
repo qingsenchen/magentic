@@ -105,6 +105,8 @@ def sync_legacy(app, con, project_id):
                 if job:
                     recipe = json.loads(job['snapshot'])
                     if isinstance(recipe, dict):
+                        if recipe.get('model_selection'):
+                            metadata['model_selection'] = recipe['model_selection']
                         metadata['inputs'] = {key: value for key, value in recipe.get('asset_inputs', {}).items() if key != 'first_frame_path'}
                         if recipe.get('local_model'):
                             metadata['model'] = {key: recipe['local_model'][key] for key in ('id', 'name', 'engine', 'options')}
@@ -339,7 +341,7 @@ def bind(app, con, project_id, sid, body):
     return clean
 
 
-def snapshot(app, con, project_id, sid):
+def snapshot(app, con, project_id, sid, capabilities=None):
     row = con.execute('SELECT binding_json FROM shot_bindings WHERE project_id=? AND scene_id=?', (project_id, sid)).fetchone()
     binding = json.loads(row['binding_json']) if row else {'mode': 'text'}
     ids = _version_ids(binding)
@@ -350,7 +352,7 @@ def snapshot(app, con, project_id, sid):
     result = {'binding': binding, 'versions': [dict(public_version(app, con, project_id, item), kind=item['kind']) for item in versions], 'applied': []}
     if binding['mode'] == 'first_frame':
         from . import local_runtime
-        if 'first_frame' not in local_runtime.capabilities(app, con):
+        if 'first_frame' not in (capabilities if capabilities is not None else local_runtime.capabilities(app, con, project_id)):
             raise ValueError('当前视频后端未声明首帧能力；请配置支持 --first-frame 的适配器，或明确选择仅文本生成')
         frame = version(con, project_id, binding['frame_version_id'], 'image')
         if not frame['confirmed_at']:

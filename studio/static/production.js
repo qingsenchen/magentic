@@ -27,8 +27,8 @@
     return value;
   }
 
-  function backendSummary(count) {
-    const backend = window.StudioAgentBridge.referenceContext().videoBackend;
+  function backendSummary(count, selected) {
+    const backend = selected || window.StudioAgentBridge.referenceContext().videoBackend;
     return backend ? `<div class="approval-model"><span>${escape(backend.name)}</span><span>${html("{0} × {1} 秒", [count, backend.duration])}</span>${backend.paid ? `<span class="approval-cost">${html("平台计费")}</span>` : ""}</div>` : "";
   }
 
@@ -55,7 +55,7 @@
     const generating = payload.tool?.startsWith("generate_");
     return `<p>${escape(t(generating ? "生成 {0} 项" : payload.detail || payload.message || "", generating ? [payload.items?.length || 0] : undefined))}</p>
       ${payload.items?.length ? `<ul class="approval-items">${payload.items.map(item => `<li>${escape(item)}</li>`).join("")}</ul>` : ""}
-      ${card.status === "pending" && payload.tool === "generate_scenes" ? backendSummary(payload.items.length) : ""}`;
+      ${card.status === "pending" && payload.tool === "generate_scenes" ? backendSummary(payload.items.length, payload.model) : ""}`;
   }
 
   function field(name, label, value, multiline = true) {

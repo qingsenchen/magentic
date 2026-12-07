@@ -17,6 +17,8 @@ TEXT = {'type': 'string'}
 ID = {'type': 'string', 'description': '使用 get_project 返回的分镜 ID'}
 REV = {'type': 'integer', 'description': '最近 get_project 返回的 revision；版本冲突时重新读取再决定'}
 TOOLS = [
+    function('list_generation_models', '读取已登记模型、当前项目的视频模型选择、能力、组件与检查状态。不会加载模型或启动下载。'),
+    function('select_generation_model', '为当前项目选择已有且就绪的视频模型；不启动推理、不切换其他项目，不自动回退到付费 API。', {'model_id': TEXT, 'revision': REV}, ['model_id','revision']),
     function('open_workspace', '用户需要查看或手动编辑时打开对应工作区。纯讨论和后台读写不必打开界面；不要一次打开所有工作区。',
              {'workspace': {'type': 'string', 'enum': ['create', 'generate', 'edit', 'sound']}}, ['workspace']),
     function('get_project', '读取当前项目故事结构、叙事镜头、独立剪辑顺序 timeline_order、原片时长、裁切和静音。'),
@@ -35,7 +37,7 @@ TOOLS = [
     function('update_story', '编辑完整的 Markdown 故事、剧本或制作说明，保留用户选择的文体与结构。',
              {'markdown': TEXT, 'revision': REV}, ['markdown', 'revision']),
     function('generate_scenes', '将指定分镜加入视频生成队列；仅在用户要求生成时调用。成功入队不代表视频已完成。',
-             {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV}, ['scene_ids', 'revision']),
+             {'scene_ids': {'type': 'array', 'items': TEXT}, 'revision': REV, 'model_id': TEXT}, ['scene_ids', 'revision']),
     function('export_video', '按 timeline_order 内的镜头、裁切和静音导出整片，剪辑中的镜头需有有效素材。仅在用户要求导出时调用。', {'revision': REV}, ['revision']),
     function('list_jobs', '查看当前项目生成或导出任务，完成后提供下载链接。'),
     function('cancel_job', '移除当前项目尚未开始的排队任务。', {'job_id': TEXT}, ['job_id']),
@@ -47,7 +49,8 @@ def view(con, app, identity):
     for scene in p['scenes']:
         row = con.execute('SELECT duration FROM media WHERE id=? AND project_id=?', (scene['media_id'], identity)).fetchone()
         scene['source_duration'] = row['duration'] if row else 5
-    from .. import assets
+    from .. import assets, model_library
+    p['video_model'] = model_library.public_selection(app, con, identity)
     assets.attach(app, con, p)
     return p
 
@@ -63,6 +66,13 @@ def job_view(con, identity):
 
 
 def execute(app, identity, name, args):
+    from .. import model_library
+    if name == 'list_generation_models':
+        return model_library.inventory(app, identity)
+    if name == 'select_generation_model':
+        with app.db() as con:
+            model_library.choose(app, con, identity, args)
+            return model_library.public_selection(app, con, identity)
     if name == 'open_workspace':
         return {'workspace_request': args['workspace']}
     if name == 'get_project':
@@ -88,7 +98,7 @@ def execute(app, identity, name, args):
             raise ValueError('项目版本冲突，请重新 get_project 后决定修改内容')
         if name in ('generate_scenes', 'export_video'):
             # enqueue uses this transaction too, keeping revision check and snapshot atomic.
-            ids = app.enqueue(identity, args.get('scene_ids'), export=name == 'export_video', connection=con)
+            ids = app.enqueue(identity, args.get('scene_ids'), export=name == 'export_video', connection=con, model_id=args.get('model_id'))
             return {'job_ids': ids, 'status': 'queued', 'revision': p['revision']}
         if name == 'rename_project':
             p['name'] = args['name']

@@ -67,9 +67,9 @@ def public(con):
     return {k: value[k] for k in DEFAULTS} | dict(model=MODEL, provider='Moark', has_api_key=bool(value['key_ref']), updated=value['updated'])
 
 
-def snapshot(con):
+def snapshot(con, *, require_enabled=True):
     value = config(con)
-    if not value['enabled']:
+    if require_enabled and not value['enabled']:
         return None
     if not value['key_ref']:
         raise ValueError('请先配置模力方舟视频 API 密钥')
@@ -78,7 +78,7 @@ def snapshot(con):
 
 
 def save(app, body):
-    if not isinstance(body, dict) or set(body) - {'enabled', 'duration_seconds', 'aspect_ratio', 'api_key', 'clear_api_key', 'updated'}:
+    if not isinstance(body, dict) or set(body) - {'enabled', 'duration_seconds', 'aspect_ratio', 'api_key', 'clear_api_key', 'updated', 'configure_only'}:
         raise ValueError('视频 API 配置字段无效')
     enabled = body.get('enabled', False)
     seconds = body.get('duration_seconds', 5)
@@ -95,9 +95,14 @@ def save(app, body):
         raise ValueError('视频 API 密钥格式无效')
     with app.db() as con:
         old = config(con)
+        configure_only = body.get('configure_only', False)
+        if type(configure_only) is not bool:
+            raise ValueError('视频 API 配置字段无效')
+        if configure_only:
+            enabled = old['enabled']
         if body.get('updated') != old['updated']:
             raise app.APIError(409, '视频配置已更新，请重新打开后编辑')
-        if con.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running')").fetchone() or con.execute("SELECT 1 FROM chat_runs WHERE status='running'").fetchone():
+        if not configure_only and (con.execute("SELECT 1 FROM jobs WHERE status IN ('queued','running')").fetchone() or con.execute("SELECT 1 FROM chat_runs WHERE status='running'").fetchone()):
             raise app.APIError(409, '请等待当前任务完成后切换视频配置')
         reference = old['key_ref']
         if key:
@@ -110,9 +115,15 @@ def save(app, body):
             directory = secret_dir(app.DATA)
             with open(directory / reference, 'x', encoding='utf-8', opener=lambda p, flags: os.open(p, flags, 0o600)) as file:
                 file.write(key)
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name='video_model_choices'").fetchone():
+            from . import model_library
+            affected = [row['id'] for row in con.execute('SELECT id FROM projects')
+                        if model_library.effective_id(app, con, row['id']) == model_library.API_H3]
+            con.executemany('UPDATE projects SET revision=revision+1,updated=? WHERE id=?',
+                            [(time.time(), identity) for identity in affected])
         con.execute('INSERT OR REPLACE INTO video_api_settings VALUES(1,?,?,?)',
                     (json.dumps(dict(enabled=enabled, duration_seconds=seconds, aspect_ratio=ratio)), reference, time.time()))
-        if enabled:
+        if enabled and not configure_only:
             con.execute("DELETE FROM local_bindings WHERE kind='video'")
         return public(con)
 

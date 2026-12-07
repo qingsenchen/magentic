@@ -20,7 +20,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle, video_api, extensions
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle, video_api, extensions, model_library
 from .providers import generate_command
 from .render import inspect
 from . import platform_support
@@ -151,6 +151,8 @@ def initialize():
         assets.initialize(con)
         local_runtime.initialize(con)
         video_api.initialize(con)
+        model_library.initialize(con)
+        con.execute("UPDATE model_downloads SET status='paused' WHERE status IN ('queued','downloading','verifying')")
         finishing.initialize(con)
         timeline.initialize(con)
         usage.initialize(con)
@@ -232,20 +234,27 @@ def state(identity=None):
         p = project(con, identity or projects[0]['id'])
         media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
         jobs = [dict(r) for r in con.execute('''SELECT j.id,j.project_id,j.scene_id,j.kind,j.status,j.error,
-            j.created,j.started,j.finished,j.media_id,t.task_id AS remote_task_id,t.phase AS remote_status,
+            j.created,j.started,j.finished,j.media_id,j.snapshot,t.task_id AS remote_task_id,t.phase AS remote_status,
             t.price AS remote_price,t.currency AS remote_currency,COALESCE(g.paused,0) AS generation_paused
             FROM jobs j LEFT JOIN video_api_tasks t ON t.job_id=j.id
             LEFT JOIN generation_controls g ON g.project_id=j.project_id ORDER BY j.created DESC LIMIT 200''')]
+        for job in jobs:
+            recipe = json.loads(job.pop('snapshot'))
+            job['model'] = recipe.get('model_selection') if isinstance(recipe, dict) else None
         audio.public_state(con, p)
         candidates.attach(con, p)
         assets.attach(sys.modules[__name__], con, p)
         for scene in p['scenes']:
             scene['media'] = media.get(scene['media_id'])
         remote = video_api.public(con)
-    return dict(project=p, projects=projects, jobs=jobs, generation_paused=job_controls.paused(sys.modules[__name__],p['id']), provider='moark_h3' if remote['enabled'] else SETTINGS['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=local_runtime.public_capabilities(sys.modules[__name__]), local_video=local_runtime.selected_name(sys.modules[__name__], 'video'), video_api=remote)
+        selected_model = model_library.public_selection(sys.modules[__name__], con, p['id'])
+        choices = model_library.profiles(sys.modules[__name__], con)
+        video_choices = [dict(id='local:'+m['id'],name=m['name'],source='local',ready=local_runtime.configured(m)[0]) for m in choices.values() if m['kind']=='video']
+        video_choices += [dict(id=model_library.API_H3,name='MiniMax H3 · Moark',source='api',ready=remote['has_api_key']),dict(id='startup',name='演示' if SETTINGS['provider']=='demo' else '启动时配置的后端',source='startup',ready=SETTINGS['provider']!='local')]
+    return dict(video_models=video_choices, video_model=selected_model, project=p, projects=projects, jobs=jobs, generation_paused=job_controls.paused(sys.modules[__name__],p['id']), provider=selected_model['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=selected_model['capabilities'], local_video=selected_model['name'] if selected_model['source']=='local' else None, video_api=dict(remote,duration_seconds=selected_model['duration']))
 
 
-def enqueue(identity, requested, export=False, connection=None):
+def enqueue(identity, requested, export=False, connection=None, model_id=None):
     with (contextlib.nullcontext(connection) if connection is not None else db()) as con:
         p = project(con, identity)
         if export:
@@ -269,6 +278,7 @@ def enqueue(identity, requested, export=False, connection=None):
             if not isinstance(requested, list) or not requested:
                 raise APIError(400, '请选择要生成的分镜')
             wanted = set(requested)
+            selected = model_library.resolve(sys.modules[__name__], con, identity, model_id)
             entries = []
             for s in p['scenes']:
                 if s['id'] not in wanted:
@@ -282,14 +292,15 @@ def enqueue(identity, requested, export=False, connection=None):
                 if camera and camera not in snapshot['prompt']:
                     snapshot['prompt'] += '\n镜头语言：' + camera
                 snapshot['seed'] = s['seed'] or str(secrets.randbelow(2**64))
-                snapshot['asset_inputs'] = assets.snapshot(sys.modules[__name__], con, identity, s['id'])
-                local_profile = local_runtime.snapshot(sys.modules[__name__], con, 'video')
+                snapshot['asset_inputs'] = assets.snapshot(sys.modules[__name__], con, identity, s['id'], selected['capabilities'])
+                snapshot['model_selection'] = {k:selected[k] for k in ('id','name','source','kind','duration')}
+                local_profile = selected['local']
                 if local_profile:
                     if local_profile['engine'] == 'wan_i2v' and not snapshot['asset_inputs'].get('first_frame_path'):
                         raise ValueError('所选 Wan I2V 模型需要首帧模式和已确认定帧')
                     snapshot['local_model'] = local_profile
                 else:
-                    remote = video_api.snapshot(con)
+                    remote = selected['remote']
                     if remote:
                         if snapshot['asset_inputs'].get('first_frame_path'):
                             raise ValueError('当前 Moark H3 API 仅接入文生音视频，不支持首帧输入')
@@ -589,6 +600,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if job_controls.dispatch(self, sys.modules[__name__], method, path):
             return
+        if model_library.dispatch(self, sys.modules[__name__], method, path, query):
+            return
         if video_api.dispatch(self, sys.modules[__name__], method, path):
             return
         if (method == 'GET' or path.endswith('/finishing/sound-upload')) and finishing.dispatch(self, sys.modules[__name__], method, path):
@@ -664,7 +677,7 @@ class Handler(BaseHTTPRequestHandler):
                     row = con.execute('SELECT id FROM local_runs WHERE job_id=? ORDER BY created DESC LIMIT 1', (match[1],)).fetchone()
                 managed_log = DATA / 'local-runtime' / f'{row[0]}.log' if row else log
                 return self.json_response({'text': managed_log.read_text(errors='replace')[-12000:] if managed_log.exists() else '任务尚未开始'})
-            static = {'/timeline-editor.js':'timeline-editor.js','/timeline-editor.css':'timeline-editor.css','/chat-sidebar.css': 'chat-sidebar.css', '/dropdowns.js': 'dropdowns.js', '/dropdowns.css': 'dropdowns.css', '/logo.svg': 'logo.svg', '/video-api.js': 'video-api.js', '/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/finishing.js': 'finishing.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
+            static = {'/timeline-editor.js':'timeline-editor.js','/timeline-editor.css':'timeline-editor.css','/chat-sidebar.css': 'chat-sidebar.css', '/dropdowns.js': 'dropdowns.js', '/dropdowns.css': 'dropdowns.css', '/logo.svg': 'logo.svg', '/model-library.js': 'model-library.js', '/model-library.css': 'model-library.css', '/video-api.js': 'video-api.js', '/': 'index.html', '/logo.png': 'logo.png', '/favicon.png': 'favicon.png', '/header-menu.js': 'header-menu.js', '/workspace-theme.css': 'workspace-theme.css', '/i18n.js': 'i18n.js', '/desktop-preferences-client.js': 'desktop-preferences-client.js', '/locales.js': 'locales.js', '/app.js': 'app.js', '/style.css': 'style.css', '/models.js': 'models.js', '/provider-icons.svg': 'provider-icons.svg', '/layout-state.js': 'layout-state.js', '/workspace-layout.js': 'workspace-layout.js', '/workspaces.js': 'workspaces.js', '/chat-layout.js': 'chat-layout.js', '/chat-format.js': 'chat-format.js', '/markdown-editor.js': 'markdown-editor.js', '/chat.js': 'chat.js', '/agent-mentions.js': 'agent-mentions.js', '/usage.js': 'usage.js', '/finishing.js': 'finishing.js', '/candidates.js': 'candidates.js', '/audio.js': 'audio.js', '/production.js': 'production.js', '/references.js': 'references.js', '/workspace-references.js': 'workspace-references.js', '/assets.js': 'assets.js', '/local-models.js': 'local-models.js'}
             static.update({
                 '/artplayer.js': 'artplayer.js', '/artplayer.css': 'artplayer.css',
                 '/artplayer-LICENSE.txt': 'artplayer-LICENSE.txt',
@@ -763,7 +776,7 @@ class Handler(BaseHTTPRequestHandler):
                     update_project(con, identity, body)
                 return self.json_response(state(identity))
             if method == 'POST' and action in ('/generate', '/export'):
-                jobs = enqueue(identity, body.get('scene_ids'), export=action == '/export')
+                jobs = enqueue(identity, body.get('scene_ids'), export=action == '/export', model_id=body.get('model_id'))
                 return self.json_response({'job_ids': jobs}, 202)
         match = re.fullmatch(r'/api/jobs/([a-f0-9]{32})/cancel', path)
         if method == 'POST' and match:
