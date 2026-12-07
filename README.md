@@ -4,7 +4,7 @@ Video generation and editing with local models or model APIs. Available as a Web
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-![Editing workspace: footage, timeline, and assistant](docs/screenshots/edit-en.png)
+![Editing workspace: footage, timeline, and assistant — December 2026](docs/screenshots/edit-en.png)
 
 The gallery uses previously generated local H3 fox footage in a staged project. Story plans and assistant responses are scripted, and audio is a test tone. See [capture details](docs/screenshots/README.md).
 
@@ -12,7 +12,7 @@ magentic combines story planning, shot generation, take comparison, editing, and
 
 Chat needs no working-mode selection. A director routes tasks to writing, storyboarding, art, editing, and sound specialists, combining Japanese animation, Chinese animation, Hollywood, or Hong Kong drama guidance when relevant. Handoffs appear in the conversation. Type `@` to address a specialist directly, for example `@writer` or `@编剧 @港剧`. Mentions apply to the current message.
 
-First visits start with a conversation. Describe your idea or existing footage; open the writing, takes, editing, and sound workspaces as needed. Return to chat at any time. Your chosen view and panel layouts are saved.
+First visits start with a conversation. Open Create or Edit as needed; take comparison, dialogue, subtitles, and soundtrack tools are available from the editor. Your chosen view and panel layouts are saved.
 
 ![Conversation entry](docs/screenshots/conversation.png)
 
@@ -64,9 +64,7 @@ The desktop app starts its own local service and stores projects on the current 
 | Workspace | Tools |
 | --- | --- |
 | Create | Story structure, scenes, shot descriptions, and camera notes |
-| Generate | Multiple takes per shot, A/B preview, prompts, seeds, and take selection |
-| Edit | Media library, cut order, trimming, source-audio mute, and MP4 export |
-| Sound | Reference voices, dialogue generation, waveforms, timing, and volume |
+| Edit | Media library, take comparison, clip splitting and duplication, timeline seeking, dialogue, subtitles, soundtrack, and MP4 export |
 
 The toolbar keeps export available; finishing tools open independently from More actions. Open **More actions** for the asset library, models, layout, and language. The assistant toggle is in the workspace bar.
 
@@ -90,6 +88,12 @@ Preview candidates side by side, synchronize playback, and choose the version to
 
 ![Two video candidates compared side by side](docs/screenshots/generate-en.png)
 
+### Edit clips on the timeline
+
+Seek with the playhead, zoom the timeline, and use the context menu to split, copy, cut, or paste clips.
+
+![Timeline clip context menu](docs/screenshots/timeline-menu.png)
+
 ### Organize characters and reference versions
 
 Browse images, footage, voices, and creative assets in one library. Shots pin specific reference versions; organizing references does not guarantee model identity consistency.
@@ -106,9 +110,9 @@ Drag shots, source audio, dialogue, or assets into chat as references. Expand th
 
 ### Work on dialogue separately
 
-Video, source audio, and dialogue have separate tracks. Edit dialogue text, reference voices, timing, trims, and volume in the Sound workspace.
+Video, source audio, dialogue, and soundtrack clips have separate lanes. Edit dialogue text, reference voices, timing, trims, and volume in the audio inspector within Edit.
 
-![Sound workspace and dialogue properties](docs/screenshots/sound.png)
+![Dialogue inspector and audio tracks in the editor](docs/screenshots/sound.png)
 
 ### Optional batch proposals
 
@@ -117,6 +121,14 @@ Writing, footage, shots, editing, and sound can be used independently. When a ba
 ![Editable production plan and human confirmation](docs/screenshots/production-plan.png)
 
 [View the production confirmation controls](docs/screenshots/production-confirm.png).
+
+### Browse agents and extensions
+
+Inspect specialists, style advisers, and loaded plugins in Extensions. The Skills page lists skill files and their current availability.
+
+![Extensions and loaded plugins](docs/screenshots/extensions.png)
+
+![Specialists and style advisers](docs/screenshots/agents.png)
 
 ### Shot details and configuration
 
@@ -209,8 +221,8 @@ Most technical guides are in Chinese.
 
 ## Limitations
 
-- Fixed V1 video, A1 source-audio, and A2 dialogue tracks. No transitions, subtitles, keyframes, or repeated instances of the same shot.
-- Export is H.264/AAC MP4 at 864 × 480, 24 fps. Imports are limited to 1 GB and one hour per file.
+- Fixed video and audio lanes; transitions and keyframes are not implemented.
+- Export is H.264/AAC MP4 with configurable dimensions and frame rate. Video imports are limited to 1 GB and one hour per file.
 - Dialogue uses absolute sequence timing and does not move automatically when video is reordered.
 - Reference assets help organize generation; character or face consistency is not guaranteed.
 - Jobs run serially. There are no accounts, collaboration, or distributed workers.

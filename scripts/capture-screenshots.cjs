@@ -1,4 +1,5 @@
 /** README gallery in an isolated workspace. Optional footage is replayed, never generated. */
+const chooseDropdown = require("../tests/frontend/dropdown-helper.cjs");
 const { chromium } = require(process.env.MAGENTIC_PLAYWRIGHT || "playwright");
 const { spawn, execFileSync } = require("node:child_process");
 const http = require("node:http");
@@ -49,7 +50,7 @@ const footage = process.argv.slice(2).map((file) => {
         ? {
             role: "assistant",
             content:
-              planning ? "制作方案已准备好。请检查剧本、镜头用途与镜头语言，再决定是否开始制作。" : "## 文稿与镜头已整理\n\n故事以 Markdown 保存在创作区，可以自由编辑。\n\n- 面包店：跟随狐狸离开。\n- 雪林：记录它停步、掰碎面包的动作。\n- 树下：拉远交代小鸟与周围环境。\n\n下一步可以进入生成工作区，对比同一镜头的多个候选，再选择采用版本。",
+              planning ? "制作方案已准备好。请检查剧本、镜头用途与镜头语言，再决定是否开始制作。" : "## 文稿与镜头已整理\n\n故事以 Markdown 保存在创作区，可以自由编辑。\n\n- 面包店：跟随狐狸离开。\n- 雪林：记录它停步、掰碎面包的动作。\n- 树下：拉远交代小鸟与周围环境。\n\n下一步可以打开候选与对比，比较同一镜头的多个版本，再选择采用。",
           }
         : {
             role: "assistant",
@@ -184,6 +185,8 @@ const footage = process.argv.slice(2).map((file) => {
       story: { ...project.story },
       shots: shots.map(([title, , prompt, camera, purpose]) => ({ title, prompt, camera, purpose, dialogue: "" })),
     };
+    while (project.scenes.length < shots.length) project.scenes.push({...project.scenes[0], id: `gallery-shot-${project.scenes.length+1}`, media_id:null});
+    project.timeline_order=project.scenes.map(scene=>scene.id);
     project.scenes.forEach((s, i) =>
       Object.assign(s, {
         title: shots[i][0],
@@ -369,15 +372,26 @@ const footage = process.argv.slice(2).map((file) => {
     await page.waitForSelector("#agentMentionMenu:not([hidden])");
     await capture("agent-mentions");
     await page.fill("#chatInput", "");
-    await page.selectOption("#projectSelect", project.id);
+    await chooseDropdown(page,"#projectSelect", project.id);
     await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("edit"));
     await page.waitForSelector(".timeline-clip");
     await page.waitForSelector(".chat-assistant");
-    for (const mode of ["create", "generate", "edit", "sound"]) {
+    for (const mode of ["create", "edit"]) {
       await page.click(`[data-workspace=${mode}]`);
       await capture(mode);
     }
-    await page.click('[data-workspace="edit"]');
+    await page.locator('#timeline .timeline-clip').first().click({button:'right'});
+    await page.waitForSelector('#timelineContextMenu:not([hidden])');
+    await capture('timeline-menu');
+    await page.keyboard.press('Escape');
+    await page.click('#openCandidates');
+    await page.waitForSelector('#candidatesDialog[open]');
+    await capture('generate');
+    await page.locator('#candidatesDialog .close-dialog').click();
+    await page.click('[data-dock-tab="inspector"]');
+    await page.click('#dialogueTab');
+    await capture('sound');
+    await page.click('#videoTab');
     for (const [button,name] of [["openSubtitles","subtitles"],["openSoundtrack","soundtrack"],["openOutput","output-settings"]]) {
       await page.click("#headerMore > summary");
       await page.click("#"+button);
@@ -405,6 +419,14 @@ const footage = process.argv.slice(2).map((file) => {
     }
     await capture("assets");
     await page.click("#closeAssets");
+    await page.click('#navExtensions');
+    await page.waitForSelector('.extension-item');
+    await capture('extensions');
+    await page.click('#extensionsTab-agents');
+    await page.waitForSelector('[data-extension-id="writer"]');
+    await capture('agents');
+    await page.click('#extensionsBack');
+
     if (referenceFiles.length) {
       await page.click('[data-workspace="create"]');
       await page.click("#shotAssetsSummary [data-open-binding]");
@@ -419,6 +441,7 @@ const footage = process.argv.slice(2).map((file) => {
     await capture("models");
     await page.locator("#modelsDialog .close-dialog").click();
     await page.click("#headerMore > summary");
+    if (!await page.locator(".header-submenu").evaluate(node=>node.open)) await page.locator(".header-submenu > summary").click();
     await page.click("#openUsage");
     await page.waitForSelector("#usageRecords details");
     await capture("usage");
@@ -440,22 +463,31 @@ const footage = process.argv.slice(2).map((file) => {
       throw Error("Mock plan was not proposed: " + JSON.stringify(await api(`/api/projects/${project.id}/chat`)));
     await page.reload();
     await page.click('[data-dock-tab="chat"]');
-    await page.waitForSelector("[data-approval-open]", { timeout: 15000 });
-    await page.click("[data-approval-open]");
-    await page.waitForSelector("#planScriptEditor textarea");
-    await capture("production-plan");
-    await page.locator("#planShotDetails > summary").click();
-    await page.locator(".plan-shot > summary").first().click();
-    await page.locator(".plan-shot-options > summary").first().click();
-    await page.locator(".plan-confirmation").scrollIntoViewIfNeeded();
-    await capture("production-confirm");
-    await page.locator("#planDialog .close-dialog").click();
+    await page.waitForSelector('.approval-pending', {timeout:15000});
+    await page.click('#focusChat');
+    await page.locator('.approval-pending .approval-details > summary').click();
+    await page.waitForSelector('.approval-pending .plan-script-editor textarea');
+    await page.locator('.approval-pending .approval-details > summary').click();
+    await page.locator('.approval-pending').scrollIntoViewIfNeeded();
+    await capture('production-plan');
+    await page.locator('.approval-pending .approval-details > summary').click();
+    await page.locator('.approval-pending .plan-section > summary').click();
+    await page.locator('.approval-pending .plan-shot > summary').first().click();
+    await page.locator('.approval-pending .plan-shot-options > summary').first().click();
+    await page.locator('[data-plan-start]').scrollIntoViewIfNeeded();
+    await capture('production-confirm');
+    await page.locator('.approval-pending .approval-details > summary').click();
+    await page.click('#focusChat');
     await page.click('[data-workspace="edit"]');
     await page.evaluate(() => window.StudioI18n.setLocale("en"));
+    await page.locator("#chatMessages").evaluate(node=>node.scrollTop=0);
     await capture("edit-en");
-    await page.click('[data-workspace="generate"]');
+    await page.click("#openCandidates");
+    await page.waitForSelector("#candidatesDialog[open]");
     await capture("generate-en");
+    await page.locator("#candidatesDialog .close-dialog").click();
     if (errors.length) throw Error(errors.join("\n"));
+
   } finally {
     await browser?.close();
     if (server && server.exitCode === null) {
