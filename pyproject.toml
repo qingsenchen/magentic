@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "magentic"
 version = "0.1.0"
-description = "Browser-based video generation, storyboard management, and timeline editing"
+description = "Omni Studio: video generation, timeline editing, and layered image editing"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

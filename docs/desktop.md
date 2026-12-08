@@ -55,7 +55,7 @@ and preserves the Python framework's symlinks on macOS.
 Start the Web version with `.venv-desktop/bin/python -m studio.server --provider demo --port 8189`.
 Then, in another terminal, build the backend as above and run
 `npm run build --prefix desktop -- --bundles app,dmg` from the repository root.
-Open `desktop/src-tauri/target/release/bundle/macos/magentic.app`.
+Open `desktop/src-tauri/target/release/bundle/macos/Omni Studio.app`.
 The application includes Python, FFmpeg and their libraries, so Finder launches
 do not require a virtual environment or a shell PATH. Web and desktop keep
 separate default workspaces.

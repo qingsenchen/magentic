@@ -147,6 +147,9 @@ def recover(con):
 
 
 def begin_job(app, job):
+    if job['kind'] == 'image_edit':
+        snapshot=json.loads(job['snapshot']);provider=snapshot['provider'];config=json.loads(provider['config'])
+        return begin(app.DATA,source='api',kind='image',provider_name=config['name'],provider_id=provider['id'],model=snapshot['model_name'],operation=snapshot['operation'],job_id=job['id'],project_id=job['project_id'],started=job['started'] or time.time())
     if job['kind'] not in ('generate', 'speech', 'image'): return None
     snapshot = json.loads(job['snapshot'])
     profile = snapshot.get('local_model')

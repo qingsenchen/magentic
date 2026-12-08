@@ -1,6 +1,8 @@
-# magentic
+# Omni Studio
 
-Video generation and editing with local models or model APIs. Available as a Web app and a Tauri desktop app.
+Video generation, timeline editing and layered image editing with local tools and model APIs. Available as a Web app and a Tauri desktop app.
+
+Start from the project hub and create a video or image project. The [image editor](docs/image-editor.md) uses a Photoshop-style canvas, tools and layers, with compatible Images API generation, image editing and masked inpainting. The repository, command and data-directory identifiers remain `magentic` for compatibility.
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -12,7 +14,7 @@ magentic combines story planning, shot generation, take comparison, editing, and
 
 Chat needs no working-mode selection. A director routes tasks to writing, storyboarding, art, editing, and sound specialists, combining Japanese animation, Chinese animation, Hollywood, or Hong Kong drama guidance when relevant. Handoffs appear in the conversation. Type `@` to address a specialist directly, for example `@writer` or `@编剧 @港剧`. Mentions apply to the current message.
 
-First visits start with a conversation. Open Create or Edit as needed; take comparison, dialogue, subtitles, and soundtrack tools are available from the editor. Your chosen view and panel layouts are saved.
+Every launch starts at the project hub. Video projects open the existing production and editing tools; image projects open the layered canvas. Editor layouts and project data are saved independently.
 
 ![Conversation entry](docs/screenshots/conversation.png)
 

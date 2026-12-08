@@ -24,7 +24,12 @@ window.StudioWorkspaceLayout = (() => {
     storage = window.localStorage;
   } catch {}
   let workspaces = model.loadWorkspaces(storage);
+  let imageChat = {visible:true,focused:false,width:340};
+  try { const saved=JSON.parse(storage.getItem("omni-image-chat")||"{}");
+    imageChat={visible:saved.visible!==false,focused:false,width:Math.max(300,Math.min(700,Number(saved.width)||340))};
+  } catch {}
   let mode = workspaces.active;
+  let projectKind = "video", auxiliaryReturn = "home";
   let state = workspaces.layouts[mode],
     drag = null;
   const handles = { chat: el("chatResizer") };
@@ -33,13 +38,15 @@ window.StudioWorkspaceLayout = (() => {
       workspaces.layouts[mode] = state;
       workspaces.active = mode;
       storage.setItem(model.WORKSPACES_KEY, JSON.stringify(workspaces));
+      storage.setItem("omni-image-chat", JSON.stringify(imageChat));
       el("layoutSaveStatus").textContent = window.StudioI18n.t("布局已自动保存到此浏览器");
     } catch {
       el("layoutSaveStatus").textContent = window.StudioI18n.t("浏览器无法保存布局");
     }
   }
   function effective() {
-    if (["extensions","models"].includes(workspaces.page)) return [];
+    if (workspaces.page === "image") return imageChat.visible ? ["chat"] : [];
+    if (["extensions","models","home"].includes(workspaces.page)) return [];
     if (workspaces.home) return ["chat"];
     if (state.focused && state.visible.chat) return ["chat"];
     const activeDock = state.visible[state.activeTab]
@@ -58,29 +65,42 @@ window.StudioWorkspaceLayout = (() => {
   }
 
   function render() {
-    const extensions = ["extensions","models"].includes(workspaces.page);
+    const extensions = ["extensions","models","home","image"].includes(workspaces.page);
     const models = workspaces.page === "models";
+    const homePage = workspaces.page === "home", imagePage = workspaces.page === "image";
+    document.body.classList.toggle("studio-home",homePage);
+    document.body.classList.toggle("image-open",imagePage);
+    el("projectHub").hidden=!homePage;
+    el("imageWorkspace").hidden=!imagePage || imageChat.focused;
+    el("navHome").classList.toggle("active",homePage);
+    el("navHome").setAttribute("aria-pressed",String(homePage));
+    el("workspaceModes").hidden=true;
     const ids = effective(),
       mobile = innerWidth <= 760,
-      focus = !extensions && (workspaces.home || (state.focused && state.visible.chat));
+      focus = imagePage ? imageChat.focused : !extensions && (workspaces.home || (state.focused && state.visible.chat));
     document.body.classList.toggle("chat-home", workspaces.home && !extensions);
-    document.body.classList.toggle("extensions-open", extensions && !models);
+    document.body.classList.toggle("extensions-open",workspaces.page === "extensions");
     document.body.classList.toggle("models-open", models);
     el("modelLibraryWorkspace").hidden = !models;
     el("navModels").classList.toggle("active", models);
     el("navModels").setAttribute("aria-pressed",String(models));
-    el("extensionsWorkspace").hidden = !extensions || models;
-    el("navExtensions").classList.toggle("active", extensions && !models);
-    el("navExtensions").setAttribute("aria-pressed", String(extensions && !models));
-    el("navScenes").classList.toggle("active", !extensions);
-    el("navScenes").setAttribute("aria-pressed", String(!extensions));
+    el("extensionsWorkspace").hidden = workspaces.page !== "extensions";
+    el("navExtensions").classList.toggle("active",workspaces.page === "extensions");
+    el("navExtensions").setAttribute("aria-pressed", String(workspaces.page === "extensions"));
+    el("navScenes").classList.toggle("active", !extensions || imagePage);
+    el("navScenes").setAttribute("aria-pressed", String(!extensions || imagePage));
+    const projectLabel=projectKind === "image" ? "图像编辑" : "分镜";
+    el("navScenes").setAttribute("data-i18n-title",projectLabel);
+    el("navScenes").setAttribute("data-i18n-aria-label",projectLabel);
+    el("navScenes").title=window.StudioI18n.t(projectLabel);
+    el("navScenes").setAttribute("aria-label",window.StudioI18n.t(projectLabel));
     el("returnConversation").hidden = workspaces.home;
     workspace.classList.add("dynamic-layout");
     document.body.dataset.workmode = mode;
     workspace.classList.toggle("dock-grouped", state.docked);
     workspace.dataset.libraryTab = state.libraryTab;
     el("dockTabs").hidden = extensions || !state.docked || focus;
-    el("toggleChat").hidden = extensions;
+    el("toggleChat").hidden = extensions && !imagePage;
     document.querySelectorAll("[data-dock-tab]").forEach((button) => {
       button.classList.toggle("selected", ids.includes(button.dataset.dockTab));
       button.setAttribute(
@@ -95,7 +115,7 @@ window.StudioWorkspaceLayout = (() => {
         String(!extensions && button.dataset.workspace === mode),
       );
     });
-    workspace.classList.toggle("chat-hidden", !extensions && !state.visible.chat && !workspaces.home);
+    workspace.classList.toggle("chat-hidden", imagePage ? !imageChat.visible : !extensions && !state.visible.chat && !workspaces.home);
     workspace.classList.toggle("chat-focused", focus);
     workspace.classList.remove("chat-with-inspector");
     workspace.classList.toggle(
@@ -105,6 +125,7 @@ window.StudioWorkspaceLayout = (() => {
     workspace.classList.toggle("preview-hidden", !state.visible.preview);
     workspace.classList.toggle("timeline-hidden", !state.visible.timeline);
     let widths = { ...state.widths };
+    if(imagePage) widths.chat=Math.min(imageChat.width,Math.max(300,innerWidth-44-340));
     if (!mobile && !focus && !extensions) {
       const side = ids.filter((id) => id !== "editor");
       const budget = Math.max(0, innerWidth - 44 - 260);
@@ -114,7 +135,7 @@ window.StudioWorkspaceLayout = (() => {
           widths[id] = Math.floor((widths[id] * budget) / requested);
         });
     }
-    workspace.style.gridTemplateColumns = extensions ? "44px minmax(0,1fr)" : workspaces.home ? "minmax(0,1fr)" : focus
+    workspace.style.gridTemplateColumns = imagePage ? (focus ? "44px minmax(0,1fr)" : "44px minmax(0,1fr)" + (imageChat.visible ? ` ${widths.chat}px` : "")) : extensions ? "44px minmax(0,1fr)" : workspaces.home ? "minmax(0,1fr)" : focus
       ? "44px minmax(0,1fr)"
       : "44px " +
         ids
@@ -130,11 +151,11 @@ window.StudioWorkspaceLayout = (() => {
       const index = ids.indexOf(id),
         visible = index !== -1;
       node.hidden = !visible;
-      node.style.gridColumn = String(index + (workspaces.home ? 1 : 2));
+      node.style.gridColumn = String(imagePage && id==="chat" ? (focus ? 2 : 3) : index + (workspaces.home ? 1 : 2));
       node.style.gridRow = "1";
       node.style.order = String(index);
       if (handles[id]) {
-        const before = index < ids.indexOf("editor");
+        const before = !imagePage && index < ids.indexOf("editor");
         handles[id].classList.toggle("on-right", before);
         handles[id].hidden = mobile || focus || !visible;
         handles[id].setAttribute(
@@ -148,16 +169,16 @@ window.StudioWorkspaceLayout = (() => {
         handles[id].setAttribute("aria-valuemax", "1000");
       }
     }
-    el("toggleChat").setAttribute("aria-expanded", String(state.visible.chat));
+    el("toggleChat").setAttribute("aria-expanded", String(imagePage ? imageChat.visible : state.visible.chat));
     el("focusChat").textContent = focus ? "↙" : "↗";
-    el("focusChat").setAttribute("aria-label", window.StudioI18n.t(focus ? "返回剪辑 ↙" : "展开对话 ↗"));
-    el("focusChat").title = window.StudioI18n.t(focus ? "返回剪辑 ↙" : "展开对话 ↗");
+    el("focusChat").setAttribute("aria-label", window.StudioI18n.t(focus ? (imagePage ? "返回画布" : "返回剪辑 ↙") : "展开对话 ↗"));
+    el("focusChat").title = window.StudioI18n.t(focus ? (imagePage ? "返回画布" : "返回剪辑 ↙") : "展开对话 ↗");
     el("focusChat").setAttribute("aria-pressed", String(focus));
     el("chatInspector").setAttribute(
       "aria-pressed",
       String(state.visible.inspector),
     );
-    el("chatInspector").hidden = focus;
+    el("chatInspector").hidden = focus || imagePage;
     el("timelineResizer").hidden =
       extensions || mobile || focus || !state.visible.preview || !state.visible.timeline;
     el("timelineResizer").setAttribute(
@@ -183,6 +204,7 @@ window.StudioWorkspaceLayout = (() => {
     save();
   }
   function toggle(open) {
+    if(projectKind === "image") {workspaces.page="image";imageChat.visible=open;imageChat.focused=false;render();save();return;}
     if (open) workspaces.page = "workspace";
     if (workspaces.home && !open) { openWorkspace(mode); return; }
     update((s) => {
@@ -196,6 +218,7 @@ window.StudioWorkspaceLayout = (() => {
     });
   }
   function setFocus(value) {
+    if(projectKind === "image") {workspaces.page="image";imageChat.visible=true;imageChat.focused=value;render();save();el("chatInput").focus({preventScroll:true});return;}
     workspaces.page = "workspace";
     if (workspaces.home && !value) { openWorkspace(mode); return; }
     update((s) => {
@@ -218,6 +241,7 @@ window.StudioWorkspaceLayout = (() => {
     el("layoutDocked").checked = state.docked;
   }
   function resize(id, delta, initial) {
+    if(workspaces.page === "image" && id === "chat") {imageChat.width=Math.max(300,Math.min(700,initial+delta));render();return;}
     if (id === "timeline")
       state.timelineHeight = Math.max(180, Math.min(800, initial + delta));
     else
@@ -271,12 +295,13 @@ window.StudioWorkspaceLayout = (() => {
     }
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
       handle.addEventListener(event, finish);
-    handle.addEventListener("dblclick", () =>
+    handle.addEventListener("dblclick", () => {
+      if(workspaces.page === "image" && id === "chat") {imageChat.width=340;render();save();return;}
       update((s) => {
         if (id === "timeline") s.timelineHeight = 334;
         else s.widths[id] = model.defaults().widths[id];
-      }),
-    );
+      });
+    });
     handle.addEventListener("keydown", (event) => {
       const horizontal = id !== "timeline",
         keys = horizontal
@@ -286,6 +311,7 @@ window.StudioWorkspaceLayout = (() => {
         return;
       event.preventDefault();
       if (["Home", "End"].includes(event.key)) {
+        if(workspaces.page === "image" && id === "chat") {imageChat.width=event.key === "Home" ? 300 : 700;render();save();return;}
         update((s) => {
           if (id === "timeline")
             s.timelineHeight = event.key === "Home" ? 180 : 800;
@@ -307,7 +333,7 @@ window.StudioWorkspaceLayout = (() => {
       resize(
         id,
         (event.key === keys[0] ? -24 : 24) * sign,
-        id === "timeline" ? state.timelineHeight : state.widths[id],
+        id === "timeline" ? state.timelineHeight : workspaces.page === "image" ? imageChat.width : state.widths[id],
       );
       save();
     });
@@ -382,7 +408,7 @@ window.StudioWorkspaceLayout = (() => {
       s.order = [...model.defaults().order];
     });
   };
-  el("focusChat").onclick = () => setFocus(!state.focused);
+  el("focusChat").onclick = () => setFocus(workspaces.page === "image" ? !imageChat.focused : !state.focused);
   el("chatInspector").onclick = () =>
     update((s) => {
       s.visible.inspector = true;
@@ -400,15 +426,13 @@ window.StudioWorkspaceLayout = (() => {
   document.addEventListener("keydown", (event) => {
     if (
       event.key === "Escape" &&
-      workspaces.page === "workspace" &&
-      !workspaces.home &&
-      state.focused &&
-      state.visible.chat &&
+      ((workspaces.page === "workspace" && !workspaces.home && state.focused && state.visible.chat) || (workspaces.page === "image" && imageChat.focused)) &&
       !document.querySelector("dialog[open]")
     )
       setFocus(false);
   });
   function setMode(requested) {
+    if(projectKind === "image") { showImage(); return; }
     const next = model.resolveMode(requested);
     if (!model.MODES.includes(next)) return;
     workspaces.page = "workspace";
@@ -433,6 +457,7 @@ window.StudioWorkspaceLayout = (() => {
     if (state.focused) update(s => { s.focused = false; });
   }
   function showConversation() {
+    if(projectKind === "image") {toggle(true);el("chatInput").focus();return;}
     workspaces.page = "workspace";
     workspaces.home = true;
     render(); save();
@@ -440,12 +465,14 @@ window.StudioWorkspaceLayout = (() => {
   }
   el("returnConversation").onclick = showConversation;
   function showExtensions() {
+    if(!["extensions","models"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
     for (const id of ["player", "sourcePlayer"]) el(id).pause();
     workspaces.page = "extensions";
     render(); save();
     el("extensionsHeading").focus({preventScroll: true});
   }
   function showModels() {
+    if(!["extensions","models"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
     for (const id of ["player", "sourcePlayer"]) el(id).pause();
     workspaces.page = "models";
     render();save();
@@ -453,7 +480,7 @@ window.StudioWorkspaceLayout = (() => {
     el("modelLibraryTitle").focus({preventScroll:true});
   }
   function returnToWorkspace() {
-    workspaces.page = "workspace";
+    workspaces.page = auxiliaryReturn === "home" ? "home" : projectKind === "image" ? "image" : "workspace";
     render(); save();
     (workspaces.home ? el("chatInput") : el("navScenes")).focus({preventScroll: true});
   }
@@ -465,6 +492,7 @@ window.StudioWorkspaceLayout = (() => {
     button.onclick = () => openWorkspace(button.dataset.openWorkspace);
   });
   function setLibraryTab(tab) {
+    if(projectKind === "image") { showImage(); return; }
     if (!["story", "media", "assets"].includes(tab)) return;
     workspaces.page = "workspace";
     update((s) => {
@@ -546,6 +574,18 @@ window.StudioWorkspaceLayout = (() => {
     for (const id of ["library", "inspector"]) handles[id].setAttribute("aria-label", window.StudioI18n.t("调整{0}宽度", [names[id]]));
   });
   window.addEventListener("resize", render);
+  function showHome() {
+    for(const id of ["player","sourcePlayer"]) el(id).pause();
+    workspaces.page="home";workspaces.home=false;render();save();
+  }
+  function showImage() {
+    for(const id of ["player","sourcePlayer"]) el(id).pause();
+    workspaces.page="image";workspaces.home=false;render();save();
+  }
+  window.addEventListener("workspace-state",event=>{
+    const next=event.detail.projectType || "video";
+    if(next!==projectKind){projectKind=next;render();}
+  });
   render();
   return {
     toggle,
@@ -557,6 +597,8 @@ window.StudioWorkspaceLayout = (() => {
     showConversation,
     showExtensions,
     showModels,
+    showHome,
+    showImage,
     returnToWorkspace,
     getPage: () => workspaces.page,
     isHome: () => workspaces.home,

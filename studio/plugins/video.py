@@ -77,6 +77,11 @@ def execute(app, identity, name, args):
         return {'workspace_request': args['workspace']}
     if name == 'get_project':
         with app.db() as con:
+            image = app.project(con, identity).get('project_type') == 'image'
+        if image:
+            from .image import snapshot
+            return snapshot(app, identity)
+        with app.db() as con:
             return view(con, app, identity)
     if name == 'list_jobs':
         with app.db() as con:

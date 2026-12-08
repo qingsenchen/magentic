@@ -80,7 +80,7 @@ window.StudioReferences = (() => {
         .join("");
       hint.textContent = references.length
         ? window.StudioI18n.t("已引用 {0}/{1} 个元素 · 描述你希望如何修改", [references.length, MAX_REFERENCES])
-        : window.StudioI18n.t("拖入分镜、原声或对白，指定 AI 操作对象");
+        : window.StudioI18n.t(getWorkspace().project?.project_type === "image" ? "拖入图层" : "拖入分镜、原声或对白，指定 AI 操作对象");
     }
 
     listen(window, "language-change", render);

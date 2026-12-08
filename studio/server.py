@@ -25,6 +25,7 @@ from .providers import generate_command
 from .render import inspect
 from . import platform_support
 from . import job_controls
+from . import image_editor
 from . import timeline
 from .runtime_paths import helper_command, configure_media, default_desktop_data
 
@@ -145,6 +146,7 @@ def initialize():
         CREATE INDEX IF NOT EXISTS media_candidates ON media(project_id,scene_id);
         ''')
         model_config.initialize(con)
+        image_editor.initialize(con)
         job_controls.initialize(con)
         audio.initialize(con)
         editorial.initialize(con)
@@ -230,7 +232,7 @@ def validate_scenes(con, identity, scenes):
 
 def state(identity=None):
     with db() as con:
-        projects = [dict(r) for r in con.execute('SELECT id,name,revision,updated FROM projects ORDER BY updated DESC')]
+        projects = [dict(r) for r in con.execute('SELECT id,name,revision,updated,project_type FROM projects ORDER BY updated DESC')]
         p = project(con, identity or projects[0]['id'])
         media = {r['id']: dict(r) for r in con.execute('SELECT id,duration,prompt,seed FROM media WHERE project_id=?', (p['id'],))}
         jobs = [dict(r) for r in con.execute('''SELECT j.id,j.project_id,j.scene_id,j.kind,j.status,j.error,
@@ -257,6 +259,8 @@ def state(identity=None):
 def enqueue(identity, requested, export=False, connection=None, model_id=None):
     with (contextlib.nullcontext(connection) if connection is not None else db()) as con:
         p = project(con, identity)
+        if p['project_type'] != 'video':
+            raise ValueError('此操作仅适用于视频项目')
         if export:
             cut = editorial.cut_scenes(p)
             if not cut or any(not s['media_id'] for s in cut):
@@ -339,6 +343,8 @@ def generation_checkpoint(job):
 
 
 def run_job(job):
+    if job['kind'] == 'image_edit':
+        return image_editor.run_job(sys.modules[__name__], job)
     path = Path(job['path'])
     logpath = DATA / 'jobs' / f'{job["id"]}.log'
     snapshot = json.loads(job['snapshot'])
@@ -583,6 +589,8 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
+        if image_editor.dispatch(self, sys.modules[__name__], method, path):
+            return
         if path == '/desktop-preferences.js' and method == 'GET':
             return self.javascript_response(DESKTOP.preferences_script() if DESKTOP else b'window.StudioDesktopPreferences=null;')
         if path == '/api/desktop/preferences' and DESKTOP:
@@ -684,6 +692,7 @@ class Handler(BaseHTTPRequestHandler):
                 '/media-player.js': 'media-player.js', '/media-player.css': 'media-player.css',
                 '/timeline-menu.js': 'timeline-menu.js',
                 '/extensions.js': 'extensions.js', '/extensions.css': 'extensions.css',
+                '/project-tabs.js':'project-tabs.js', '/project-hub.js':'project-hub.js', '/image-editor.js':'image-editor.js', '/image-library.js':'image-library.js', '/omni-studio.css':'omni-studio.css',
             })
             if path in static:
                 return self.serve_file(ROOT / 'static' / static[path])
@@ -704,6 +713,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and image_match:
             return self.json_response({'job_ids': [local_runtime.enqueue_image(sys.modules[__name__], image_match[1], body)]}, 202)
         if assets.dispatch(self, sys.modules[__name__], method, path, body):
+            return
+        if image_editor.dispatch(self, sys.modules[__name__], method, path, body):
             return
         candidate_match = re.fullmatch(r'/api/projects/([a-f0-9]{32})/scenes/([a-zA-Z0-9-]{1,64})/adopt', path)
         if method == 'POST' and candidate_match:
@@ -765,8 +776,14 @@ class Handler(BaseHTTPRequestHandler):
             if not 1 <= len(name) <= 80:
                 raise APIError(400, '项目名称需要 1～80 字')
             identity = uid()
+            project_type = body.get('project_type', 'video')
+            if project_type not in ('video', 'image'):
+                raise ValueError('项目类型无效')
+            document = image_editor.blank(body.get('width',1536), body.get('height',1024)) if project_type == 'image' else None
             with db() as con:
-                con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated) VALUES(?,?,?,0,?)', (identity, name, json.dumps([new_scene()]), time.time()))
+                con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated,project_type) VALUES(?,?,?,0,?,?)', (identity, name, json.dumps([new_scene()] if project_type == 'video' else []), time.time(), project_type))
+                if document is not None:
+                    con.execute('INSERT INTO image_documents VALUES(?,0,?)',(identity,json.dumps(document)))
             return self.json_response(state(identity), 201)
         match = re.fullmatch(r'/api/projects/([a-f0-9]{32})(/generate|/export)?', path)
         if match:

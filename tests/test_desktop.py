@@ -76,7 +76,7 @@ class DesktopServiceTest(unittest.TestCase):
         self.assertEqual(self.request('/api/state', headers={'Host': 'workspace.example'})[0], 200)
         self.assertEqual(self.request('/api/projects', {'name': 'attack'}, headers={'Origin': 'http://evil.example'})[0], 403)
         self.assertEqual(self.request('/api/projects', {'name': 'proxy origin'}, headers={'Origin': 'https://workspace.example'})[0], 201)
-        values = {'magentic.locale': 'en', 'magentic-workspaces-v2': '{"version":2}'}
+        values = {'magentic.locale': 'en', 'magentic-workspaces-v2': '{"version":2}', 'omni-project-tabs': '["' + 'a'*32 + '"]', 'omni-image-chat': '{"visible":true,"width":340}'}
         self.assertEqual(self.request('/api/desktop/preferences', values, 'PUT')[0], 200)
         self.assertEqual(self.request('/api/desktop/preferences', {'api_key': 'never-store'}, 'PUT')[0], 400)
         self.assertIn(b'window.StudioDesktopPreferences=', self.request('/desktop-preferences.js')[1])

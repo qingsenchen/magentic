@@ -86,7 +86,11 @@ def validated(payload):
         if type(reasoning) is not bool:
             raise ValueError('推理模型设置格式无效')
         aliases.add(alias)
-        clean.append(dict(alias=alias, model_name=model.strip(), max_output_tokens=tokens, is_reasoning=reasoning))
+        kind=item.get('kind','text')
+        if kind not in ('text','image'):raise ValueError('模型类型无效')
+        entry=dict(alias=alias, model_name=model.strip(), max_output_tokens=tokens, is_reasoning=reasoning)
+        if kind=='image':entry['kind']='image'
+        clean.append(entry)
     return dict(name=name, base_url=base, preset=preset, protocol='openai-compatible',
                 enabled=payload.get('enabled', True), models=clean)
 
@@ -153,8 +157,9 @@ def save(con, data, payload, identity=None):
         settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
         # Saving the first usable provider completes chat setup in one step.
         # An existing default and specialist bindings remain the user's choices.
-        if settings.get('default') is None and config['enabled'] and config['models']:
-            model = next((m for m in config['models'] if not m['is_reasoning']), config['models'][0])
+        chat_models=[m for m in config['models'] if m.get('kind','text')=='text']
+        if settings.get('default') is None and config['enabled'] and chat_models:
+            model = next((m for m in chat_models if not m['is_reasoning']), chat_models[0])
             save_settings(con, {'default': {'provider_id': identity, 'model_alias': model['alias']},
                                 'roles': settings.get('roles', {})})
     except BaseException:
@@ -167,6 +172,8 @@ def save(con, data, payload, identity=None):
 
 def cleanup_keys(con, data):
     referenced = {r[0] for r in con.execute('SELECT key_ref FROM model_providers WHERE key_ref IS NOT NULL')}
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_ai_requests'").fetchone():
+        referenced.update(r[0] for r in con.execute("SELECT r.key_ref FROM image_ai_requests r JOIN jobs j ON j.id=r.job_id WHERE r.key_ref IS NOT NULL AND j.status IN ('queued','running')"))
     directory = data / 'credentials'
     if directory.is_dir():
         for path in directory.glob('*.key'):
@@ -174,7 +181,7 @@ def cleanup_keys(con, data):
                 path.unlink(missing_ok=True)
 
 
-def valid_selection(con, choice):
+def valid_selection(con, choice, kind=None):
     if choice is None:
         return None
     if not isinstance(choice, dict) or set(choice) != {'provider_id', 'model_alias'}:
@@ -185,6 +192,8 @@ def valid_selection(con, choice):
     provider = json.loads(row['config'])
     if not provider['enabled'] or choice['model_alias'] not in {m['alias'] for m in provider['models']}:
         raise ValueError('请选择已启用供应商中的有效模型')
+    if kind and next(m for m in provider['models'] if m['alias']==choice['model_alias']).get('kind','text')!=kind:
+        raise ValueError('请选择匹配任务类型的模型')
     return dict(provider_id=choice['provider_id'], model_alias=choice['model_alias'])
 
 
@@ -192,8 +201,8 @@ def save_settings(con, payload):
     roles = payload.get('roles', {})
     if not isinstance(roles, dict) or set(roles) - {r['id'] for r in ROLES}:
         raise ValueError('Agent 角色无效')
-    config = {'default': valid_selection(con, payload.get('default')),
-              'roles': {role: valid_selection(con, roles.get(role)) for role in [r['id'] for r in ROLES]}}
+    config = {'default': valid_selection(con, payload.get('default'),kind='text'),
+              'roles': {role: valid_selection(con, roles.get(role),kind='text') for role in [r['id'] for r in ROLES]}}
     con.execute('UPDATE agent_model_settings SET config=? WHERE id=1', (json.dumps(config),))
 
 

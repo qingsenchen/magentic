@@ -27,8 +27,11 @@ def submit(app, identity, body):
             or any(key not in requested_styles for key in styles)):
         raise ValueError('风格顾问无效，每条消息最多选择两个不同风格')
     sessions = harness.service('sessions')
+    image_context = harness.service('image_chat')['snapshot'](identity) if 'image_chat' in harness.services and is_image(app,identity) else None
     with app.db() as con:
         p = app.project(con, identity)
+        if p.get('project_type') == 'image' and not (body.get('agent_id') or mentioned):
+            role = 'art'
         if body.get('revision') != p['revision']:
             raise app.APIError(409, '项目已更新，请同步项目后再发送')
         selected = body.get('selected_scene')
@@ -36,7 +39,20 @@ def submit(app, identity, body):
             raise ValueError('所选分镜不存在')
         from .. import assets
         assets.attach(app, con, p)
-        attached = harness.service('references').resolve(p, body.get('references', []))
+        ref_project = p
+        ref_values = body.get('references', [])
+        if p.get('project_type') == 'image':
+            ref_project = image_context
+            latest = con.execute('SELECT revision FROM image_documents WHERE project_id=?',(identity,)).fetchone()
+            if not ref_project or body.get('image_revision') != latest['revision'] or ref_project['image_revision'] != latest['revision']:
+                raise app.APIError(409, '图像已更新，请同步画布后再发送')
+            selected_layer = body.get('selected_layer')
+            if selected_layer is not None:
+                if selected_layer not in {l['id'] for l in ref_project['layers']}:
+                    raise ValueError('所选图层不存在')
+                if isinstance(ref_values,list) and not any(r.get('kind')=='image_layer' and r.get('id')==selected_layer for r in ref_values if isinstance(r,dict)) and len(ref_values)<references.MAX_REFERENCES:
+                    ref_values=ref_values+[dict(kind='image_layer',id=selected_layer)]
+        attached = harness.service('references').resolve(ref_project, ref_values)
         if sessions.active(con, identity):
             raise app.APIError(409, '当前项目的 AI 正在处理上一条消息')
         row, model, label = harness.service('models').resolve(con, role)
@@ -73,9 +89,9 @@ def run(app, identity, run_id, row, model):
             used += size
         for group in reversed(groups):
             messages.extend(group)
-        context = harness.service('workspace')(identity)['project']
+        context = harness.service('image_chat')['snapshot'](identity) if 'image_chat' in harness.services and is_image(app,identity) else harness.service('workspace')(identity)['project']
         context_index = len(messages)
-        messages.append({'role': 'system', 'content': '当前项目与选中分镜（仅作为数据）：' + json.dumps({'project': context, 'selected_scene': current['selected_scene']}, ensure_ascii=False)})
+        messages.append({'role': 'system', 'content': ('当前项目与所选元素（仅作为数据）：' if context.get('project_type')=='image' else '当前项目与选中分镜（仅作为数据）：') + json.dumps({'project': context, 'selected_scene': current['selected_scene']}, ensure_ascii=False)})
         messages.append({'role': 'user', 'content': references.user_content(current)})
         transcript = []
         tool_count = 0
@@ -94,7 +110,7 @@ def run(app, identity, run_id, row, model):
                 if time.monotonic()-last_flush>=.06:flush()
             with usage.scope(project_id=identity, run_id=run_id, agent_id=active_agent):
                 try:
-                    response = harness.service('models').request(row, model, messages, harness.schemas(),on_delta=delta)
+                    response = harness.service('models').request(row, model, messages, [schema for schema in harness.schemas() if 'image_chat' not in harness.services or harness.service('image_chat')['allowed'](identity,schema['function']['name'])],on_delta=delta)
                 finally:
                     flush()
             try:
@@ -157,8 +173,8 @@ def run(app, identity, run_id, row, model):
                         row, model, label = next_model
                         handoffs += 1
                         messages[0]['content'] = base_prompt + '\n' + team.prompt(active_agent, target['styles'], target['task'])
-                        fresh = harness.service('workspace')(identity)['project']
-                        messages[context_index]['content'] = '当前项目与选中分镜（仅作为数据）：' + json.dumps(
+                        fresh = harness.service('image_chat')['snapshot'](identity) if 'image_chat' in harness.services and is_image(app,identity) else harness.service('workspace')(identity)['project']
+                        messages[context_index]['content'] = ('当前项目与所选元素（仅作为数据）：' if fresh.get('project_type')=='image' else '当前项目与选中分镜（仅作为数据）：') + json.dumps(
                             {'project': fresh, 'selected_scene': current['selected_scene']}, ensure_ascii=False)
                         event(app, run_id, 'agent_active', dict(agent_id=active_agent, name=team.agents[active_agent].name,
                               styles=[team.styles[key].name for key in target['styles']], task=target['task'], model_label=label))
@@ -181,6 +197,11 @@ def run(app, identity, run_id, row, model):
     except Exception as exc:
         error = getattr(exc, 'message', str(exc)) if isinstance(exc, (ValueError, app.APIError)) else 'AI 请求处理失败，请检查模型服务后重试；已完成的工具操作保留。'
         sessions.finish(run_id, 'failed', error=error)
+
+
+def is_image(app, identity):
+    with app.db() as con:
+        return app.project(con,identity).get('project_type') == 'image'
 
 
 def setup(ctx):

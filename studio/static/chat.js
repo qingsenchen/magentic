@@ -17,7 +17,14 @@
           "'": "&#39;",
         })[character],
     );
+  const defaultRole = () => bridge().referenceContext().project?.project_type === "image" ? "art" : "planner";
   const toolNames = {
+    get get_image_document() {return window.StudioI18n.t("读取画布");},
+    get update_image_layer() {return window.StudioI18n.t("修改图层");},
+    get add_image_text() {return window.StudioI18n.t("添加文字");},
+    get set_image_canvas() {return window.StudioI18n.t("修改画布");},
+    get delete_image_layer() {return window.StudioI18n.t("删除图层");},
+    get prepare_image_edit() {return window.StudioI18n.t("准备图像编辑");},
     get open_workspace() { return window.StudioI18n.t("打开工作区"); },
     get handoff_agent() { return window.StudioI18n.t("智能体交接"); },
     get get_project() { return window.StudioI18n.t("读取项目"); },
@@ -104,7 +111,7 @@
       return;
     }
     const choice =
-      config.settings.roles[mentions.selection().agents[0]?.id || "planner"] ||
+      config.settings.roles[mentions.selection().agents[0]?.id || defaultRole()] ||
       config.settings.default;
     const provider = config.providers.find(
       (item) => item.id === choice?.provider_id && item.enabled,
@@ -192,13 +199,14 @@
   }
 
   function welcomeMarkup() {
-    const ready = localModelConfig?.bindings.text || config?.settings.roles.planner || config?.settings.default;
+    const ready = localModelConfig?.bindings.text || config?.settings.roles[defaultRole()] || config?.settings.default;
     const suggestion = availableChatModel();
-    return `<div class="chat-welcome"><h3>${window.StudioI18n.html("AI 对话")}</h3>
+    const image=bridge().referenceContext().project?.project_type === "image";
+    return `<div class="chat-welcome">${image ? "" : `<h3>${window.StudioI18n.html("AI 对话")}</h3>`}
       ${config && !ready ? `<div class="chat-setup"><p>${suggestion ? window.StudioI18n.html("{0} 已保存，选择为对话模型即可开始。",[escape(suggestion.provider.name)]) : window.StudioI18n.html("未配置对话模型")}</p>${suggestion ? `<button class="button primary small" data-use-provider="${escape(suggestion.provider.id)}" data-use-alias="${escape(suggestion.model.alias)}">${window.StudioI18n.html("使用 {0}",[escape(suggestion.model.model_name)])}</button>` : `<button class="button primary small" data-setup-model>${window.StudioI18n.html("配置模型")}</button>`}</div>` : ""}
-      <button class="chat-example" data-message="${window.StudioI18n.html("我想做一个视频，请先帮我梳理想法，一次讨论一个问题。")}">${window.StudioI18n.html("新建视频")}</button>
+      ${image ? "" : `<button class="chat-example" data-message="${window.StudioI18n.html("我想做一个视频，请先帮我梳理想法，一次讨论一个问题。")}">${window.StudioI18n.html("新建视频")}</button>
       <button class="chat-example" data-message="${window.StudioI18n.html("我有一份文稿，想先编辑它，再考虑镜头安排。")}">${window.StudioI18n.html("编辑文稿")}</button>
-      <button class="chat-example" data-message="${window.StudioI18n.html("我有现成的视频素材，请帮我从整理和剪辑开始。")}">${window.StudioI18n.html("整理素材")}</button>
+      <button class="chat-example" data-message="${window.StudioI18n.html("我有现成的视频素材，请帮我从整理和剪辑开始。")}">${window.StudioI18n.html("整理素材")}</button>`}
       </div>`;
   }
 
@@ -232,6 +240,10 @@
       for (const event of run.events) {
         const result = event.content;
         const requestKey = `${run.id}:${event.seq}`;
+        if(event.kind === "tool_result" && result.ok && result.result?.image_edit_request && !seenWorkspaceRequests.has(requestKey)) {
+          seenWorkspaceRequests.add(requestKey);
+          if(!initial)window.StudioImageEditor?.review(projectId,result.result.image_edit_request);
+        }
         if (event.kind === "tool_result" && result.ok && result.result?.workspace_request && !seenWorkspaceRequests.has(requestKey)) {
           seenWorkspaceRequests.add(requestKey);
           if (!initial) window.StudioWorkspaceLayout.openWorkspace(result.result.workspace_request);
@@ -323,6 +335,8 @@
         styles: addressed.styles.map(item => item.id),
         revision: context.revision,
         selected_scene: context.selected_scene,
+        image_revision: context.image_revision,
+        selected_layer: context.selected_layer,
         references: references.payload(),
       });
       if (projectId === target) {
@@ -353,12 +367,13 @@
     messages.scrollTo({top: messages.scrollHeight, behavior: "smooth"});
   };
   element("chatContextChoice").onchange = event => {
-    const kind = event.target.value;
+    let kind = event.target.value;
     event.target.value = "";
     if (!kind) return;
     const context = bridge().referenceContext();
     try {
-      references.add({kind, id: kind === "project" ? context.projectId : context.selected, project_id: context.projectId});
+      if(kind === "scene" && context.project?.project_type === "image")kind="image_layer";
+      references.add({kind, id: kind === "project" ? context.projectId : kind === "image_layer" ? context.image?.selected : context.selected, project_id: context.projectId});
     } catch (error) { reportChatError(error.message); }
   };
   document.addEventListener("focusin", event => {
@@ -428,7 +443,7 @@
     try {
       const context = await bridge().prepare();
       if (target !== projectId) { retainAnswer(); return; }
-      await request(`/api/projects/${target}/chat`, {message:text, revision:context.revision, selected_scene:context.selected_scene});
+      await request(`/api/projects/${target}/chat`, {message:text, revision:context.revision, selected_scene:context.selected_scene,image_revision:context.image_revision,selected_layer:context.selected_layer});
       submitted = true;
       if (target === projectId) { lock(true); await poll(); }
     } catch (error) {
@@ -445,6 +460,9 @@
   });
   window.addEventListener("workspace-state", (event) => {
     const context = event.detail;
+    const choice=element("chatContextChoice").querySelector('[value="scene"]');
+    choice.dataset.i18n=context.projectType==="image"?"当前图层":"当前分镜";
+    choice.textContent=window.StudioI18n.t(choice.dataset.i18n);
     element("chatContext").textContent =
       `${context.projectName}${context.title ? " / " + context.title : ""}`;
     if (projectId !== context.projectId) {

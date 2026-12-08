@@ -225,7 +225,7 @@ fn request_exit(app: tauri::AppHandle) {
             let exit_app = app.clone();
             let mut dialog = app.dialog()
                 .message(text)
-                .title("magentic")
+                .title("Omni Studio")
                 .kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancel);
             if let Some(window) = app.get_webview_window("main") {
@@ -270,7 +270,7 @@ fn main() {
             // the authenticated workspace. The cookie never enters JavaScript.
             let window_builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title("magentic")
+                    .title("Omni Studio")
                     .theme(Some(Theme::Dark))
                     .decorations(true)
                     .closable(true)

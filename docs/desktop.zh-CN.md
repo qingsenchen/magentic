@@ -63,7 +63,7 @@ export MAGENTIC_FFMPEG_DIR="$(brew --prefix ffmpeg@6)/bin"
 .venv-desktop/bin/python scripts/build-desktop-backend.py --require-ffmpeg
 npm ci --prefix desktop
 npm run build --prefix desktop -- --bundles app,dmg
-open desktop/src-tauri/target/release/bundle/macos/magentic.app
+open "desktop/src-tauri/target/release/bundle/macos/Omni Studio.app"
 ```
 
 `.app` 内置 Python、FFmpeg 与其动态库，从 Finder 打开时无需激活虚拟环境或配置终端 PATH。也可使用其他支持 libx264/AAC 的 FFmpeg 版本。打包脚本会预先检查 FFmpeg/ffprobe 能否运行，避免将缺失 Homebrew 动态库的程序打入安装包。桌面版和上述 Web 版使用各自的数据目录。

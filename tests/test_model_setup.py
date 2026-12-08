@@ -52,3 +52,10 @@ class ModelSetupTest(unittest.TestCase):
     def test_disabled_provider_is_not_selected_for_chat(self):
         self.save([{'alias': 'chat', 'model_name': 'chat'}], enabled=False)
         self.assertIsNone(self.settings()['default'])
+
+    def test_image_provider_is_not_selected_for_chat_or_roles(self):
+        identity=self.save([{'alias':'image','model_name':'fixture-image','kind':'image'}])
+        self.assertIsNone(self.settings()['default'])
+        with self.assertRaises(ValueError):
+            model_config.save_settings(self.con,{'default':{'provider_id':identity,'model_alias':'image'}})
+        self.assertEqual(model_config.public(model_config.get_provider(self.con,identity))['models'][0]['kind'],'image')

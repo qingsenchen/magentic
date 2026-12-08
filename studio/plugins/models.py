@@ -10,7 +10,7 @@ def resolve(con, role):
     choice = settings.get('roles', {}).get(role) or settings.get('default')
     if choice is None:
         raise ValueError('请先在“模型配置”中设置默认模型或当前角色模型')
-    model_config.valid_selection(con, choice)
+    model_config.valid_selection(con, choice, kind='text')
     row = model_config.get_provider(con, choice['provider_id'])
     config = json.loads(row['config'])
     model = next(m for m in config['models'] if m['alias'] == choice['model_alias'])

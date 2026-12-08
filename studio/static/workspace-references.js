@@ -5,6 +5,11 @@
   const register = window.StudioReferences.registerType;
   const title = (item) => (item ? { title: item.title } : null);
 
+  register("image_layer", {
+    get label() { return window.StudioI18n.t("图层"); },
+    locate: node => node.closest('[data-reference-kind="image_layer"]')?.dataset.referenceId,
+    resolve: (id,workspace) => {const layer=workspace.image?.layers.find(l=>l.id===id);return layer?{title:layer.name}:null;},
+  });
   register("project", {
     get label() { return window.StudioI18n.t("项目"); },
     locate: (node, workspace) =>

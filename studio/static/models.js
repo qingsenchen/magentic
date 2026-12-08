@@ -28,7 +28,7 @@
   }
   function options(placeholder) {
     let result=`<option value="">${placeholder}</option>`;
-    for(const provider of orderedProviders().filter(p=>p.enabled)) for(const model of provider.models) {
+    for(const provider of orderedProviders().filter(p=>p.enabled)) for(const model of provider.models.filter(m=>m.kind!=='image')) {
       const value=provider.id+':'+model.alias;
       result+=`<option value="${esc(value)}">${esc(provider.name)} / ${esc(model.alias)} · ${esc(model.model_name)}</option>`;
     }
@@ -45,7 +45,7 @@
     el('providerList').innerHTML=data.providers.length?orderedProviders().map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}">${icon(p.preset)}<span class="provider-item-text"><strong>${esc(p.name)}</strong><small>${window.StudioI18n.html("{0} · {1} 个模型 {2}", [p.enabled?window.StudioI18n.t("已启用"):window.StudioI18n.t("已停用"), p.models.length, p.has_api_key?window.StudioI18n.t("· 已存密钥"):''])}</small></span></button>`).join(''):`<p class="field-hint">${window.StudioI18n.html("还没有供应商。点击 + 开始配置。")}</p>`;
   }
   function addRow(model={}) {
-    const row=document.createElement('div');row.className='provider-model-row';
+    const row=document.createElement('div');row.className='provider-model-row';row.dataset.modelKind=model.kind||'text';
     row.innerHTML=`<div class="field"><label>${window.StudioI18n.html("模型别名")}<input class="model-alias" maxlength="80" placeholder="${window.StudioI18n.html("例如 storyboard")}" value="${esc(model.alias||'')}"></label></div><div class="field model-name-field"><label>${window.StudioI18n.html("实际模型名")}<input class="model-name" list="discoveredModelNames" maxlength="256" placeholder="${window.StudioI18n.html("供应商返回的模型 ID")}" value="${esc(model.model_name||'')}"></label></div><div class="field"><label>${window.StudioI18n.html("输出 Tokens")}<input class="model-tokens" type="number" min="1" max="1048576" value="${model.max_output_tokens||4096}"></label></div><label class="mute-label"><input class="model-reasoning" type="checkbox" ${model.is_reasoning?'checked':''}>${window.StudioI18n.html(" 推理")}</label><button type="button" class="icon-button remove-model" aria-label="${window.StudioI18n.html("移除模型")}">×</button>`;
     row.querySelector('.remove-model').onclick=()=>{row.remove();mark();};el('providerModelRows').append(row);
   }
@@ -66,7 +66,7 @@
   function payload() {
     return {name:el('providerName').value,base_url:el('providerURL').value,preset:el('providerPreset').value,enabled:el('providerEnabled').checked,
       api_key:el('providerKey').value.trim(),clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
-      models:[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
+      models:[...el('providerModelRows').children].map(row=>({kind:row.dataset.modelKind||'text',alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
   }
   async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
   async function open() {
@@ -75,7 +75,7 @@
   window.addEventListener('language-change',()=>{
     if(!data)return;
     const wasBusy=busy, discovery=el("discoveredModelNames").innerHTML;
-    const snapshot=payload(), wasChanged=changed, rows=[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value,model_name:row.querySelector('.model-name').value,max_output_tokens:row.querySelector('.model-tokens').value,is_reasoning:row.querySelector('.model-reasoning').checked}));
+    const snapshot=payload(), wasChanged=changed, rows=[...el('providerModelRows').children].map(row=>({kind:row.dataset.modelKind||'text',alias:row.querySelector('.model-alias').value,model_name:row.querySelector('.model-name').value,max_output_tokens:row.querySelector('.model-tokens').value,is_reasoning:row.querySelector('.model-reasoning').checked}));
     window.StudioI18n.preserve(el('providerForm'),()=>{
       show(selected);
       el('providerModelRows').replaceChildren();

@@ -84,9 +84,24 @@ def export_bundle(app, identity, destination):
                             mapped[path] = name; archive.write(path, name)
                         row[key] = mapped[path]
             portable = {key: project[key] for key in ('id','name','story','timeline_order','finishing')}
+            portable['project_type'] = project.get('project_type','video')
             portable['scenes'] = [{k:v for k,v in scene.items() if k not in ('media','candidates')} for scene in project['scenes']]
             portable['audio_clips'] = [{k:v for k,v in clip.items() if k != 'asset'} for clip in project['audio_clips']]
             manifest = dict(format='magentic-project', version=1, project=portable, tables=tables)
+            if portable['project_type']=='image':
+                row=con.execute('SELECT document FROM image_documents WHERE project_id=?',(identity,)).fetchone()
+                document=json.loads(row['document'])
+                image_files=[]
+                library_ids={r['file_id'] for r in con.execute('SELECT file_id FROM image_library WHERE project_id=?',(identity,))}
+                for fid in {l['file_id'] for l in document['layers'] if l['type']=='image'} | library_ids:
+                    item=dict(con.execute('SELECT * FROM image_files WHERE id=? AND project_id=?',(fid,identity)).fetchone())
+                    path=Path(item['path'])
+                    if not path.is_file():raise ValueError('图像项目存在缺失图片')
+                    total+=path.stat().st_size
+                    if total>MAX_BYTES:raise ValueError('项目备份素材最多 1GB')
+                    entry=f'files/{len(mapped)}.png';mapped[path]=entry;archive.write(path,entry)
+                    image_files.append(dict(id=fid,path=entry,name=item['name'],in_library=fid in library_ids))
+                manifest['image']=dict(document=document,files=image_files)
             archive.writestr('project.json', json.dumps(manifest, ensure_ascii=False))
 
 
@@ -106,6 +121,12 @@ def import_bundle(app, source):
             if data.get('format') != 'magentic-project' or data.get('version') != 1 or set(data.get('tables', {})) != set(TABLES):
                 raise ValueError('不支持的项目包格式')
             p = data['project']; tables = data['tables']; ids = {}
+            project_type=p.get('project_type','video')
+            if project_type not in ('video','image'):raise ValueError('项目类型无效')
+            image_data=data.get('image')
+            if project_type=='video' and image_data is not None:raise ValueError('视频项目包包含图像文档')
+            if project_type=='image' and (not isinstance(image_data,dict) or not isinstance(image_data.get('files'),list) or len(image_data['files'])>5999):
+                raise ValueError('图像项目清单无效')
             def identity(value):
                 if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9-]{1,64}', value): raise ValueError('项目包编号无效')
                 if value not in ids: ids[value] = app.uid()
@@ -123,6 +144,9 @@ def import_bundle(app, source):
                     if 'id' in row: identity(row['id'])
                 if len({row['id'] for row in rows if 'id' in row}) != sum('id' in row for row in rows):
                     raise ValueError('项目包包含重复编号')
+            if image_data:
+                for item in image_data['files']:identity(item['id'])
+                for layer in image_data['document']['layers']:identity(layer['id'])
             def remap(value):
                 if isinstance(value, str): return ids.get(value, value)
                 if isinstance(value, list): return [remap(v) for v in value]
@@ -145,6 +169,20 @@ def import_bundle(app, source):
                     if table == 'library_assets' and row['origin_key']:
                         parts = row['origin_key'].split(':', 1)
                         row['origin_key'] = parts[0] + ':' + ids.get(parts[-1], app.uid())
+            if image_data:
+                from . import image_editor
+                for item in image_data['files']:
+                    entry=item['path']
+                    if not isinstance(entry,str) or not re.fullmatch(r'files/\d+\.png',entry) or entry not in names:
+                        raise ValueError('图像项目素材路径无效')
+                    dest=app.DATA/'bundled-media'/(app.uid()+'.png');dest.parent.mkdir(exist_ok=True);created.append(dest)
+                    with archive.open(entry) as raw,dest.open('wb') as out:shutil.copyfileobj(raw,out,1024**2)
+                    normalized=dest.with_suffix('.validate.png')
+                    try:
+                        item['width'],item['height']=image_editor.canonical(dest,normalized);normalized.replace(dest)
+                    finally:normalized.unlink(missing_ok=True)
+                    item['path']=str(dest)
+                image_data=remap(image_data)
             p = remap(p); tables = remap(tables); pid = p['id']
             def belongs(value, table, optional=False):
                 if optional and value is None:
@@ -206,7 +244,14 @@ def import_bundle(app, source):
                                     if version['file_id'] == row['id']: version['file_id'] = existing['id']
                                 continue
                         con.execute('INSERT INTO '+table+' ('+','.join(columns)+') VALUES('+','.join('?' for _ in columns)+')', tuple(row[k] for k in columns))
-                con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated) VALUES(?,?,?,0,?)', (pid, str(p['name'])[:80], '[]', time.time()))
+                con.execute('INSERT INTO projects(id,name,scenes_json,revision,updated,project_type) VALUES(?,?,?,0,?,?)', (pid, str(p['name'])[:80], '[]', time.time(),project_type))
+                if image_data:
+                    for item in image_data['files']:
+                        con.execute('INSERT INTO image_files VALUES(?,?,?,?,?,?,?)',(item['id'],pid,item['path'],item['width'],item['height'],str(item['name'])[:100],time.time()))
+                        if item.get('in_library',True) is True:
+                            con.execute('INSERT INTO image_library VALUES(?,?,?)',(item['id'],pid,time.time()))
+                    value=image_editor.validate(con,pid,image_data['document'])
+                    con.execute('INSERT INTO image_documents VALUES(?,0,?)',(pid,json.dumps(value,ensure_ascii=False)))
                 p['revision'] = 0
                 app.update_project(con, pid, p)
                 # Project update validates all normal editing invariants; extras use the same service.

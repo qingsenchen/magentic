@@ -82,14 +82,13 @@ window.StudioLayoutState = (() => {
     return state;
   }
   function loadWorkspaces(storage) {
-    const result = { version: 2, active: "edit", home: true, page: "workspace", layouts: {} };
+    const result = { version: 2, active: "edit", home: false, page: "home", layouts: {} };
     for (const mode of MODES) result.layouts[mode] = modeDefault(mode);
     try {
       const saved = JSON.parse(storage.getItem(WORKSPACES_KEY) || "null");
       if (saved?.version === 2) {
         // Existing users keep their workspace; new installations start in chat.
-        result.home = saved.home === true;
-        if (["extensions", "models"].includes(saved.page)) result.page = saved.page;
+        // Every launch starts at the task/project hub. Keep editor preferences.
         if (MODES.includes(resolveMode(saved.active))) result.active = resolveMode(saved.active);
         // A reverted unified-layout preview must reopen a supported workspace.
         if (saved.active === "studio") { result.active = "edit"; result.home = false; }

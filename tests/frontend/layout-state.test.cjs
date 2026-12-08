@@ -50,8 +50,8 @@ test("layout persistence validates order, dimensions, visibility and legacy migr
   assert.equal(migrated.focused, true);
 });
 test("workspaces validate independently and migrate the previous layout", () => {
-  assert.equal(model.loadWorkspaces({ getItem: () => null }).home, true);
-  assert.equal(model.loadWorkspaces({ getItem() { throw Error("blocked"); } }).home, true);
+  assert.equal(model.loadWorkspaces({ getItem: () => null }).page, "home");
+  assert.equal(model.loadWorkspaces({ getItem() { throw Error("blocked"); } }).page, "home");
   const storage = {
     getItem: (key) =>
       key === model.KEY
@@ -75,7 +75,7 @@ test("workspaces validate independently and migrate the previous layout", () => 
   const previous = { ...migrated }; delete previous.home;
   assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(previous) }).home, false);
   migrated.home = true;
-  assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(migrated) }).home, true);
+  assert.equal(model.loadWorkspaces({ getItem: () => JSON.stringify(migrated) }).page, "home");
 });
 
 test("reverted unified preview restores supported editing view and saved layouts", () => {
