@@ -7,9 +7,10 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from studio import image_editor, project_bundle, server
+from studio import image_editor, project_bundle, server, moark_images, model_library, model_config
 
 
 class ImageEditorTest(unittest.TestCase):
@@ -109,5 +110,86 @@ class ImageEditorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'请求已发送'):server.run_job(interrupted)
             self.assertEqual(len(calls),1,'An uncertain remote request must never be resubmitted automatically')
         finally:http.shutdown();http.server_close();thread.join()
+
+    def test_moark_cards_configuration_and_chat_isolation(self):
+        cards=[m for m in model_library.inventory(server,self.pid)['models'] if m['kind']=='image']
+        self.assertEqual({m['name'] for m in cards},{'z-image-turbo','qwen-image-edit','qwen-image-layered'})
+        self.assertTrue(all(not m['ready'] for m in cards))
+        saved=moark_images.save(server,dict(updated=None,api_key='fixture-moark-key'))
+        self.assertTrue(saved['has_api_key'])
+        self.assertEqual(len(image_editor.models(server)['models']),3)
+        with server.db() as con:
+            settings=model_config.list_config(con)['settings']
+            self.assertIsNone(settings['default'])
+        inventory=model_library.inventory(server,self.pid)
+        self.assertTrue(all(m['ready'] for m in inventory['models'] if m['kind']=='image'))
+        self.assertNotIn('fixture-moark-key',json.dumps(inventory))
+        self.assertNotIn('key_ref',json.dumps(inventory))
+        with self.assertRaises(server.APIError):moark_images.save(server,dict(updated=None,api_key='stale'))
+        kept=moark_images.save(server,dict(updated=saved['updated'],api_key=''))
+        self.assertTrue(kept['has_api_key'])
+        with server.db() as con:
+            self.assertEqual(len(model_config.list_config(con)['providers']),1)
+        cleared=moark_images.save(server,dict(updated=kept['updated'],clear_api_key=True))
+        self.assertFalse(cleared['has_api_key'])
+
+    def test_moark_operation_routing_and_all_layer_results_recover(self):
+        calls=[];png=self.png
+        transparent=server.DATA/'transparent.png'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=blue@0.25:s=64x64,format=rgba','-frames:v','1','-threads','1',str(transparent)],check=True,capture_output=True)
+        layer_png=transparent.read_bytes()
+        class Fake(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body=self.rfile.read(int(self.headers['Content-Length']));calls.append((self.path,body,self.headers.get('Authorization')))
+                encoded=base64.b64encode(layer_png if self.path.endswith('/layers') else png).decode()
+                data={'images':[dict(image=encoded,width=64,height=64,content_type='image/png') for _ in range(3)],'count':3} if self.path.endswith('/layers') else {'data':[{'b64_json':encoded}]}
+                raw=json.dumps(data).encode();self.send_response(200);self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+            def log_message(self,*args):pass
+        http=ThreadingHTTPServer(('127.0.0.1',0),Fake);thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
+        try:
+            moark_images.save(server,dict(updated=None,api_key='fixture-key'))
+            with server.db() as con:
+                row=model_config.get_provider(con,moark_images.PROVIDER_ID);config=json.loads(row['config'])
+                config['base_url']=f'http://127.0.0.1:{http.server_port}/v1'
+                con.execute('UPDATE model_providers SET config=? WHERE id=?',(json.dumps(config),moark_images.PROVIDER_ID))
+            for spec,operation,endpoint in zip(moark_images.MODELS,['generate','edit','layers'],['generations','edits','layers']):
+                body=dict(request_id=operation,prompt='' if operation=='layers' else 'A blue sky',operation=operation,layers=3,
+                          image_id=self.file['id'],model=dict(provider_id=moark_images.PROVIDER_ID,model_alias=spec['name']),confirmed=True)
+                with self.assertRaisesRegex(ValueError,'不支持'):
+                    image_editor.enqueue(server,self.pid,dict(body,operation='inpaint',prompt='Edit sky'))
+                jid=image_editor.enqueue(server,self.pid,body)
+                with server.db() as con:job=dict(con.execute('SELECT * FROM jobs WHERE id=?',(jid,)).fetchone())
+                server.run_job(job);server.run_job(job)
+                self.assertEqual(calls[-1][0],'/v1/images/'+endpoint)
+                self.assertEqual(calls[-1][2],'Bearer fixture-key')
+                if operation=='generate':self.assertEqual(json.loads(calls[-1][1])['model'],'z-image-turbo')
+                if operation=='edit':self.assertIn(b'Qwen-Image-Edit',calls[-1][1]);self.assertIn(b'name="image"',calls[-1][1])
+                if operation=='layers':
+                    self.assertIn(b'name="layers"',calls[-1][1]);self.assertNotIn(b'name="prompt"',calls[-1][1])
+                    task=image_editor.document(server,self.pid)['tasks'][0]
+                    self.assertEqual(len(task['images']),3)
+                    self.assertEqual(len({f['id'] for f in task['images']}),3)
+                    self.assertEqual(task['image'],task['images'][0])
+                    with server.db() as con:path=image_editor.file_row(con,self.pid,task['images'][0]['id'])['path']
+                    alpha=subprocess.check_output(['ffmpeg','-v','error','-i',path,'-vf','alphaextract','-f','rawvideo','pipe:1'])
+                    self.assertTrue(0<alpha[0]<255,'Layer transparency must survive PNG normalization')
+            self.assertEqual(len(calls),3,'Recovery must reuse cached results without repeating remote calls')
+            self.assertEqual(len(image_editor.library(server,self.pid)['files']),6)
+            self.assertEqual(image_editor.document(server,self.pid)['document']['layers'],[])
+        finally:http.shutdown();http.server_close();thread.join()
+
+    def test_result_url_download_does_not_forward_api_key(self):
+        class Response:
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self,limit):return self.png
+        response=Response();response.png=self.png
+        with patch('studio.image_editor.socket.getaddrinfo',return_value=[(2,1,6,'',('8.8.8.8',443))]),patch('studio.image_editor.urllib.request.build_opener') as opener:
+            opener.return_value.open.return_value=response
+            self.assertEqual(image_editor.result_bytes('https://assets.moark.com/result.png'),self.png)
+            request=opener.return_value.open.call_args.args[0]
+            self.assertFalse(request.has_header('Authorization'))
+        with self.assertRaises(ValueError):image_editor.result_bytes('http://127.0.0.1/private')
+        with self.assertRaises(ValueError):image_editor.result_bytes('invalid!base64')
 
 if __name__=='__main__':unittest.main()

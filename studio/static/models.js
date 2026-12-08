@@ -18,7 +18,7 @@
   const icon = preset => `<svg class="provider-icon" aria-hidden="true"><use href="/provider-icons.svg#${data.presets.some(p=>p.id===preset)?preset:'custom'}"></use></svg>`;
   function orderedProviders() {
     const rank = id => {const index=data.presets.findIndex(p=>p.id===id);return index<0?data.presets.length:index;};
-    return [...data.providers].sort((a,b)=>rank(a.preset)-rank(b.preset)||a.name.localeCompare(b.name,window.StudioI18n.locale));
+    return data.providers.filter(p=>!p.models.length||p.models.some(m=>m.kind!=='image')).sort((a,b)=>rank(a.preset)-rank(b.preset)||a.name.localeCompare(b.name,window.StudioI18n.locale));
   }
   function mark() {changed=true;notify(window.StudioI18n.t("有未保存的修改"));report('');}
   function lock(value) {
@@ -42,7 +42,7 @@
     for(const role of data.roles)el('role-'+role.id).value=encodeChoice(data.settings.roles[role.id]);
   }
   function list() {
-    el('providerList').innerHTML=data.providers.length?orderedProviders().map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}">${icon(p.preset)}<span class="provider-item-text"><strong>${esc(p.name)}</strong><small>${window.StudioI18n.html("{0} · {1} 个模型 {2}", [p.enabled?window.StudioI18n.t("已启用"):window.StudioI18n.t("已停用"), p.models.length, p.has_api_key?window.StudioI18n.t("· 已存密钥"):''])}</small></span></button>`).join(''):`<p class="field-hint">${window.StudioI18n.html("还没有供应商。点击 + 开始配置。")}</p>`;
+    el('providerList').innerHTML=orderedProviders().length?orderedProviders().map(p=>`<button type="button" class="provider-item ${p.id===selected?'active':''}" data-provider="${p.id}">${icon(p.preset)}<span class="provider-item-text"><strong>${esc(p.name)}</strong><small>${window.StudioI18n.html("{0} · {1} 个模型 {2}", [p.enabled?window.StudioI18n.t("已启用"):window.StudioI18n.t("已停用"), p.models.filter(m=>m.kind!=='image').length, p.has_api_key?window.StudioI18n.t("· 已存密钥"):''])}</small></span></button>`).join(''):`<p class="field-hint">${window.StudioI18n.html("还没有供应商。点击 + 开始配置。")}</p>`;
   }
   function addRow(model={}) {
     const row=document.createElement('div');row.className='provider-model-row';row.dataset.modelKind=model.kind||'text';
@@ -56,17 +56,18 @@
     el('providerPreset').value=p?.preset||initial?.id||'custom';el('providerName').value=p?.name||window.StudioI18n.t(initial?.name||'');el('providerURL').value=initial?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
     el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?window.StudioI18n.t("已保存 · 留空保留"):window.StudioI18n.t("未配置");
     el('providerKey').placeholder=p?.has_api_key?window.StudioI18n.t("已保存，输入可替换"):window.StudioI18n.t("本地无鉴权服务可留空");
-    const models=p?.models??initial?.models??[];
+    el('providerUseForChat').checked=!data.settings.default||data.settings.default.provider_id===selected;
+    const models=(p?.models??initial?.models??[]).filter(m=>m.kind!=='image');
     el('providerModelRows').innerHTML='';for(const model of models)addRow(model);if(!models.length)addRow();
     el('discoveredModelNames').innerHTML='';
-    el('testModelSelect').innerHTML=p?.models.map(m=>`<option value="${esc(m.alias)}">${esc(m.alias)} / ${esc(m.model_name)}</option>`).join('')||`<option value="">${window.StudioI18n.html("请先保存一个模型")}</option>`;
+    el('testModelSelect').innerHTML=p?.models.filter(m=>m.kind!=='image').map(m=>`<option value="${esc(m.alias)}">${esc(m.alias)} / ${esc(m.model_name)}</option>`).join('')||`<option value="">${window.StudioI18n.html("请先保存一个模型")}</option>`;
     lock(false);
   }
   function canLeave(){return !changed||confirm(window.StudioI18n.t("供应商有未保存修改，确定放弃？"));}
   function payload() {
     return {name:el('providerName').value,base_url:el('providerURL').value,preset:el('providerPreset').value,enabled:el('providerEnabled').checked,
       api_key:el('providerKey').value.trim(),clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
-      models:[...el('providerModelRows').children].map(row=>({kind:row.dataset.modelKind||'text',alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
+      models:[...[...el('providerModelRows').children].map(row=>({kind:'text',alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name),...(current()?.models.filter(m=>m.kind==='image')||[])]};
   }
   async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
   async function open() {
@@ -101,6 +102,7 @@
   el('providerList').onclick=event=>{const item=event.target.closest('[data-provider]');if(item&&canLeave())show(item.dataset.provider);};
   const formEdited = event => {if(event.target.id !== 'testModelSelect')mark();};
   el('providerForm').addEventListener('input',formEdited);el('providerForm').addEventListener('change',formEdited);
+  el('providerEnabled').addEventListener('change',()=>{if(!el('providerEnabled').checked)el('providerUseForChat').checked=false;});
   el('providerPreset').onchange=()=>{
     const preset=data.presets.find(p=>p.id===el('providerPreset').value);if(!preset)return;
     el('providerName').value=preset.id==='custom'?'':window.StudioI18n.t(preset.name);el('providerURL').value=preset.base_url;
@@ -108,14 +110,21 @@
   };
   el('addModelRow').onclick=()=>{addRow();mark();};
   el('providerForm').onsubmit=event=>{event.preventDefault();run(async()=>{
-    const before=new Set(data.providers.map(p=>p.id));const body=payload();
+    const before=new Set(data.providers.map(p=>p.id));const body=payload(), useForChat=el('providerUseForChat').checked;
+    const main=body.models.find(m=>m.kind!=='image'&&data.settings.default?.provider_id===selected&&m.alias===data.settings.default.model_alias)||body.models.find(m=>m.kind!=='image'&&!m.is_reasoning)||body.models.find(m=>m.kind!=='image');
+    if(useForChat&&(!body.enabled||!main))throw Error(window.StudioI18n.t('主对话模型需要已启用的文本模型'));
     data=await request('/api/model-providers'+(selected?'/'+selected:''),body,selected?'PUT':'POST');
-    el('providerKey').value='';show(selected||data.providers.find(p=>!before.has(p.id)).id);renderBindings();
+    el('providerKey').value='';selected=selected||data.providers.find(p=>!before.has(p.id)).id;
+    // The provider is already persisted even if updating the main model fails.
+    show(selected);renderBindings();lock(true);
+    if(useForChat){
+      data=await request('/api/agent-models',{default:{provider_id:selected,model_alias:main.alias},roles:data.settings.roles},'PUT');renderBindings();
+    }
     const choice=data.settings.default, provider=data.providers.find(p=>p.id===choice?.provider_id);
     notify(provider?window.StudioI18n.t("已保存 · 对话正在使用 {0}",[provider.name+' / '+choice.model_alias]):window.StudioI18n.t("供应商已保存"));
     window.dispatchEvent(new Event('model-providers-changed'));
   });};
-  el('deleteProvider').onclick=()=>{if(!selected||!confirm(window.StudioI18n.t("删除此供应商？引用它的 Agent 模型绑定也会清除。")))return;run(async()=>{data=await request('/api/model-providers/'+selected,{},'DELETE');show(data.providers[0]?.id||null);renderBindings();notify(window.StudioI18n.t("供应商已删除"));});};
+  el('deleteProvider').onclick=()=>{if(!selected||!confirm(window.StudioI18n.t("删除此供应商？引用它的 Agent 模型绑定也会清除。")))return;run(async()=>{data=await request('/api/model-providers/'+selected,{},'DELETE');show(orderedProviders()[0]?.id||null);renderBindings();notify(window.StudioI18n.t("供应商已删除"));});};
   el('discoverModels').onclick=()=>run(async()=>{
     if(changed)throw Error(window.StudioI18n.t("请先保存供应商，再获取模型列表"));
     report(window.StudioI18n.t("正在读取模型列表…"));const result=await request(`/api/model-providers/${selected}/models`,{});
@@ -145,4 +154,26 @@
   el('modelsDialog').addEventListener('close',()=>{el('providerKey').value='';});
   el('modelsDialog').addEventListener('cancel',event=>{if(busy||!canLeave())event.preventDefault();});
   el('modelsDialog').querySelector('.close-dialog').onclick=()=>{if(!busy&&canLeave())el('modelsDialog').close();};
+  let imageConfig, imageBusy=false;
+  async function openImageAPI(){
+    try{
+      imageConfig=await request('/api/image-editor/moark');
+      el('imageApiKey').value='';el('imageApiClear').checked=false;el('imageApiMessage').textContent='';
+      el('imageApiKeyState').textContent=window.StudioI18n.t(imageConfig.has_api_key?'已保存 · 留空保留':'未配置');
+      el('imageApiDialog').showModal();
+    }catch(error){alert(error.message);}
+  }
+  el('openImageAPI').onclick=openImageAPI;el('headerImageModels').onclick=openImageAPI;
+  el('imageApiForm').onsubmit=async event=>{
+    event.preventDefault();if(imageBusy)return;imageBusy=true;
+    const button=el('imageApiForm').querySelector('[type=submit]');button.disabled=true;
+    try{
+      imageConfig=await request('/api/image-editor/moark',{updated:imageConfig.updated,api_key:el('imageApiKey').value.trim(),clear_api_key:el('imageApiClear').checked},'PUT');
+      el('imageApiDialog').close();window.dispatchEvent(new Event('model-providers-changed'));
+    }catch(error){el('imageApiMessage').textContent=error.message;}
+    finally{imageBusy=false;button.disabled=false;}
+  };
+  el('imageApiDialog').querySelector('.close-dialog').onclick=()=>{if(!imageBusy)el('imageApiDialog').close();};
+  el('imageApiDialog').addEventListener('cancel',event=>{if(imageBusy)event.preventDefault();});
+  el('imageApiDialog').addEventListener('close',()=>{el('imageApiKey').value='';});
 })();

@@ -1,4 +1,5 @@
 body.studio-home,body.image-open {height:100dvh;min-height:0;}
+@media(min-width:701px){.models-sidebar>.button{display:block;width:100%;margin-top:8px;text-align:left;}}
 .studio-home .workspace.dynamic-layout,.image-open .workspace.dynamic-layout {display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;}
 .studio-home .workspace>.rail,.image-open .workspace>.rail {display:flex;grid-column:1;grid-row:1;}
 .workspace.dynamic-layout>.project-hub:not([hidden]) {display:block;grid-column:2;grid-row:1;overflow:auto;min-width:0;min-height:0;background:#202022;}
@@ -65,20 +66,33 @@ body.studio-home,body.image-open {height:100dvh;min-height:0;}
 .image-canvas-status {display:flex;align-items:center;gap:16px;padding:0 10px;min-height:24px;background:#252528;border-top:1px solid #111;font-size:10px;color:#93939c;}
 #imageStatus {margin-left:auto;}
 .image-panels {display:flex;flex-direction:column;min-height:0;background:#2a2a2d;border-left:1px solid #151517;font-size:11px;}
-.image-panel-tabs {display:flex;gap:0;background:#232325;border-bottom:1px solid #151517;flex:none;}
-.image-panel-tabs button {padding:8px 13px;border-radius:0;border-right:1px solid #19191b;}
-.image-panel-tabs button[aria-pressed=true] {background:#2a2a2d;color:#f0f0f3;}
-.image-properties,.image-ai-panel {padding:13px;max-height:55%;min-height:180px;overflow:auto;flex:0 1 auto;}
-.image-properties label,.image-ai-panel label {display:flex;flex-direction:column;gap:6px;color:#a5a5b0;}
+.image-properties-heading {padding:9px 13px;background:#232325;border-bottom:1px solid #151517;flex:none;}
+.image-properties {padding:13px;max-height:55%;min-height:100px;overflow:auto;flex:0 1 auto;}
+.image-properties label {display:flex;flex-direction:column;gap:6px;color:#a5a5b0;}
 .image-property-grid {display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;}
 .image-layer-transform {display:flex;gap:6px;margin:12px 0;}
 .image-adjustments {display:grid;gap:8px;padding:0 0 12px;}
 .image-adjustments label {display:grid;grid-template-columns:55px 1fr;align-items:center;}
 .image-adjustments input {width:100%;padding:0;accent-color:#a0a0aa;}
 #imageTextProperties textarea {width:100%;resize:vertical;margin-bottom:8px;}
-.image-ai-panel {display:flex;flex-direction:column;gap:12px;max-height:65%;}
-.image-ai-panel .studio-select {width:100%;}
-.image-ai-panel textarea {width:100%;resize:vertical;line-height:1.7;}
+.chat-image-task {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;padding:12px;background:#26292f;border:1px solid #414650;border-radius:7px;font-size:11px;}
+body:not(.image-open) .chat-image-task {display:none;}
+.chat-image-task>label {display:flex;flex-direction:column;gap:6px;min-width:0;color:#aeb3bf;}
+.chat-image-task>.chat-image-heading,.chat-image-task>p,.chat-image-task>form,.chat-image-task>div,.chat-image-task>#imageAIConfigure {grid-column:1/-1;}
+.chat-image-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.chat-image-heading strong {font-size:12px;font-weight:500;}
+.chat-image-heading .icon-button {width:22px;height:22px;padding:0;}
+.chat-image-task .studio-select,.chat-image-task input {width:100%;min-width:0;}
+.chat-image-task button {font-size:11px;padding:6px 9px;border-radius:4px;}
+.chat-image-task>label:has(#imageAIModel) {grid-column:1/-1;}
+.chat-image-task button:not(.icon-button) {background:#30343b;border:1px solid #4b515d;color:#d8dce4;}
+.chat-image-task #imageAIConfigure {background:transparent;border:0;padding:0;color:#aeb3bf;justify-self:start;}
+.chat-image-task input {background:#202329;border:1px solid #454b56;border-radius:4px;color:inherit;padding:6px;}
+.chat-image-task form label {display:flex;flex-direction:column;gap:5px;}
+.chat-image-prompt {white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.6;color:#d1d5dd;max-height:140px;overflow:auto;}
+.chat-image-prompt:empty {display:none;}
+.image-open #chatImageTask {padding:4px 5px;font-size:10px;white-space:nowrap;}
+.image-open .chat-send-row>.studio-select {flex-basis:90px;}
 .image-ai-note {margin:0;color:#92929e;font-size:10px;line-height:1.7;}
 .image-ai-note button {text-decoration:underline;}
 #imageAIReview,#imageAIConfirm,#imageAIAddResult {background:#43434c;border-color:#5c5c69;color:#ededf1;}
@@ -184,14 +198,17 @@ header.topbar {position:sticky;top:0;z-index:40;height:40px;min-height:40px;flex
 #imageLibraryStatus:empty {display:none;}
 .image-material-list {flex:1;overflow:auto;min-height:0;padding:0 5px 8px;}
 .image-library-empty {margin:14px 5px;color:#93939c;font-size:11px;}
-.image-material {display:flex;align-items:center;gap:2px;min-width:0;padding:3px;border-radius:3px;}
+.image-material {position:relative;display:flex;align-items:center;gap:2px;min-width:0;padding:3px;border-radius:3px;}
 .image-material:hover {background:#ffffff08;}
 .image-material-source {display:flex;align-items:center;gap:8px;min-width:0;flex:1;text-align:left;padding:3px!important;}
 .image-material-source>img {width:42px;height:36px;object-fit:contain;background:#1e1e20;flex:none;}
 .image-material-source>span {display:flex;flex-direction:column;gap:5px;min-width:0;}
 .image-material-source strong {font-size:11px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.image-material-source small {font-size:9px;color:#8e8e98;}
+.image-material-source small {font-size:9px;color:#8e8e98;white-space:nowrap;}
 .image-material-remove {width:18px;flex:none;padding:0!important;color:#96969e!important;}
+.image-reference-handle {flex:none;width:20px;padding:2px!important;cursor:grab;touch-action:none;}
+.image-reference-handle:active {cursor:grabbing;}
+.image-material>.image-reference-handle {position:absolute;left:33px;bottom:4px;width:18px;min-height:18px;background:#30343bed;border:1px solid #565d69;}
 .image-material-drop {box-shadow:inset 0 0 0 1px #aaaab2;}
 @media(max-width:1250px){.image-editing-area{grid-template-columns:170px 34px minmax(0,1fr) 220px;}}
 @media(max-width:1000px){.image-editing-area{grid-template-columns:150px 32px minmax(160px,1fr) 200px;overflow:auto;}}

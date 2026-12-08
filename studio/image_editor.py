@@ -1,10 +1,14 @@
 """Versioned image documents and single-submission compatible Images API jobs."""
 import base64
+import binascii
+import hashlib
+import ipaddress
 import json
 import math
 from pathlib import Path
 import re
 import secrets
+import socket
 import subprocess
 import tempfile
 import time
@@ -12,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import model_config
+from . import model_config, moark_images
 
 MAX_BYTES = 25 * 1024**2
 
@@ -26,6 +30,7 @@ def initialize(con):
     CREATE TABLE IF NOT EXISTS image_documents(project_id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, document TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS image_files(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,path TEXT NOT NULL,width INTEGER,height INTEGER,name TEXT,created REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS image_ai_requests(job_id TEXT PRIMARY KEY,project_id TEXT NOT NULL,request_id TEXT NOT NULL,key_ref TEXT,UNIQUE(project_id,request_id));
+    CREATE TABLE IF NOT EXISTS image_ai_outputs(job_id TEXT NOT NULL,file_id TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(job_id,position));
     ''')
     if migrate_library:
         # Adopt existing layer sources and completed results, excluding old masks/snapshots.
@@ -65,6 +70,12 @@ def file_row(con, project_id, identity):
 
 def public_file(row):
     return {key:row[key] for key in ('id','width','height','name')}
+
+
+def task_images(con, pid, task):
+    rows=con.execute('SELECT file_id FROM image_ai_outputs WHERE job_id=? ORDER BY position',(task['id'],)).fetchall()
+    ids=[row['file_id'] for row in rows] or ([task['media_id']] if task['media_id'] else [])
+    return [public_file(file_row(con,pid,identity)) for identity in ids]
 
 
 def validate(con, pid, raw):
@@ -134,7 +145,9 @@ def document(app, pid):
         result['tasks'] = []
         for task in con.execute("SELECT id,status,error,media_id FROM jobs WHERE project_id=? AND kind='image_edit' ORDER BY created DESC LIMIT 20",(pid,)):
             item=dict(task)
-            if task['media_id']:item['image']=public_file(file_row(con,pid,task['media_id']))
+            if task['media_id']:
+                item['images']=task_images(con,pid,task)
+                item['image']=item['images'][0]
             result['tasks'].append(item)
         return result
 
@@ -218,7 +231,7 @@ def remove_material(app,pid,identity):
 def models(app):
     with app.db() as con:
         config=model_config.list_config(con)
-    return dict(models=[dict(provider_id=p['id'],model_alias=m['alias'],name=p['name']+' / '+m['alias'],model=m['model_name']) for p in config['providers'] if p['enabled'] for m in p['models'] if m.get('kind')=='image'])
+    return dict(models=[dict(provider_id=p['id'],model_alias=m['alias'],name=p['name']+' / '+m['alias'],model=m['model_name'],operations=moark_images.operations(m['model_name'])) for p in config['providers'] if p['enabled'] for m in p['models'] if m.get('kind')=='image'])
 
 
 def save_provider(app,body):
@@ -245,19 +258,28 @@ def enqueue(app,pid,body):
         if body.get('confirmed') is not True:raise ValueError('请确认图像生成请求')
         prompt=body.get('prompt')
         operation=body.get('operation')
-        if not isinstance(prompt,str) or not 1 <= len(prompt.strip()) <= 8000 or operation not in ('edit','inpaint','generate'):
+        if not isinstance(prompt,str) or len(prompt.strip()) > 8000 or (operation!='layers' and not prompt.strip()) or operation not in ('edit','inpaint','generate','layers'):
             raise ValueError('请填写提示词并选择有效操作')
         choice=model_config.valid_selection(con,body.get('model'),kind='image')
         if not choice:raise ValueError('请选择支持 Images API 的模型')
         provider=model_config.get_provider(con,choice['provider_id'])
         config=json.loads(provider['config'])
         model=next(m for m in config['models'] if m['alias']==choice['model_alias'])
+        if operation not in moark_images.operations(model['model_name']):
+            raise ValueError('此模型不支持所选图像操作')
+        if moark_images.specification(model['model_name']) and len(prompt.strip())>2000:
+            raise ValueError('Moark 图像提示词最多 2000 字')
+        layer_count=body.get('layers',3)
+        if operation=='layers' and (type(layer_count) is not int or not 2 <= layer_count <= 8):
+            raise ValueError('分层数量应为 2～8')
+        if choice['provider_id']==moark_images.PROVIDER_ID and not provider['key_ref']:
+            raise ValueError('请先配置 Moark 图像 API 密钥')
         source=file_row(con,pid,body.get('image_id')) if operation!='generate' else None
         mask=file_row(con,pid,body.get('mask_id')) if operation=='inpaint' else None
         if mask and (mask['width'],mask['height'])!=(source['width'],source['height']):
             raise ValueError('蒙版与图片尺寸必须一致')
         jid=app.uid();folder=app.DATA/'image-files';folder.mkdir(exist_ok=True)
-        snapshot=dict(prompt=prompt.strip(),operation=operation,provider=provider,model_name=model['model_name'],image=source,mask=mask,
+        snapshot=dict(prompt=prompt.strip(),operation=operation,provider=provider,model_name=model['model_name'],image=source,mask=mask,layers=layer_count,
                       model_selection=dict(name=config['name']+' / '+model['alias'],source='api',kind='image'))
         con.execute('INSERT INTO image_ai_requests VALUES(?,?,?,?)',(jid,pid,request_id,provider['key_ref']))
         con.execute('INSERT INTO jobs(id,project_id,kind,status,snapshot,path,created) VALUES(?,?,?,\'queued\',?,?,?)',(jid,pid,'image_edit',json.dumps(snapshot),str(folder/(jid+'.png')),time.time()))
@@ -265,16 +287,44 @@ def enqueue(app,pid,body):
     return jid
 
 
+def result_bytes(value):
+    if not isinstance(value,str):raise ValueError('图像结果无效')
+    if value.startswith(('https://','http://')):
+        url=urllib.parse.urlsplit(value)
+        if url.scheme!='https' or not url.hostname or url.username or url.password:
+            raise ValueError('图像下载地址无效')
+        # Result URLs never receive the provider's Authorization header.
+        addresses=socket.getaddrinfo(url.hostname,url.port or 443,type=socket.SOCK_STREAM)
+        if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
+            raise ValueError('图像下载地址无效')
+        with urllib.request.build_opener(model_config.NoRedirect()).open(
+                urllib.request.Request(value,headers={'Accept':'image/*'}),timeout=90) as response:
+            data=response.read(MAX_BYTES+1)
+    else:
+        if value.startswith('data:image/'):
+            header,value=value.split(',',1)
+            if not header.endswith(';base64'):raise ValueError('图像结果无效')
+        try:data=base64.b64decode(value,validate=True)
+        except (binascii.Error,ValueError):raise ValueError('图像结果编码无效') from None
+    if not data or len(data)>MAX_BYTES:raise ValueError('生成图片大小应在 25 MB 以内')
+    return data
+
+
 def run_job(app,job):
     snapshot=json.loads(job['snapshot']);target=Path(job['path'])
-    if job['started'] and not target.is_file():
+    manifest=target.with_suffix('.results.json')
+    layered=snapshot['operation']=='layers'
+    cached=manifest.is_file() if layered else target.is_file()
+    if job['started'] and not cached:
         raise ValueError('图像请求已发送，结果尚未确认；请先核查供应商记录，不要重复生成')
-    if not target.is_file():
+    if not cached:
         with app.db() as con:
             con.execute("UPDATE jobs SET status='running',started=? WHERE id=? AND status!='cancelled'",(time.time(),job['id']))
             if con.execute('SELECT status FROM jobs WHERE id=?',(job['id'],)).fetchone()['status']=='cancelled':return
         provider=snapshot['provider'];config=json.loads(provider['config'])
         headers={'Accept':'application/json'}
+        if config['base_url'].rstrip('/')==moark_images.API_BASE:
+            headers['X-Failover-Enabled']='true'
         key=model_config.read_key(app.DATA,provider)
         if key:headers['Authorization']='Bearer '+key
         fields=dict(model=snapshot['model_name'],prompt=snapshot['prompt'],n=1)
@@ -282,10 +332,12 @@ def run_job(app,job):
             fields.update(size='auto',output_format='png')
         else:
             fields.update(size='1024x1024',response_format='b64_json')
+        if layered:
+            fields=dict(model=snapshot['model_name'],layers=snapshot['layers'])
         if snapshot['operation']=='generate':
             endpoint='/images/generations';payload=json.dumps(fields).encode();headers['Content-Type']='application/json'
         else:
-            endpoint='/images/edits';boundary='Omni'+secrets.token_hex(16);parts=[]
+            endpoint='/images/layers' if layered else '/images/edits';boundary='Omni'+secrets.token_hex(16);parts=[]
             for name,value in fields.items():
                 parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
             for field,entry in [('image',snapshot['image']),('mask',snapshot['mask'])]:
@@ -293,40 +345,62 @@ def run_job(app,job):
                     parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{field}.png"\r\nContent-Type: image/png\r\n\r\n'.encode()+Path(entry['path']).read_bytes()+b'\r\n')
             parts.append(f'--{boundary}--\r\n'.encode());payload=b''.join(parts);headers['Content-Type']='multipart/form-data; boundary='+boundary
         request=urllib.request.Request(config['base_url'].rstrip('/')+endpoint,data=payload,headers=headers)
-        (app.DATA/'jobs'/(job['id']+'.log')).write_text('Images API: '+config['name']+' / '+snapshot['model_name']+'\n'+snapshot['operation']+' · 1 image\n',encoding='utf-8')
+        (app.DATA/'jobs'/(job['id']+'.log')).write_text('Images API: '+config['name']+' / '+snapshot['model_name']+'\n'+snapshot['operation']+'\n',encoding='utf-8')
         handlers=[model_config.NoRedirect()]
         if urllib.parse.urlsplit(config['base_url']).hostname in ('localhost','127.0.0.1','::1'):handlers.append(urllib.request.ProxyHandler({}))
         try:
             with urllib.request.build_opener(*handlers).open(request,timeout=180) as response:
-                raw=response.read(40*1024**2+1)
-            if len(raw)>40*1024**2:raise ValueError('图像接口响应过大')
+                raw=response.read(160*1024**2+1)
+            if len(raw)>160*1024**2:raise ValueError('图像接口响应过大')
             result=json.loads(raw)
-            encoded=result['data'][0]['b64_json']
-            if not isinstance(encoded,str):raise ValueError('图像结果无效')
-            image=base64.b64decode(encoded,validate=True)
-            if len(image)>MAX_BYTES:raise ValueError('生成图片超过 25 MB')
+            entries=result['images'] if layered else result['data'][:1]
+            if not isinstance(entries,list) or not 1<=len(entries)<=16:raise ValueError('图像结果数量无效')
             with tempfile.TemporaryDirectory() as temp:
-                source=Path(temp)/'result';source.write_bytes(image)
-                canonical(source,target)
+                outputs=[]
+                for index,entry in enumerate(entries):
+                    image=result_bytes(entry['image'] if layered else entry.get('b64_json') or entry['url'])
+                    source=Path(temp)/'result';source.write_bytes(image)
+                    identity=job['id'] if index==0 else hashlib.sha256(f'{job["id"]}:{index}'.encode()).hexdigest()[:32]
+                    path=target.parent/(identity+'.png')
+                    normalized=Path(temp)/(identity+'.png')
+                    width,height=canonical(source,normalized)
+                    if normalized.stat().st_size>MAX_BYTES:raise ValueError('生成图片转换为 PNG 后超过 25 MB')
+                    # Copy through a sibling and atomically replace on the same volume.
+                    staged=path.with_suffix('.tmp');staged.write_bytes(normalized.read_bytes());staged.replace(path)
+                    outputs.append(dict(id=identity,path=str(path),width=width,height=height))
+                staged=manifest.with_suffix('.tmp');staged.write_text(json.dumps(outputs),encoding='utf-8');staged.replace(manifest)
         except urllib.error.HTTPError as error:
             code=error.code;error.close()
             messages={401:'图像接口鉴权失败，请检查密钥',403:'图像接口无访问权限',404:'供应商未提供此 Images API，请选择支持图像编辑的模型',429:'图像接口额度不足或请求过于频繁'}
             raise ValueError(messages.get(code,f'图像接口返回 HTTP {code}，请核查供应商记录')) from None
         except (KeyError,IndexError,TypeError,UnicodeError,json.JSONDecodeError):
-            raise ValueError('图像接口未返回 b64_json 图片，请确认其兼容 Images API') from None
+            raise ValueError('图像接口未返回有效图片，请检查所选模型和操作') from None
         except (TimeoutError,urllib.error.URLError):
             raise ValueError('图像接口连接中断或超时，请核查供应商记录后再决定是否重试') from None
-    width,height=canonical(target,target.with_suffix('.normalized.png'))
-    target.with_suffix('.normalized.png').replace(target)
-    if target.stat().st_size>MAX_BYTES:raise ValueError('生成图片转换为 PNG 后超过 25 MB')
+    if manifest.is_file():
+        outputs=json.loads(manifest.read_text(encoding='utf-8'))
+    else:
+        # Backwards compatibility for completed jobs created before multi-image results.
+        width,height=canonical(target,target.with_suffix('.normalized.png'))
+        target.with_suffix('.normalized.png').replace(target)
+        outputs=[dict(id=job['id'],path=str(target),width=width,height=height)]
     with app.db() as con:
         if con.execute('SELECT status FROM jobs WHERE id=?',(job['id'],)).fetchone()['status']=='cancelled':return
-    register(app,job['project_id'],target,width,height,'AI 图像',job['id'])
+    for index,output in enumerate(outputs):
+        register(app,job['project_id'],Path(output['path']),output['width'],output['height'],
+                 f'AI 图层 {index+1}' if layered else 'AI 图像',output['id'])
     with app.db() as con:
+        for index,output in enumerate(outputs):
+            con.execute('INSERT OR IGNORE INTO image_ai_outputs VALUES(?,?,?)',(job['id'],output['id'],index))
         con.execute("UPDATE jobs SET status='complete',finished=?,media_id=? WHERE id=? AND status!='cancelled'",(time.time(),job['id'],job['id']))
 
 
 def dispatch(handler,app,method,path,body=None):
+    if path=='/api/image-editor/moark' and method=='GET':
+        with app.db() as con:handler.json_response(moark_images.public(con))
+        return True
+    if path=='/api/image-editor/moark' and method=='PUT' and body is not None:
+        handler.json_response(moark_images.save(app,body));return True
     if path=='/api/image-editor/models' and method=='GET':
         handler.json_response(models(app));return True
     if path=='/api/image-editor/providers' and method=='POST' and body is not None:
@@ -347,7 +421,9 @@ def dispatch(handler,app,method,path,body=None):
             row=con.execute("SELECT id,status,error,media_id FROM jobs WHERE id=? AND project_id=? AND kind='image_edit'",(identity,pid)).fetchone()
             if not row:raise ValueError('图像任务不存在')
             result=dict(row)
-            if row['media_id']:result['image']=public_file(file_row(con,pid,row['media_id']))
+            if row['media_id']:
+                result['images']=task_images(con,pid,row)
+                result['image']=result['images'][0]
         handler.json_response(result);return True
     if method=='GET' and route is None:handler.json_response(document(app,pid));return True
     if body is None:return False

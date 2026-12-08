@@ -3,6 +3,7 @@ import json
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from studio import image_editor, server
 from studio.harness.kernel import boot
@@ -61,6 +62,40 @@ class ImageChatTest(unittest.TestCase):
     def test_generation_only_prepares_review_and_never_queues(self):
         result=self.call('prepare_image_edit',dict(prompt='Change sky',operation='inpaint'),'run')
         self.assertEqual(result['status'],'requires_image_review')
+        with server.db() as con:self.assertEqual(con.execute('SELECT count(*) FROM jobs WHERE project_id=?',(self.pid,)).fetchone()[0],0)
+
+    def test_image_targets_resolve_in_project_and_are_checked_before_review(self):
+        self.add_text()
+        layer=self.call('get_image_document',{})['layers'][0]['id']
+        material=image_editor.register(server,self.pid,server.DATA/'fixture.png',640,480,'Material')
+        view=self.call('get_image_document',{})
+        registry=server.HARNESS.service('references')
+        refs=registry.resolve(view,[dict(kind='image_material',id=material['id']),dict(kind='image_canvas',id=self.pid)])
+        self.assertEqual(refs[0]['snapshot'],dict(id=material['id'],name='Material',width=640,height=480))
+        self.assertNotIn('path',json.dumps(refs))
+        for kind,identity in [('image_layer',layer),('image_material',material['id']),('canvas',None)]:
+            args=dict(prompt='',operation='layers',source_kind=kind)
+            if identity:args['source_id']=identity
+            result=self.call('prepare_image_edit',args)
+            self.assertEqual(result['image_edit_request']['source_kind'],kind)
+        for kind in ('image_layer','image_material'):
+            with self.assertRaisesRegex(ValueError,'不属于当前项目'):
+                self.call('prepare_image_edit',dict(prompt='Style',operation='edit',source_kind=kind,source_id='foreign'))
+            with self.assertRaises(ValueError):registry.resolve(view,[dict(kind=kind,id='foreign')])
+        harness=server.HARNESS
+        owner,models=harness.services['models']
+        class FakeModels:
+            def resolve(self,con,role):return {},{},'fake'
+        harness.services['models']=(owner,FakeModels())
+        try:
+            with patch.object(loop.threading,'Thread'):
+                run_id=loop.submit(server,self.pid,dict(message='Edit the material',revision=0,image_revision=1,
+                    selected_layer=layer,references=[dict(kind='image_material',id=material['id'])]))
+            current,_=harness.service('sessions').load(self.pid,run_id)
+            self.assertEqual([(r['kind'],r['id']) for r in json.loads(current['references_json'])],[('image_material',material['id'])])
+        finally:harness.services['models']=(owner,models)
+        image_editor.remove_material(server,self.pid,material['id'])
+        with self.assertRaises(ValueError):registry.resolve(self.call('get_image_document',{}),[dict(kind='image_material',id=material['id'])])
         with server.db() as con:self.assertEqual(con.execute('SELECT count(*) FROM jobs WHERE project_id=?',(self.pid,)).fetchone()[0],0)
 
     def test_loop_receives_image_context_and_filtered_tools_and_streams_edits(self):

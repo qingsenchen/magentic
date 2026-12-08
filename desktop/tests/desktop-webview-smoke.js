@@ -56,6 +56,13 @@
     video.muted = true;
     video.src = `/media/${id}`;
     document.body.append(video);
+    // The workspace mounts ArtPlayer on newly inserted video nodes. Wait for
+    // its initial source assignment before starting playback in the WebView.
+    for (let attempt = 0; attempt < 300 && video.readyState < 2 && !video.error; attempt++) {
+      await sleep(50);
+    }
+    if (video.error) throw Error(`Media decoder: ${video.error.message}`);
+    if (video.readyState < 2) throw Error('Native media load timeout');
     await Promise.race([
       new Promise((resolve, reject) => {
         video.addEventListener('timeupdate', () => { if (video.currentTime > .1) resolve(); });

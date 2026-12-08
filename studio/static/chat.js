@@ -74,6 +74,9 @@
       reportChatError(message);
     },
   });
+  const imageTask = element("imageChatTask");
+  window.StudioChat = {open: () => toggle(true), references: () => references.payload()};
+  element("chatImageTask").onclick = () => window.StudioImageEditor?.openTask();
 
   async function request(path, body, method = "POST") {
     const options =
@@ -92,8 +95,9 @@
 
   function availableChatModel() {
     for (const provider of config?.providers || []) {
-      if (!provider.enabled || !provider.models.length) continue;
-      const model = provider.models.find(item => !item.is_reasoning) || provider.models[0];
+      const models=provider.models.filter(item=>item.kind!=="image");
+      if (!provider.enabled || !models.length) continue;
+      const model = models.find(item => !item.is_reasoning) || models[0];
       return {provider, model};
     }
     return null;
@@ -117,7 +121,7 @@
       (item) => item.id === choice?.provider_id && item.enabled,
     );
     const model = provider?.models.find(
-      (item) => item.alias === choice?.model_alias,
+      (item) => item.alias === choice?.model_alias && item.kind!=="image",
     );
     element("chatModelInfo").textContent = model
       ? `${provider.name} / ${model.alias}`
@@ -157,6 +161,9 @@
     const waiting = ok && result?.status === "awaiting_confirmation";
     if (waiting && result.approval_id) {
       return `<div class="chat-approval-slot" data-approval-slot="${escape(result.approval_id)}"></div>`;
+    }
+    if (ok && result?.image_edit_request) {
+      return `<button type="button" class="button small" data-image-request="${escape(JSON.stringify(result.image_edit_request))}">${window.StudioI18n.html("查看图像任务")}</button>`;
     }
     return `<details class="chat-tool ${ok ? "success" : "failure"}">
       <summary><span>${ok ? "✓" : "!"} ${escape(toolNames[name] || name)}</span>
@@ -222,9 +229,11 @@
       signature = key;
       const scrollTop = messages.scrollTop;
       const focused = messages.contains(document.activeElement) ? document.activeElement : null;
+      imageTask.remove();
       messages.innerHTML = data.runs.length
         ? data.runs.map(turnMarkup).join("")
         : welcomeMarkup();
+      messages.append(imageTask);
       window.StudioProduction.reconcile(data.runs.some(run => run.status === "running"));
       if (focused?.isConnected) focused.focus({preventScroll:true});
       if (!data.runs.length) messages.scrollTop = 0;
@@ -242,7 +251,7 @@
         const requestKey = `${run.id}:${event.seq}`;
         if(event.kind === "tool_result" && result.ok && result.result?.image_edit_request && !seenWorkspaceRequests.has(requestKey)) {
           seenWorkspaceRequests.add(requestKey);
-          if(!initial)window.StudioImageEditor?.review(projectId,result.result.image_edit_request);
+          if(!initial)window.StudioImageEditor?.review(projectId,result.result.image_edit_request,run.references);
         }
         if (event.kind === "tool_result" && result.ok && result.result?.workspace_request && !seenWorkspaceRequests.has(requestKey)) {
           seenWorkspaceRequests.add(requestKey);
@@ -395,6 +404,12 @@
   window.addEventListener("local-models-changed", loadConfig);
   window.addEventListener("model-providers-changed", loadConfig);
   element("chatMessages").onclick = async (event) => {
+    const imageRequest=event.target.closest("[data-image-request]");
+    if(imageRequest){
+      const run=lastData?.runs.find(run=>run.events.some(e=>e.content?.result?.image_edit_request&&JSON.stringify(e.content.result.image_edit_request)===imageRequest.dataset.imageRequest));
+      window.StudioImageEditor?.review(projectId,JSON.parse(imageRequest.dataset.imageRequest),run?.references);
+      return;
+    }
     const use = event.target.closest("[data-use-provider]");
     if (use) {
       use.disabled = true;
@@ -460,6 +475,8 @@
   });
   window.addEventListener("workspace-state", (event) => {
     const context = event.detail;
+    element("chatImageTask").hidden=context.projectType!=="image";
+    if(context.projectType!=="image")imageTask.hidden=true;
     const choice=element("chatContextChoice").querySelector('[value="scene"]');
     choice.dataset.i18n=context.projectType==="image"?"当前图层":"当前分镜";
     choice.textContent=window.StudioI18n.t(choice.dataset.i18n);

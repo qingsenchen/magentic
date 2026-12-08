@@ -50,7 +50,7 @@ def submit(app, identity, body):
             if selected_layer is not None:
                 if selected_layer not in {l['id'] for l in ref_project['layers']}:
                     raise ValueError('所选图层不存在')
-                if isinstance(ref_values,list) and not any(r.get('kind')=='image_layer' and r.get('id')==selected_layer for r in ref_values if isinstance(r,dict)) and len(ref_values)<references.MAX_REFERENCES:
+                if isinstance(ref_values,list) and not ref_values:
                     ref_values=ref_values+[dict(kind='image_layer',id=selected_layer)]
         attached = harness.service('references').resolve(ref_project, ref_values)
         if sessions.active(con, identity):

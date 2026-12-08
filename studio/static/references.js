@@ -64,6 +64,7 @@ window.StudioReferences = (() => {
     let locked = false;
     let dragDepth = 0;
     let openTimer = null;
+    let pointerReference = null, suppressReferenceClick = 0;
     const listeners = [];
     const current = () => drafts.get(projectId) || [];
 
@@ -80,7 +81,7 @@ window.StudioReferences = (() => {
         .join("");
       hint.textContent = references.length
         ? window.StudioI18n.t("已引用 {0}/{1} 个元素 · 描述你希望如何修改", [references.length, MAX_REFERENCES])
-        : window.StudioI18n.t(getWorkspace().project?.project_type === "image" ? "拖入图层" : "拖入分镜、原声或对白，指定 AI 操作对象");
+        : window.StudioI18n.t(getWorkspace().project?.project_type === "image" ? "拖入图层、素材或画布" : "拖入分镜、原声或对白，指定 AI 操作对象");
     }
 
     listen(window, "language-change", render);
@@ -119,6 +120,7 @@ window.StudioReferences = (() => {
         throw Error(window.StudioI18n.t("每条消息最多引用 {0} 个元素", [MAX_REFERENCES]));
       drafts.set(projectId, [...references, reference]);
       render();
+      window.dispatchEvent(new CustomEvent("chat-references-changed",{detail:{projectId,references:current()}}));
       openChat();
       input.focus();
     }
@@ -129,6 +131,38 @@ window.StudioReferences = (() => {
       clearTimeout(openTimer);
       panel.classList.remove("reference-drop-over", "reference-drag-active");
     }
+
+    // Reference handles use pointer capture so WebViews do not depend on the
+    // operating system's HTML drag transport. Row dragging still reorders layers.
+    listen(document,"pointerdown",event=>{
+      const node=event.target.closest("[data-reference-action]");
+      if(!node||event.button!==0||locked)return;
+      const reference=locate(node);if(!reference)return;
+      event.preventDefault();
+      pointerReference={node,reference,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+      node.setPointerCapture(event.pointerId);
+    });
+    listen(document,"pointermove",event=>{
+      const drag=pointerReference;if(!drag||event.pointerId!==drag.id)return;
+      if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<6)return;
+      drag.moved=true;setDragging(true);panel.classList.add("reference-drag-active");
+      const target=document.elementFromPoint(event.clientX,event.clientY);
+      if(toggleButton.contains(target)&&panel.hidden)openChat();
+      panel.classList.toggle("reference-drop-over",panel.contains(target));
+    });
+    function finishPointer(event,cancelled=false){
+      const drag=pointerReference;if(!drag||event.pointerId!==drag.id)return;
+      pointerReference=null;suppressReferenceClick=Date.now()+400;
+      const target=document.elementFromPoint(event.clientX,event.clientY);
+      clearDrag();
+      if(drag.node.hasPointerCapture(drag.id))drag.node.releasePointerCapture(drag.id);
+      if(!cancelled&&(!drag.moved||panel.contains(target)||toggleButton.contains(target))){
+        try{add(drag.reference);}catch(error){reportError(error.message);}
+      }
+    }
+    listen(document,"pointerup",event=>finishPointer(event));
+    listen(document,"pointercancel",event=>finishPointer(event,true));
+    listen(document,"lostpointercapture",event=>finishPointer(event,true));
 
     const accepts = (event) =>
       Array.from(event.dataTransfer?.types || []).includes(MIME_TYPE);
@@ -203,10 +237,12 @@ window.StudioReferences = (() => {
         ),
       );
       render();
+      window.dispatchEvent(new CustomEvent("chat-references-changed",{detail:{projectId,references:current()}}));
     });
     listen(document, "click", (event) => {
       const source = event.target.closest("[data-reference-action]");
       if (!source) return;
+      if(Date.now()<suppressReferenceClick)return;
       try {
         add(locate(source));
       } catch (error) {

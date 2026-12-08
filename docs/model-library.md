@@ -1,8 +1,10 @@
 # 模型管理 / Model library
 
-从左侧「模型」打开独立工作区的统一目录，也可以从片段设置的「视频模型」旁进入。我的模型、发现模型、运行中、下载分别管理登记、来源、运行进程与文件传输。第一版支持本地清单中的模型，以及 MiniMax H3 的 Moark API；文本、图片与语音可以查看，视频可在此选择并导入。
+从左侧「模型」打开独立工作区的统一目录，也可以从片段设置的「视频模型」旁进入。我的模型、发现模型、运行中、下载分别管理登记、来源、运行进程与文件传输。支持本地清单中的模型、MiniMax H3 的 Moark API，以及 Moark 的 z-image-turbo、qwen-image-edit、qwen-image-layered 图像卡片。图像项目默认显示图片模型，其他项目默认显示全部模型。
 
-Open the **Models** workspace from the side rail or the video-model control in the inspector. My models, Discover, Running, and Downloads separate registrations, supported sources, processes, and transfers. The first version manages operator-registered local models and Moark's MiniMax H3 API. Text, image, and speech models are visible; project routing and weight import apply to video.
+Open the **Models** workspace from the side rail or the video-model control in the inspector. My models, Discover, Running, and Downloads separate registrations, supported sources, processes, and transfers. The catalog includes local registrations, Moark's MiniMax H3 API, and three Moark image models: z-image-turbo, qwen-image-edit, and qwen-image-layered. Image projects initially show image models; other projects show all models.
+
+三张图像卡片共用独立的 Moark Images API Key，点击任一卡片的「配置」即可保存；保存不会调用收费生成接口，也不会改变文本 Agent 或 H3 的配置。在图像项目中点击「使用」可将模型带入图片编辑器。z-image-turbo 支持文生图，Qwen-Image-Edit 支持整图编辑，qwen-image-layered 支持图像分层（请求 2～8 层，实际数量由模型决定）。分层结果全部保存到素材库，点击「添加全部图层」后加入画布，原有图层保留。详见 [Moark 图像 API](moark-images.md)。
 
 ## 使用模型 / Selection
 

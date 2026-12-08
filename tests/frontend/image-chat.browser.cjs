@@ -1,10 +1,10 @@
 /** Image chat, canvas sync, isolated layouts and review cards. Loopback AI only. */
 const {chromium}=require(process.env.MAGENTIC_PLAYWRIGHT||'playwright');
 const {spawn}=require('node:child_process');
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- const root=path.resolve(__dirname,'../..'),dir=fs.mkdtempSync('/tmp/omni-image-chat-'),calls=[];
+ const root=path.resolve(__dirname,'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'omni-image-chat-')),calls=[];
  const fake=http.createServer((req,res)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{
   const body=JSON.parse(raw);calls.push(body);
   const latest=body.messages.filter(m=>m.role==='user').at(-1).content;
@@ -53,7 +53,8 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   await page.click('#toggleChat');assert(await page.locator('#aiPanel').isVisible());assert.equal(await page.evaluate(()=>window.StudioWorkspaceLayout.getPage()),'image');
   await page.click('#focusChat');assert.equal(await page.locator('#imageWorkspace').isVisible(),false);await page.keyboard.press('Escape');assert(await page.locator('#imageWorkspace').isVisible());
   const handle=page.locator('#chatResizer'),before=await page.locator('#aiPanel').boundingBox(),rect=await handle.boundingBox();await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x-75,rect.y+rect.height/2,{steps:5});await page.mouse.up();assert((await page.locator('#aiPanel').boundingBox()).width>before.width+50);
-  await send('修改天空');await page.waitForFunction(()=>document.querySelector('#imageAIPrompt').value==='将天空调整为晴天');assert(await page.locator('#imageAIPanel').isVisible());assert.equal((await api(`/api/projects/${pid}/image-editor`)).tasks.length,0);
+  await send('修改天空');await page.waitForFunction(()=>document.querySelector('#imageAIPrompt').textContent==='将天空调整为晴天');assert(await page.locator('#imageChatTask').isVisible());assert.equal((await api(`/api/projects/${pid}/image-editor`)).tasks.length,0);assert.match(await page.locator('#imageAISource').inputValue(),/^image_layer:/);
+  await page.locator('#imageCanvasReference').dragTo(page.locator('#chatInput'));await page.waitForFunction(()=>document.querySelectorAll('#chatReferences .chat-reference').length===1);assert.equal(await page.locator('#imageAISource').inputValue(),'canvas');await page.click('#chatReferences [data-remove-reference]');
   await send('删除标题');await page.waitForSelector('[data-decision="approve"]');assert.equal(await page.locator('.image-layer').count(),1);await page.click('[data-decision="approve"]');await page.waitForFunction(()=>document.querySelectorAll('.image-layer').length===0);
   await page.screenshot({path:path.join(dir,'image-chat.png')});
   await page.click('#navHome');await page.locator('#projectHub').getByRole('button',{name:/Video Layout/}).click();await page.waitForFunction(()=>StudioWorkspaceLayout.getPage()==='workspace');assert.deepEqual(await page.evaluate(()=>window.StudioWorkspaceLayout.getState()),videoLayout);

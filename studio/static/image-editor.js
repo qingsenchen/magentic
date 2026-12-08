@@ -9,6 +9,7 @@
   let pid=null,doc=null,revision=0,selected=null,tool="move",zoom=.5,dirty=false,saving=null,timer,version=0,loadVersion=0,loading=false;
   let history=[],historyIndex=-1,gesture=null,selection=null,maskUsed=false,models=[],approval=null,aiBusy=false,aiResult=null,aiTimer=null;
   let activeAI=null,aiClientRequest=null;
+  let taskPrompt="";
   const pendingRequests=new Map();
   const cache=new Map();
   const layer=()=>doc?.layers.find(l=>l.id===selected);
@@ -110,7 +111,8 @@
       const up=document.createElement("button");up.type="button";up.textContent="↑";up.title=t("上移图层");up.onclick=()=>{const index=doc.layers.indexOf(l);if(index<doc.layers.length-1){[doc.layers[index],doc.layers[index+1]]=[doc.layers[index+1],doc.layers[index]];commit();}};
       const thumb=document.createElement("span");thumb.className="image-layer-thumbnail";
       if(l.type==="image"){const image=document.createElement("img");image.src=`/api/projects/${pid}/image-editor/files/${l.file_id}`;image.alt="";thumb.append(image);}else thumb.textContent=l.type==="text"?"T":"▧";
-      row.append(eye,thumb,name,up);row.ondragstart=event=>{event.dataTransfer.setData("application/x-omni-layer",l.id);event.dataTransfer.effectAllowed="copyMove";};row.ondragover=event=>{if([...event.dataTransfer.types].includes("application/x-omni-layer"))event.preventDefault();};row.ondrop=event=>{event.preventDefault();const id=event.dataTransfer.getData("application/x-omni-layer"),from=doc.layers.findIndex(item=>item.id===id),to=doc.layers.indexOf(l);if(from>=0&&from!==to){const moved=doc.layers.splice(from,1)[0];doc.layers.splice(to,0,moved);commit();}};list.append(row);
+      const ref=document.createElement("button");ref.type="button";ref.className="image-reference-handle";ref.dataset.referenceAction="";ref.draggable=false;ref.textContent="↗";ref.title=t("拖入对话或点击引用");ref.setAttribute("aria-label",t("引用到对话"));
+      row.append(eye,thumb,name,ref,up);row.ondragstart=event=>{event.dataTransfer.setData("application/x-omni-layer",l.id);event.dataTransfer.effectAllowed="copyMove";};row.ondragover=event=>{if([...event.dataTransfer.types].includes("application/x-omni-layer"))event.preventDefault();};row.ondrop=event=>{event.preventDefault();const id=event.dataTransfer.getData("application/x-omni-layer"),from=doc.layers.findIndex(item=>item.id===id),to=doc.layers.indexOf(l);if(from>=0&&from!==to){const moved=doc.layers.splice(from,1)[0];doc.layers.splice(to,0,moved);commit();}};list.append(row);
     }
     el("imageCrop").disabled=!selection||selection.width<32||selection.height<32;el("imageClearSelection").disabled=!selection&&!maskUsed;
   }
@@ -187,45 +189,93 @@
     const context=target.getContext("2d");if(format==="jpeg"){context.fillStyle="#fff";context.fillRect(0,0,target.width,target.height);}context.drawImage(canvas,0,0);
     const data=await blob(target,"image/"+format), url=URL.createObjectURL(data),link=document.createElement("a");link.href=url;link.download=(el("imageDocumentName").textContent||"Omni Studio")+"."+(format==="jpeg"?"jpg":format);link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   });
-  document.querySelectorAll("[data-image-panel]").forEach(button=>button.onclick=()=>{const ai=button.dataset.imagePanel==="ai";el("imageProperties").hidden=ai;el("imageAIPanel").hidden=!ai;document.querySelectorAll("[data-image-panel]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));if(ai)loadModels();});
+  function openTask(){
+    if(!doc)return;
+    taskPrompt="";el("imageAIPrompt").textContent="";invalidateApproval();
+    sourceOptions(window.StudioChat?.references()||[]);
+    revealTask();loadModels();
+  }
+  function revealTask(open=true){
+    el("imageChatTask").hidden=false;if(open)window.StudioChat?.open();
+    requestAnimationFrame(()=>{if(layout.getPage()==="image")el("imageChatTask").scrollIntoView({block:"nearest"});});
+  }
+  function sourceOptions(refs=[],requested=null){
+    const select=el("imageAISource"),options=[{value:"canvas",name:t("画布")}];
+    for(const l of doc?.layers||[])options.push({value:"image_layer:"+l.id,name:t("图层")+" · "+l.name});
+    for(const f of window.StudioImageLibrary?.files(pid)||[])options.push({value:"image_material:"+f.id,name:t("素材")+" · "+f.name});
+    const targets=refs.filter(r=>["image_layer","image_material","image_canvas","project"].includes(r.kind)).map(r=>["project","image_canvas"].includes(r.kind)?"canvas":r.kind+":"+r.id);
+    const chosen=requested??(targets.length===1?targets[0]:targets.length>1?"":"canvas");
+    const empty=document.createElement("option");empty.value="";empty.textContent=t("选择处理对象");select.replaceChildren(empty);
+    for(const item of options){const option=document.createElement("option");option.value=item.value;option.textContent=item.name;select.append(option);}
+    select.value=options.some(o=>o.value===chosen)?chosen:"";
+  }
+  el("imageTaskClose").onclick=()=>{invalidateApproval();el("imageChatTask").hidden=true;};
+  window.addEventListener("chat-references-changed",event=>{if(event.detail.projectId===pid&&!activeAI&&!aiBusy){sourceOptions(event.detail.references);invalidateApproval();}});
   async function loadModels(){
     try{const value=await request("/api/image-editor/models"),chosen=el("imageAIModel").value;models=value.models;const select=el("imageAIModel");select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=t("选择图像模型");select.append(empty);for(const model of models){const option=document.createElement("option");option.value=model.provider_id+":"+model.model_alias;option.textContent=model.name;select.append(option);}if(models.some(m=>m.provider_id+":"+m.model_alias===chosen))select.value=chosen;el("imageAIConfiguration").hidden=models.length>0;}
     catch(error){el("imageAIStatus").textContent=error.message;}
+    modelOperations();
+  }
+  function modelOperations(){
+    const choice=models.find(m=>m.provider_id+":"+m.model_alias===el("imageAIModel").value);
+    const allowed=choice?.operations||["edit","inpaint","generate","layers"];
+    for(const option of el("imageAIOperation").options)option.disabled=!allowed.includes(option.value);
+    if(!allowed.includes(el("imageAIOperation").value))el("imageAIOperation").value=allowed[0];
+    el("imageAILayerCountField").hidden=el("imageAIOperation").value!=="layers";
+    el("imageAISourceField").hidden=el("imageAIOperation").value==="generate";
   }
   el("imageAIConfigure").onclick=()=>{el("imageProviderForm").hidden=!el("imageProviderForm").hidden;if(!el("imageProviderForm").hidden)el("imageProviderURL").focus();};
   el("imageProviderForm").onsubmit=async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{const choice=await request("/api/image-editor/providers",{name:el("imageProviderName").value.trim(),base_url:el("imageProviderURL").value.trim(),api_key:el("imageProviderKey").value.trim(),model_name:el("imageProviderModel").value.trim()});el("imageProviderKey").value="";el("imageProviderForm").hidden=true;await loadModels();el("imageAIModel").value=choice.provider_id+":"+choice.model_alias;invalidateApproval();window.dispatchEvent(new Event("model-providers-changed"));}
+    try{const choice=await request("/api/image-editor/providers",{name:el("imageProviderName").value.trim(),base_url:el("imageProviderURL").value.trim(),api_key:el("imageProviderKey").value.trim(),model_name:el("imageProviderModel").value.trim()});el("imageProviderKey").value="";el("imageProviderForm").hidden=true;await loadModels();el("imageAIModel").value=choice.provider_id+":"+choice.model_alias;modelOperations();invalidateApproval();window.dispatchEvent(new Event("model-providers-changed"));}
     catch(error){el("imageProviderStatus").textContent=error.message;}finally{button.disabled=false;}
   };window.addEventListener("model-providers-changed",()=>{invalidateApproval();loadModels();});
-  for(const id of ["imageAIModel","imageAIPrompt","imageAIOperation"])el(id).addEventListener("input",invalidateApproval);
+  for(const id of ["imageAIModel","imageAISource","imageAIOperation","imageAILayerCount","chatInput"])el(id).addEventListener("input",()=>{invalidateApproval();modelOperations();});
+  el("imageAIModel").addEventListener("change",modelOperations);
+  el("imageAISource").addEventListener("change",invalidateApproval);
+  el("imageAIOperation").addEventListener("change",modelOperations);
   el("imageAIReject").onclick=invalidateApproval;
   function aiControls(){el("imageAIReview").disabled=aiBusy||!!activeAI||pendingRequests.has(pid);el("imageAIRecover").hidden=!pendingRequests.has(pid);el("imageAICancel").hidden=!activeAI;}
   function attachTask(identity,result){pendingRequests.delete(identity);if(pid===identity){activeAI={identity,job:result.job_id};invalidateApproval();el("imageAIStatus").textContent=t("图像任务处理中…");aiControls();pollAI();}}
   el("imageAIRecover").onclick=run(async()=>{const pending=pendingRequests.get(pid);if(!pending||aiBusy)return;const identity=pid;aiBusy=true;aiControls();try{attachTask(identity,await request(`/api/projects/${identity}/image-editor/ai`,pending));}finally{aiBusy=false;aiControls();}});
   el("imageAICancel").onclick=run(async()=>{const task=activeAI;if(!task)return;await request(`/api/projects/${task.identity}/image-editor/ai/${task.job}`,{cancel:true});if(activeAI===task){activeAI=null;clearTimeout(aiTimer);el("imageAIStatus").textContent=t("已停止本地等待，平台任务可能继续执行或计费");aiControls();}});
   el("imageAIReview").onclick=run(async()=>{
-    if(!doc||aiBusy||activeAI)return;
-    const choice=models.find(m=>m.provider_id+":"+m.model_alias===el("imageAIModel").value),prompt=el("imageAIPrompt").value.trim(),operation=el("imageAIOperation").value;
-    if(!choice)throw Error(t("请选择支持 Images API 的模型"));if(!prompt)throw Error(t("请填写提示词"));if(operation==="inpaint"&&!maskUsed&&!(selection?.width>0&&selection?.height>0))throw Error(t("请先绘制蒙版或创建选区"));
-    await flush();approval={identity:pid,choice,prompt,operation,version,request_id:crypto.randomUUID()};
-    el("imageAIApprovalSummary").textContent=choice.name+"\n"+t(({edit:"整图编辑",inpaint:"局部重绘",generate:"文生图"})[operation])+"\n"+t("发送当前画面；生成 1 张，按供应商规则计费。");el("imageAIApproval").hidden=false;
+    if(!doc||aiBusy||activeAI||window.StudioAgentBridge.isLocked())return;
+    const identity=pid,choice=models.find(m=>m.provider_id+":"+m.model_alias===el("imageAIModel").value),prompt=(el("chatInput").value.trim()||taskPrompt),operation=el("imageAIOperation").value;
+    if(!choice)throw Error(t("请选择支持 Images API 的模型"));if(!prompt&&operation!=="layers")throw Error(t("请填写提示词"));if(operation==="inpaint"&&!maskUsed&&!(selection?.width>0&&selection?.height>0))throw Error(t("请先绘制蒙版或创建选区"));
+    if(!choice.operations.includes(operation))throw Error(t("此模型不支持所选图像操作"));
+    const layers=Number(el("imageAILayerCount").value);
+    if(operation==="layers"&&(!Number.isInteger(layers)||layers<2||layers>8))throw Error(t("分层数量应为 2～8"));
+    const source=el("imageAISource").value;
+    if(operation!=="generate"&&!source)throw Error(t("选择处理对象"));
+    if(operation==="inpaint"&&source.startsWith("image_material:"))throw Error(t("素材局部重绘前请先添加到画布"));
+    await flush();if(pid!==identity)return;
+    approval={identity,choice,prompt,operation,layers,source,version,request_id:crypto.randomUUID()};
+    el("imageAIPrompt").textContent=prompt;
+    const target=operation==="generate"?"":el("imageAISource").selectedOptions[0].textContent;
+    el("imageAIApprovalSummary").textContent=[choice.name,t(({edit:"整图编辑",inpaint:"局部重绘",generate:"文生图",layers:"图像分层"})[operation]),target,t(operation==="layers"?"预计返回 {0} 个图层，按供应商规则计费。":"生成 1 张，按供应商规则计费。",[layers])].filter(Boolean).join("\n");el("imageAIApproval").hidden=false;
   });
   function maskPNG(){const output=document.createElement("canvas");output.width=doc.width;output.height=doc.height;const context=output.getContext("2d");context.fillStyle="#fff";context.fillRect(0,0,output.width,output.height);context.globalCompositeOperation="destination-out";if(maskUsed)context.drawImage(mask,0,0);if(selection)context.fillRect(selection.x,selection.y,selection.width,selection.height);return output;}
   el("imageAIConfirm").onclick=run(async()=>{
-    if(aiBusy||activeAI||!approval)return;
+    if(aiBusy||activeAI||!approval||window.StudioAgentBridge.isLocked())return;
     const plan=approval;if(plan.identity!==pid||plan.version!==version){invalidateApproval();throw Error(t("画面已修改，请重新确认"));}
     aiBusy=true;el("imageAIConfirm").disabled=true;el("imageAIReview").disabled=true;aiResult=null;el("imageAIResult").hidden=true;
     try{
       draw();el("imageAIStatus").textContent=t("正在提交图像任务…");
-      const sourceCopy=document.createElement("canvas");sourceCopy.width=doc.width;sourceCopy.height=doc.height;sourceCopy.getContext("2d").drawImage(canvas,0,0);
+      const sourceCopy=document.createElement("canvas");sourceCopy.width=doc.width;sourceCopy.height=doc.height;
+      if(plan.source.startsWith("image_layer:")){
+        const target=doc.layers.find(l=>l.id===plan.source.split(":")[1]);if(!target)throw Error(t("元素已删除，请重新选择"));
+        paintLayer(sourceCopy.getContext("2d"),{...target,visible:true});
+      }else sourceCopy.getContext("2d").drawImage(canvas,0,0);
       const maskCopy=plan.operation==="inpaint"?maskPNG():null;
-      const source=plan.operation!=="generate"?await uploadBlob(await blob(sourceCopy),"canvas.png",plan.identity,"canvas"):null;
+      if(plan.operation!=="generate"&&plan.source.startsWith("image_material:")&&!window.StudioImageLibrary?.files(plan.identity).some(f=>f.id===plan.source.split(":")[1]))throw Error(t("素材已移除"));
+      const source=plan.operation==="generate"?null:plan.source.startsWith("image_material:")?{id:plan.source.split(":")[1]}:await uploadBlob(await blob(sourceCopy),"canvas.png",plan.identity,"canvas");
       const maskFile=maskCopy?await uploadBlob(await blob(maskCopy),"mask.png",plan.identity,"mask"):null;
-      aiClientRequest={request_id:plan.request_id,confirmed:true,prompt:plan.prompt,operation:plan.operation,model:{provider_id:plan.choice.provider_id,model_alias:plan.choice.model_alias},image_id:source?.id,mask_id:maskFile?.id};
+      aiClientRequest={request_id:plan.request_id,confirmed:true,prompt:plan.prompt,operation:plan.operation,layers:plan.layers,model:{provider_id:plan.choice.provider_id,model_alias:plan.choice.model_alias},image_id:source?.id,mask_id:maskFile?.id};
       pendingRequests.set(plan.identity,aiClientRequest);
       const result=await request(`/api/projects/${plan.identity}/image-editor/ai`,aiClientRequest);
       attachTask(plan.identity,result);
+      if(pid===plan.identity&&el("chatInput").value.trim()===plan.prompt){el("chatInput").value="";el("chatInput").dispatchEvent(new Event("input",{bubbles:true}));}
     }catch(error){el("imageAIStatus").textContent=error.message;throw error;}
     finally{aiBusy=false;el("imageAIConfirm").disabled=false;aiControls();}
   });
@@ -233,21 +283,29 @@
     clearTimeout(aiTimer);const task=activeAI;if(!task)return;
     try{const result=await request(`/api/projects/${task.identity}/image-editor/ai/${task.job}`);if(activeAI!==task)return;
       if(result.status==="complete"){
-        activeAI=null;window.dispatchEvent(new CustomEvent("image-library-changed",{detail:{projectId:task.identity}}));if(pid===task.identity){aiResult={identity:task.identity,file:result.image};el("imageAIStatus").textContent=t("图像已生成，原有图层未改动");el("imageAIResult").hidden=false;el("imageAIPreview").src=`/api/projects/${task.identity}/image-editor/files/${result.image.id}`;aiControls();}return;
+        activeAI=null;window.dispatchEvent(new CustomEvent("image-library-changed",{detail:{projectId:task.identity}}));if(pid===task.identity){showAIResult(task.identity,result);aiControls();}return;
       }
       if(["failed","cancelled"].includes(result.status)){activeAI=null;if(pid===task.identity){el("imageAIStatus").textContent=t(result.error||"图像任务已取消");aiControls();}return;}
     }catch(error){if(pid===task.identity)el("imageAIStatus").textContent=t("连接中断，继续查询原任务");}
     aiTimer=setTimeout(pollAI,2500);
   }
-  el("imageAIAddResult").onclick=run(async()=>{if(!aiResult||aiResult.identity!==pid)return;await addImage({...aiResult.file,name:t("AI 图像")},pid);aiResult=null;el("imageAIResult").hidden=true;await flush();});
+  function showAIResult(identity,result){
+    const files=result.images||[result.image];aiResult={identity,files};
+    el("imageAIStatus").textContent=t(files.length>1?"已生成 {0} 个图层，原有图层未改动":"图像已生成，原有图层未改动",[files.length]);
+    el("imageAIAddResult").textContent=t(files.length>1?"添加全部图层":"添加为新图层");
+    el("imageAIResult").hidden=false;el("imageAIPreview").src=`/api/projects/${identity}/image-editor/files/${files[0].id}`;
+    revealTask(false);
+  }
+  el("imageAIAddResult").onclick=run(async()=>{const result=aiResult;if(!result||result.identity!==pid)return;if(doc.layers.length+result.files.length>100)throw Error(t("每个图像项目最多 100 个图层"));for(const file of result.files){if(pid!==result.identity)return;await addImage({...file,name:file.name||t("AI 图像")},result.identity);}aiResult=null;el("imageAIResult").hidden=true;await flush();});
   async function load(identity,name){
-    const token=++loadVersion;pid=identity;doc=null;decoded.clear();filteredLayers.clear();history=[];historyIndex=-1;dirty=false;selection=null;maskUsed=false;selected=null;invalidateApproval();
+    const token=++loadVersion;pid=identity;doc=null;decoded.clear();filteredLayers.clear();history=[];historyIndex=-1;dirty=false;selection=null;maskUsed=false;selected=null;invalidateApproval();taskPrompt="";el("imageAIPrompt").textContent="";el("imageChatTask").hidden=true;el("imageProviderForm").hidden=true;el("imageProviderKey").value="";
     canvas.width=0;overlay.width=0;el("imageDocumentName").textContent=name;el("imageLoadStatus").hidden=false;el("imageLoadStatus").textContent=t("读取中…");el("imageLayerList").replaceChildren();
     try{const value=await request(`/api/projects/${identity}/image-editor`);if(token!==loadVersion)return;doc=value.document;revision=value.revision;selected=doc.layers.at(-1)?.id||null;resetMask();await loadImages();if(token!==loadVersion)return;history=[JSON.stringify(doc)];historyIndex=0;render();requestAnimationFrame(fit);el("imageSaveStatus").textContent=t("已保存到本机");
       clearTimeout(aiTimer);activeAI=null;aiResult=null;el("imageAIResult").hidden=true;el("imageAIStatus").textContent="";
       const running=(value.tasks||[]).find(task=>["queued","running"].includes(task.status));
-      if(running){activeAI={identity,job:running.id};pendingRequests.delete(identity);el("imageAIStatus").textContent=t("图像任务处理中…");pollAI();}
-      else{const result=(value.tasks||[]).find(task=>task.status==="complete"&&!doc.layers.some(l=>l.file_id===task.image.id));if(result){aiResult={identity,file:result.image};el("imageAIResult").hidden=false;el("imageAIPreview").src=`/api/projects/${identity}/image-editor/files/${result.image.id}`;el("imageAIStatus").textContent=t("图像已生成，原有图层未改动");}}
+      sourceOptions();
+      if(running){activeAI={identity,job:running.id};pendingRequests.delete(identity);el("imageAIStatus").textContent=t("图像任务处理中…");revealTask(false);pollAI();}
+      else{const result=(value.tasks||[]).find(task=>task.status==="complete"&&!(task.images||[task.image]).every(file=>doc.layers.some(l=>l.file_id===file.id)));if(result)showAIResult(identity,result);}
       aiControls();
     }
     catch(error){if(token===loadVersion)tell(error.message,true);}
@@ -269,6 +327,13 @@
   });
   window.StudioImageEditor={
     flush,
+    openTask,
+    async selectModel(provider,alias){
+      await loadModels();
+      if(!models.some(m=>m.provider_id===provider&&m.model_alias===alias))throw Error(t("选择图像模型"));
+      el("imageAIModel").value=provider+":"+alias;modelOperations();invalidateApproval();
+      taskPrompt="";el("imageAIPrompt").textContent="";sourceOptions(window.StudioChat?.references()||[]);revealTask();
+    },
     async addMaterial(file,identity){
       if(identity!==pid||!doc||window.StudioAgentBridge.isLocked())throw Error(t("请在当前图像项目中添加素材"));
       await addImage(file,identity);await flush();
@@ -278,7 +343,7 @@
       if(identity!==pid||!doc)throw Error(t("图像项目尚未加载"));
       finishGesture();await flush();return {image_revision:revision,selected_layer:selected};
     },
-    lock(value){el("imageWorkspace").inert=value;},
+    lock(value){el("imageWorkspace").inert=value;el("imageChatTask").inert=value;},
     async sync(identity){
       if(identity!==pid||!doc)return;
       const value=await request(`/api/projects/${identity}/image-editor`);
@@ -291,10 +356,13 @@
       if(resized)resetMask();await loadImages();if(identity!==pid)return;render();if(resized)fit();
       el("imageSaveStatus").textContent=t("已保存到本机");
     },
-    review(identity,request){
-      if(identity!==pid)return;
-      el("imageAIPrompt").value=request.prompt;el("imageAIOperation").value=request.operation;invalidateApproval();
-      document.querySelector('[data-image-panel="ai"]').click();
+    review(identity,request,refs=[]){
+      if(identity!==pid||activeAI||aiBusy)return;
+      taskPrompt=request.prompt||"";el("imageAIPrompt").textContent=taskPrompt;el("imageAIOperation").value=request.operation;invalidateApproval();
+      const chosen=models.find(m=>m.provider_id+":"+m.model_alias===el("imageAIModel").value);
+      if(chosen&&!chosen.operations.includes(request.operation))el("imageAIModel").value="";
+      sourceOptions(refs,request.source_kind?(request.source_kind==="canvas"?"canvas":request.source_kind+":"+request.source_id):null);
+      modelOperations();revealTask();
     }
   };setTool("move");
 })();

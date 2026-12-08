@@ -17,7 +17,8 @@
       el('videoApiDialog').showModal();
     } catch (error) { toast(error.message, true); }
   }
-  el('openVideoAPI').onclick=()=>open();
+  el('openVideoAPI').onclick=()=>open({configureOnly:true});
+  el('headerVideoAPISettings').onclick=()=>open({configureOnly:true});
   window.StudioVideoAPI={open};
   el('videoApiForm').onsubmit = async event => {
     event.preventDefault();
@@ -26,8 +27,10 @@
     const button = el('videoApiForm').querySelector('[type="submit"]');
     button.disabled = true;
     try {
-      if (window.StudioAgentBridge.isLocked()) throw Error(window.StudioI18n.t("请等待 AI 完成后切换模型"));
-      await window.StudioAgentBridge.prepare();
+      if (!configureOnly) {
+        if (window.StudioAgentBridge.isLocked()) throw Error(window.StudioI18n.t("请等待 AI 完成后切换模型"));
+        await window.StudioAgentBridge.prepare();
+      }
       current = await api('/api/video-api', {
         configure_only:configureOnly, enabled: el('videoApiEnabled').checked, duration_seconds: Number(el('videoApiDuration').value),
         aspect_ratio: el('videoApiRatio').value, api_key: el('videoApiKey').value.trim(),
@@ -36,7 +39,8 @@
       el('videoApiKey').value = '';
       el('videoApiDialog').close();
       window.dispatchEvent(new Event('local-models-changed'));
-      await window.StudioAgentBridge.sync(window.StudioAgentBridge.referenceContext().projectId);
+      const projectId=window.StudioAgentBridge.referenceContext().projectId;
+      if(projectId)await window.StudioAgentBridge.sync(projectId);
       toast(window.StudioI18n.t("视频 API 配置已保存"));
     } catch (error) {
       el('videoApiMessage').textContent = error.message;

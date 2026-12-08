@@ -1,6 +1,8 @@
 # Agent 模型配置
 
-新建供应商默认选择 [Moark](https://moark.com)，预填名称与官方 OpenAI 兼容 Base URL `https://api.moark.com/v1`。填写自己的 API Key、实际模型 ID 与别名并保存，再将模型设为 Agent 默认模型。模型需支持工具调用；本项目不内置密钥或假定账户可用模型。已有供应商、角色绑定和本机直接推理选择保留。供应商列表带本地图标，按常见使用程度排列，Moark 默认选中但不置顶；见 [图标来源与排序说明](provider-icons.md)。
+「更多操作」提供独立的「对话模型配置」「图像模型配置」「视频模型配置」。对话供应商列表只显示文本供应商；混合供应商的图像模型在保存文本配置时保留。图像使用独立的 Moark Images 凭据，视频使用独立的 H3 凭据；保存图像或视频配置不会替换主对话模型，也不会自动切换视频后端。
+
+新建对话供应商默认选择 [DeepSeek](https://api.deepseek.com)，预填官方兼容地址 `https://api.deepseek.com/v1`，以及 `deepseek-flash`、`deepseek-v4-pro`。填写自己的密钥，勾选「设为主对话模型」并保存；也可在「主对话模型」中单独选择。型号与账户权限通过「获取模型列表」确认。模型需支持工具调用；项目不内置密钥。已有供应商和角色绑定保留；显式保存 API 主对话模型时取消本机文本绑定，以使用新选择的 API。见 [图标来源与排序说明](provider-icons.md)。
 
 参考 auto-coder 中供应商预设、模型别名、实际模型名和 `api_key_path` 分离的设计，独立实现 `studio/model_config.py`。不依赖 auto-coder 包，不读取其已有配置或密钥。
 

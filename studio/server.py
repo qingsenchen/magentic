@@ -747,6 +747,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/agent-models' and method == 'PUT':
             with db() as con:
                 model_config.save_settings(con, body)
+                if body.get('default'):
+                    con.execute("DELETE FROM local_bindings WHERE kind='text'")
                 return self.json_response(model_config.list_config(con))
         match = re.fullmatch(r'/api/model-providers(?:/([a-f0-9]{32})(/test|/models)?)?', path)
         if match:

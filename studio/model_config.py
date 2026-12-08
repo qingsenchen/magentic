@@ -14,7 +14,7 @@ import uuid
 from .agents import ROLES
 from . import usage
 
-DEFAULT_PRESET = 'moark'
+DEFAULT_PRESET = 'deepseek'
 # Curated order for common usage, independent of the new-provider default.
 # This is a product ordering, not a live market-share ranking.
 PRESETS = [
@@ -210,7 +210,7 @@ def prune_settings(con):
     config = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
     def keep(choice):
         try:
-            return valid_selection(con, choice)
+            return valid_selection(con, choice, kind='text')
         except ValueError:
             return None
     config['default'] = keep(config.get('default'))

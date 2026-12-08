@@ -28,8 +28,9 @@ TOOLS = [
              dict(image_revision=REV,width=dict(type='integer'),height=dict(type='integer'),background=TEXT), ['image_revision']),
     function('delete_image_layer', '用户明确要求删除图层时，准备界面确认卡；确认前不删除。',
              dict(image_revision=REV,layer_id=TEXT), ['image_revision','layer_id']),
-    function('prepare_image_edit', '打开图像编辑面板并填写提示词；用户选择图像模型并确认后才提交付费生成。此工具不会调用图像模型。',
-             dict(prompt=TEXT,operation=dict(type='string',enum=['edit','inpaint','generate'])), ['prompt','operation']),
+    function('prepare_image_edit', '在对话中准备图像任务；指定引用的图层或素材为处理对象，用户选择图像模型并确认后才提交生成。',
+             dict(prompt=TEXT,operation=dict(type='string',enum=['edit','inpaint','generate','layers']),
+                  source_kind=dict(type='string',enum=['canvas','image_layer','image_material']),source_id=TEXT), ['prompt','operation']),
 ]
 COMMON = {'get_project','rename_project','request_user_input','get_production','handoff_agent'}
 
@@ -44,7 +45,8 @@ def snapshot(app, identity):
         project = app.project(con, identity)
     return dict(id=identity, name=project['name'], project_type='image', revision=project['revision'],
                 image_revision=value['revision'], width=value['document']['width'], height=value['document']['height'],
-                background=value['document']['background'], layers=[layer_view(l) for l in value['document']['layers']])
+                background=value['document']['background'], layers=[layer_view(l) for l in value['document']['layers']],
+                materials=image_editor.library(app,identity)['files'])
 
 
 def read(app, con, identity, revision):
@@ -78,6 +80,14 @@ def execute(app, identity, name, args):
     if name == 'prepare_image_edit':
         with app.db() as con:
             image_editor.require_project(app, con, identity)
+        kind=args.get('source_kind','canvas')
+        if kind not in ('canvas','image_layer','image_material'):
+            raise ValueError('图像处理对象无效')
+        if kind != 'canvas':
+            view=snapshot(app,identity)
+            items=view['layers' if kind=='image_layer' else 'materials']
+            if not any(item['id']==args.get('source_id') for item in items):
+                raise ValueError('引用元素已删除或不属于当前项目')
         return dict(image_edit_request=args, status='requires_image_review')
     revision=args['image_revision']
     with app.db() as con:
@@ -111,6 +121,8 @@ def setup(ctx):
     ctx.provide('image_chat', dict(snapshot=lambda identity:snapshot(app,identity),allowed=allowed))
     ctx.on('tools/pre-execute',lambda payload: enforce(payload,allowed))
     ctx.defer(ctx.require('references').register('image_layer',ReferenceType('layers',('id','type','name','x','y','width','height','visible','opacity'),title_field='name')))
+    ctx.defer(ctx.require('references').register('image_material',ReferenceType('materials',('id','name','width','height'),title_field='name')))
+    ctx.defer(ctx.require('references').register('image_canvas',ReferenceType(None,('id','name','width','height','image_revision'),title_field='name')))
     def describe(con,project,args):
         doc=read(app,con,project['id'],args['image_revision'])
         return dict(title='确认删除图层',items=[find(doc,args['layer_id'])['name']],detail='删除所选图层。')
@@ -126,7 +138,8 @@ def setup(ctx):
 先 get_image_document 读取当前图层与 image_revision；每次修改使用最新 image_revision，冲突时重新读取，不覆盖用户编辑。
 图层按从底到顶排列。引用 image_layer 指定目标。项目上下文与图层只包含结构、参数和文字，不包含图像像素，不能声称已看过图片内容。
 可直接调整图层、添加文字和修改画布；明确要求删除时调用 delete_image_layer 准备界面确认。
-用户要求生成、修图或局部重绘时，用 prepare_image_edit 填写图像编辑面板，等待用户选择模型并在面板确认；返回 requires_image_review 表示尚未提交生成，不能声称已生成。
+用户要求生成、修图、改风格、局部重绘或分层时，用 prepare_image_edit 在对话中准备图像任务，等待用户选择模型并确认；返回 requires_image_review 表示尚未提交生成，不能声称已生成。
+按用户引用确定 source_kind 和 source_id：image_layer 为图层，image_material 为素材，image_canvas 或整幅画面为 canvas。不得忽略引用而处理整幅画面；多个目标需分别准备任务或先向用户确认。图像分层使用 layers 操作，提示词可为空。
 局部重绘需要用户绘制蒙版或选区。普通对话使用文本模型，不将图像模型当成对话模型。''')
 
 

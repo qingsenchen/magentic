@@ -10,7 +10,7 @@
     const list=el("imageMaterialList");list.replaceChildren();
     if(!visible.length){const empty=document.createElement("p");empty.className="image-library-empty";empty.textContent=t(query?"没有匹配的素材":"暂无素材");list.append(empty);return;}
     for(const file of visible){
-      const row=document.createElement("div");row.className="image-material";row.draggable=true;row.dataset.materialId=file.id;
+      const row=document.createElement("div");row.className="image-material";row.draggable=true;row.dataset.materialId=file.id;row.dataset.referenceKind="image_material";row.dataset.referenceId=file.id;
       const source=document.createElement("button");source.type="button";source.className="image-material-source";source.title=t("添加图层");
       const image=document.createElement("img");image.src=`/api/projects/${projectId}/image-editor/files/${file.id}`;image.alt="";image.loading="lazy";image.decoding="async";
       const text=document.createElement("span"),name=document.createElement("strong"),size=document.createElement("small");name.textContent=file.name;name.title=file.name;size.textContent=`${file.width} × ${file.height}`;text.append(name,size);source.append(image,text);
@@ -22,7 +22,8 @@
         if(identity===projectId){files=files.filter(item=>item.id!==file.id);render();}
       });
       row.ondragstart=event=>{if(window.StudioAgentBridge.isLocked()){event.preventDefault();return;}event.dataTransfer.setData(mime,JSON.stringify({projectId,id:file.id}));event.dataTransfer.effectAllowed="copy";};
-      row.append(source,remove);list.append(row);
+      const ref=document.createElement("button");ref.type="button";ref.className="image-reference-handle";ref.dataset.referenceAction="";ref.draggable=false;ref.textContent="↗";ref.title=t("拖入对话或点击引用");ref.setAttribute("aria-label",t("引用到对话"));
+      row.append(source,ref,remove);list.append(row);
     }
   }
   async function perform(action){try{await action();el("imageLibraryStatus").textContent="";}catch(error){el("imageLibraryStatus").textContent=t(error.message);toast(t(error.message),true);}}
@@ -50,4 +51,5 @@
   });
   window.addEventListener("image-library-changed",event=>{if(event.detail.projectId===projectId)refresh(true);});
   window.addEventListener("language-change",render);
+  window.StudioImageLibrary={files:identity=>identity===projectId?files:[]};
 })();

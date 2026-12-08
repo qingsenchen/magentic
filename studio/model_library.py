@@ -11,7 +11,7 @@ import sys
 import time
 import uuid
 
-from . import local_runtime, video_api
+from . import local_runtime, video_api, moark_images
 from .local_engines import ENGINES
 
 API_H3 = 'api:moark-h3'
@@ -26,7 +26,7 @@ CATALOG = [
              dict(repo='Comfy-Org/MiniMax-H3', file='vae/minimax_h3_audio_vae_fp32.safetensors', target='vae/minimax_h3_audio_vae_fp32.safetensors'),
          ]),
     dict(id='moark-h3', name='MiniMax H3', kind='video', source='api', provider='Moark', variant=video_api.MODEL),
-]
+] + moark_images.catalog()
 
 
 def initialize(con):
@@ -246,6 +246,7 @@ def inventory(app, project_id=None):
                                template_id=config['template_id'] if config else p['id'],
                                updated=registrations[p['id']]['updated'] if config else None))
         remote = video_api.public(con)
+        models.extend(moark_images.inventory(con))
         models.append(dict(id=API_H3, name='MiniMax H3', kind='video', source='api', variant=video_api.MODEL,
                            provider='Moark', ready=remote['has_api_key'], capabilities=video_api.CAPABILITIES,
                            message='' if remote['has_api_key'] else '未配置密钥'))

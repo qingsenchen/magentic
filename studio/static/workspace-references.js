@@ -10,6 +10,16 @@
     locate: node => node.closest('[data-reference-kind="image_layer"]')?.dataset.referenceId,
     resolve: (id,workspace) => {const layer=workspace.image?.layers.find(l=>l.id===id);return layer?{title:layer.name}:null;},
   });
+  register("image_material", {
+    get label() { return window.StudioI18n.t("素材"); },
+    locate: node => node.closest('[data-reference-kind="image_material"]')?.dataset.referenceId,
+    resolve: (id,workspace) => {const file=window.StudioImageLibrary?.files(workspace.projectId).find(f=>f.id===id);return file?{title:file.name}:null;},
+  });
+  register("image_canvas", {
+    get label() { return window.StudioI18n.t("画布"); },
+    locate: (node,workspace) => node.closest('#imageCanvasReference') ? workspace.projectId : null,
+    resolve: (id,workspace) => id===workspace.projectId&&workspace.project?.project_type==="image"?{title:workspace.project.name}:null,
+  });
   register("project", {
     get label() { return window.StudioI18n.t("项目"); },
     locate: (node, workspace) =>

@@ -59,3 +59,12 @@ class ModelSetupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             model_config.save_settings(self.con,{'default':{'provider_id':identity,'model_alias':'image'}})
         self.assertEqual(model_config.public(model_config.get_provider(self.con,identity))['models'][0]['kind'],'image')
+
+    def test_changing_text_model_to_image_clears_chat_bindings(self):
+        identity=self.save([{'alias':'chat','model_name':'chat'}])
+        choice={'provider_id':identity,'model_alias':'chat'}
+        model_config.save_settings(self.con,{'default':choice,'roles':{'planner':choice}})
+        old=model_config.public(model_config.get_provider(self.con,identity))
+        model_config.save(self.con,self.data,{**old,'models':[{'alias':'chat','model_name':'image','kind':'image'}]},identity)
+        self.assertIsNone(self.settings()['default'])
+        self.assertIsNone(self.settings()['roles']['planner'])

@@ -12,9 +12,9 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
  try{
   const weights=path.join(temp,'weights'),repo=path.join(temp,'repo');fs.mkdirSync(path.join(repo,'comfy'),{recursive:true});fs.writeFileSync(path.join(repo,'comfy/sd.py'),'');
   for(const file of ['diffusion_models/MiniMax_H3_FL2VA_pruned_nvfp4.safetensors','text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors','vae/minimax_h3_video_vae_fp16.safetensors','vae/minimax_h3_audio_vae_fp32.safetensors']){fs.mkdirSync(path.dirname(path.join(weights,file)),{recursive:true});fs.writeFileSync(path.join(weights,file),'fixture');}
-  const python=execFileSync('python3',['-c','import sys;print(sys.executable)']).toString().trim();
-  const manifest=path.join(temp,'manifest.json');fs.writeFileSync(manifest,JSON.stringify({version:1,models:[{id:'h3-fixture',name:'H3 · fixture',engine:'minimax_h3',python,repo_path:repo,model_path:weights,options:{offload:true}}]}));
-  server=spawn('python3',['-m','studio.server','--provider','demo','--data-dir',path.join(temp,'data'),'--port',String(port),'--local-models',manifest],{cwd:root,stdio:'ignore'});
+  const python=execFileSync(process.env.MAGENTIC_PYTHON||'python3',['-c','import sys;print(sys.executable)']).toString().trim();
+  const manifest=path.join(temp,'manifest.json');fs.writeFileSync(manifest,JSON.stringify({version:1,models:[{id:'h3-fixture',name:'H3 fixture',engine:'minimax_h3',python,repo_path:repo,model_path:weights,options:{offload:true}}]}));
+  server=spawn(python,['-m','studio.server','--provider','demo','--data-dir',path.join(temp,'data'),'--port',String(port),'--local-models',manifest],{cwd:root,stdio:'ignore'});
   for(let i=0;i<100;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}await pause(100);}
   browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -22,9 +22,10 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const pid=await page.evaluate(()=>window.StudioAgentBridge.referenceContext().projectId);
   await page.evaluate(()=>window.StudioWorkspaceLayout.openWorkspace('edit'));
   await page.click('#navModels');await page.waitForSelector('#modelLibraryWorkspace:not([hidden])');
-  assert.match(await page.locator('#modelLibraryList').innerText(),/H3 · fixture/);
+  assert.match(await page.locator('#modelLibraryList').innerText(),/H3 fixture/);
   await page.click('[data-model-use="local:h3-fixture"]');
   await page.waitForFunction(()=>window.StudioAgentBridge.referenceContext().videoBackend.id==='local:h3-fixture');
+  await page.waitForSelector('#modelLibraryWorkspace[aria-busy="false"]');
   await page.click('[data-model-tab="discover"]');
   await page.click('[data-model-import="minimax_h3"]');
   await page.locator('#modelInstallForm [name="name"]').fill('H3 imported');
@@ -36,16 +37,19 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
   assert.match(await page.locator('#modelInstallEditor').innerText(),/NVFP4/);
   await page.locator(`#modelInstallEditor [data-model-use="${imported.id}"]`).click();
   await page.waitForFunction(id=>window.StudioAgentBridge.referenceContext().videoBackend.id===id,imported.id);
-  await page.click('[data-model-detail="api:moark-h3"]');await page.click('[data-model-config-api]');
+  await page.waitForSelector('#modelLibraryWorkspace[aria-busy="false"]');
+  await page.click('[data-model-detail="api:moark-h3"]');await page.click('#modelInstallEditor [data-model-config-api]');
   await page.waitForSelector('#libraryApiForm');
   assert.equal(await page.locator('dialog[open]').count(),0);
   await page.fill('#libraryApiForm [name=api_key]','test-placeholder');await page.locator('#libraryApiForm [type="submit"]').click();
   await page.waitForFunction(()=>!document.querySelector('#modelLibraryList').hidden);
   await page.click('[data-model-use="api:moark-h3"]');
   await page.waitForFunction(()=>window.StudioAgentBridge.referenceContext().videoBackend.id==='api:moark-h3');
+  await page.waitForSelector('#modelLibraryWorkspace[aria-busy="false"]');
   config=await api('/api/model-library?project='+pid);assert.equal(config.api.enabled,false);assert.equal(config.models.find(m=>m.id===imported.id).ready,true);
   await page.click('#modelLibraryBack');
   await page.reload();await page.waitForFunction(()=>window.StudioAgentBridge?.referenceContext().videoBackend?.id==='api:moark-h3');
+  await page.evaluate(()=>window.StudioWorkspaceLayout.openWorkspace('edit'));
   await page.click('[data-dock-tab="inspector"]');
   await choose(page,'#videoModelSelect',imported.id);
   await page.waitForFunction(id=>window.StudioAgentBridge.referenceContext().videoBackend.id===id,imported.id);
@@ -61,13 +65,13 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
    await page.click('[data-model-back]');
   }
   await page.setViewportSize({width:1440,height:900});await page.click('[data-model-tab="installed"]');
-  await page.screenshot({path:'/tmp/magentic-model-library.png'});
-  await page.reload();await page.waitForSelector('#modelLibraryWorkspace:not([hidden])');
+  await page.screenshot({path:process.env.MAGENTIC_MODEL_SCREENSHOT||path.join(temp,'model-library.png')});
+  await page.reload();await page.waitForFunction(()=>window.StudioAgentBridge?.referenceContext().projectId);await page.click('#navModels');await page.waitForSelector('#modelLibraryWorkspace:not([hidden])');
   assert.equal(await page.locator('dialog[open]').count(),0);
   await page.click('[data-model-tab="running"]');assert.match(await page.locator('#modelLibraryList').innerText(),/没有运行/);
   await page.click('#modelLibraryBack');
   assert.equal(await page.locator('#modelLibraryWorkspace').isVisible(),false);
   assert.equal(await page.evaluate(()=>window.StudioWorkspaceLayout.getMode()),'edit');
   assert.deepEqual(errors,[]);console.log('PASS: local/API coexist, import, project routing, persistence, selector and responsive model management; no weight downloads or inference');
- }finally{await browser?.close();server?.kill();if(server)await new Promise(r=>server.exitCode!==null?r():server.once('exit',r));fs.rmSync(temp,{recursive:true,force:true});}
+ }finally{await browser?.close();server?.kill();if(server)await new Promise(r=>server.exitCode!==null?r():server.once('exit',r));try{fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:200});}catch(error){console.warn('Test artifacts retained:',temp,error.code);}}
 })().catch(e=>{console.error(e);process.exitCode=1;});
