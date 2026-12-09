@@ -1290,6 +1290,20 @@ window.StudioMessages = {
     "推理环境由管理员清单提供；导入不会执行模型代码。": "Inference environments come from the administrator manifest. Importing does not execute model code.",
     "开始下载": "Start download",
     "解除登记后保留权重文件，已有素材不受影响。": "Unregister this model? Weight files and existing media are retained.",
-    "使用": "Use"
+    "使用": "Use",
+    "设置": "Settings",
+    "设置分类": "Settings categories",
+    "供应商管理": "Providers",
+    "模型分工": "Model routing",
+    "返回工作区": "Back to workspace",
+    "设置有未保存的修改，确定离开？": "Settings have unsaved changes. Leave without saving?",
+    "供应商 ID": "Provider ID",
+    "搜索供应商": "Search providers",
+    "搜索供应商或模型…": "Search providers or models\u2026",
+    "筛选模型": "Filter models",
+    "筛选模型…": "Filter models\u2026",
+    "复制配置": "Duplicate configuration",
+    "保存后生成": "Assigned on save",
+    "没有匹配的供应商": "No matching providers"
   }
 };

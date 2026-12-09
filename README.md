@@ -139,7 +139,9 @@ Inspect specialists, style advisers, and loaded plugins in Extensions. The Skill
 | ![Shot descriptions and trim controls](docs/screenshots/shot-editor.png) | ![Pinned character, location, and frame references](docs/screenshots/shot-references.png) |
 | Edit descriptions, in/out points, and sampling settings | Choose the reference versions used by a shot |
 
-![Model provider configuration and model aliases](docs/screenshots/models.png)
+![Settings and provider directory](docs/screenshots/settings.png)
+
+![Provider editor and model aliases](docs/screenshots/models.png)
 
 Track each model request, input/output tokens, cache hits, and generated audio/video duration from **More → Usage**. API and local inference records are stored in the workspace and can be filtered by project, time, source, and status. Missing provider counters remain unknown. See [usage metrics](docs/usage.md).
 
@@ -173,7 +175,7 @@ Video generation supports the [Moark MiniMax-H3 API](docs/moark-h3.md), configur
 
 ### Text
 
-Open **Model settings**, add a provider, enter its Base URL, API key, and model ID, then select a default model. The director and each specialist can use different models, with the default as fallback. A selected local text model is shared by all specialists. The default provider preset is [Moark](https://moark.com); other providers can be selected or entered manually. Connection tests send a short request to the provider.
+Open **Settings → Providers** from the bottom-left rail. Search providers or models in the directory, then add or edit a provider in its dialog. Configure its Base URL, API key and text/image models, or duplicate its configuration without copying credentials. **Settings → Model routing** selects the default model and specialist overrides. A selected local text model is shared by all specialists. New providers start with the DeepSeek preset; other presets and custom compatible endpoints are available. Connection tests send a short request to the provider.
 
 ### Local inference
 

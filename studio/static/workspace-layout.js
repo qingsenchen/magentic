@@ -46,7 +46,7 @@ window.StudioWorkspaceLayout = (() => {
   }
   function effective() {
     if (workspaces.page === "image") return imageChat.visible ? ["chat"] : [];
-    if (["extensions","models","home"].includes(workspaces.page)) return [];
+    if (["extensions","models","home","settings"].includes(workspaces.page)) return [];
     if (workspaces.home) return ["chat"];
     if (state.focused && state.visible.chat) return ["chat"];
     const activeDock = state.visible[state.activeTab]
@@ -64,9 +64,20 @@ window.StudioWorkspaceLayout = (() => {
     );
   }
 
+  let renderedPage=workspaces.page;
   function render() {
-    const extensions = ["extensions","models","home","image"].includes(workspaces.page);
+    if(renderedPage!==workspaces.page){
+      const navigation=new CustomEvent('workspace-before-navigate',{cancelable:true,detail:{from:renderedPage,to:workspaces.page}});
+      if(!window.dispatchEvent(navigation)){workspaces.page=renderedPage;return;}
+      renderedPage=workspaces.page;
+    }
+    const extensions = ["extensions","models","home","image","settings"].includes(workspaces.page);
     const models = workspaces.page === "models";
+    const settings = workspaces.page === "settings";
+    document.body.classList.toggle('settings-open',settings);
+    el('settingsWorkspace').hidden=!settings;
+    el('navSettings').classList.toggle('active',settings);
+    el('navSettings').setAttribute('aria-pressed',String(settings));
     const homePage = workspaces.page === "home", imagePage = workspaces.page === "image";
     document.body.classList.toggle("studio-home",homePage);
     document.body.classList.toggle("image-open",imagePage);
@@ -465,19 +476,25 @@ window.StudioWorkspaceLayout = (() => {
   }
   el("returnConversation").onclick = showConversation;
   function showExtensions() {
-    if(!["extensions","models"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
+    if(!["extensions","models","settings"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
     for (const id of ["player", "sourcePlayer"]) el(id).pause();
     workspaces.page = "extensions";
     render(); save();
     el("extensionsHeading").focus({preventScroll: true});
   }
   function showModels() {
-    if(!["extensions","models"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
+    if(!["extensions","models","settings"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
     for (const id of ["player", "sourcePlayer"]) el(id).pause();
     workspaces.page = "models";
     render();save();
     el("modelLibraryTitle").tabIndex=-1;
     el("modelLibraryTitle").focus({preventScroll:true});
+  }
+  function showSettings() {
+    if(!["extensions","models","settings"].includes(workspaces.page)) auxiliaryReturn=workspaces.page;
+    for(const id of ["player","sourcePlayer"]) el(id).pause();
+    workspaces.page='settings';render();save();
+    el('settingsTitle').focus({preventScroll:true});
   }
   function returnToWorkspace() {
     workspaces.page = auxiliaryReturn === "home" ? "home" : projectKind === "image" ? "image" : "workspace";
@@ -597,6 +614,7 @@ window.StudioWorkspaceLayout = (() => {
     showConversation,
     showExtensions,
     showModels,
+    showSettings,
     showHome,
     showImage,
     returnToWorkspace,

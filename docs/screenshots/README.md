@@ -20,6 +20,7 @@ README gallery refreshed on 2026-12-07 from the current interface at 1680 × 105
 | [assistant.png](assistant.png) | Focused conversation with a shot reference / 分镜引用与专注对话 |
 | [production-plan.png](production-plan.png) | Inline story proposal / 对话内故事方案 |
 | [production-confirm.png](production-confirm.png) | Apply or confirm production / 应用方案与开始制作确认 |
+| [settings.png](settings.png) | Settings provider directory / 设置供应商目录 |
 | [models.png](models.png) | Model providers and aliases / 模型供应商与模型别名 |
 | [usage.png](usage.png) | Request ledger and model usage / 调用明细与模型用量 |
 | [subtitles.png](subtitles.png) | Subtitle cue editing / 字幕时间与文本编辑 |
@@ -36,11 +37,11 @@ README gallery refreshed on 2026-12-07 from the current interface at 1680 × 105
 
 The fox footage was previously generated locally with MiniMax H3 during deployment checks. The gallery replays two existing clips through a temporary command adapter to populate takes; it does not rerun inference. The images used as references are frames extracted from that footage. No raw video or model weights are committed.
 
-The “Bread's Secret” story is a staged planning example. The repeated fox clips illustrate the editor and candidate controls; they do not depict the complete bread-and-bird story or demonstrate character-consistent generation. Assistant responses, production plans, and token usage use a local mock model. Voice references and dialogue audio are test tones, not IndexTTS speech. The model configuration screenshot uses a temporary mock endpoint and no API key.
+The “Bread's Secret” story is a staged planning example. The repeated fox clips illustrate the editor and candidate controls; they do not depict the complete bread-and-bird story or demonstrate character-consistent generation. Assistant responses, production plans, and token usage use a local mock model. Voice references and dialogue audio are test tones, not IndexTTS speech. Settings and provider screenshots use a disposable workspace with placeholder credentials; saved keys are never shown.
 
 狐狸视频来自此前本机 MiniMax H3 部署验证的真实输出，本次通过临时适配器回放两个已有片段，填充候选以展示界面，没有重新运行推理。参考图从视频抽帧取得。仓库仅保存界面截图，不提交原始视频或模型权重。
 
-「面包的秘密」为演示用故事策划。不同镜头中重复使用狐狸片段，用于展示操作，不代表完整剧情已生成，也不用于证明角色一致性。助手回复、制作方案和 token 用量使用本地模拟模型，音色与对白为测试音，不代表 IndexTTS 语音效果。模型配置为临时模拟地址，不含真实密钥。
+「面包的秘密」为演示用故事策划。不同镜头中重复使用狐狸片段，用于展示操作，不代表完整剧情已生成，也不用于证明角色一致性。助手回复、制作方案和 token 用量使用本地模拟模型，音色与对白为测试音，不代表 IndexTTS 语音效果。设置与供应商截图使用临时工作区和占位凭据，未包含真实密钥。
 
 ## Reproduce / 重新截图
 
@@ -60,3 +61,5 @@ Without video arguments it uses FFmpeg test patterns and skips the reference-bin
 The model-library and model-discover images show the current local registration and public catalog. No inference or downloads were started for those captures. They were captured separately from the staged project gallery.
 
 模型管理两张截图单独展示当前本机 H3 登记与公开目录，未启动推理或下载，与故事演示项目图库分别截取。
+
+Settings and provider editor screenshots can also be reproduced with `node tests/frontend/providers.browser.cjs` using the same Playwright environment. This uses placeholder credentials and does not send model requests.

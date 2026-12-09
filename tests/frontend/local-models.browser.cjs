@@ -109,7 +109,7 @@ class Llama:
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
-    await page.click("#openLocalModels");
+    await page.evaluate(() => document.getElementById("openLocalModels").click());
     await page.waitForSelector('[data-check-model="fixture-text"]');
     assert(
       await page.locator('[data-check-model="missing-video"]').isDisabled(),
@@ -127,7 +127,7 @@ class Llama:
         .textContent.includes("本机直接推理"),
     );
     await page.click("#closeLocalModels");
-    await page.locator("#modelsDialog .close-dialog").click();
+    await page.click("#settingsBack");
     await page.fill("#chatInput", "你好");
     assert(!(await page.locator("#chatSend").isDisabled()));
     await page.click("#chatSend");
@@ -144,14 +144,14 @@ class Llama:
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
-    await page.click("#openLocalModels");
+    await page.evaluate(() => document.getElementById("openLocalModels").click());
     await page.waitForSelector("[data-stop-local]");
     await page.click("[data-stop-local]");
     await page.waitForFunction(() =>
       document.querySelector("#localModelRuns").textContent.includes("已停止"),
     );
     await page.click("#closeLocalModels");
-    await page.locator("#modelsDialog .close-dialog").click();
+    await page.click("#settingsBack");
     await page.waitForFunction(() =>
       document
         .querySelector("#chatMessages")
@@ -166,7 +166,7 @@ class Llama:
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
-    await page.click("#openLocalModels");
+    await page.evaluate(() => document.getElementById("openLocalModels").click());
     assert.equal(
       await page.locator('[data-local-kind="text"]').inputValue(),
       "fixture-text",

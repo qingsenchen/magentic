@@ -56,7 +56,7 @@ const root = path.resolve(__dirname, "../..");
     await page.waitForSelector(".scene-item", { state: "attached" });
     assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
     assert.equal(await page.locator("#chatRole").count(), 0);
-    assert.equal(await page.locator(".top-actions > button").count(), 2);
+    assert.equal(await page.locator(".top-actions > button").count(), 1);
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     await page.focus("#headerMore > summary");
     await page.keyboard.press("Enter");
@@ -66,7 +66,7 @@ const root = path.resolve(__dirname, "../..");
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     assert.equal(await page.locator("#headerMore > summary").evaluate(node => node === document.activeElement), true);
     await page.click("#headerMore > summary");
-    await page.click("#projectSelect");
+    await page.click("#headerMore > summary");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#headerMore").getAttribute("open"), null);
     const original = await page.locator("#projectName").inputValue();
@@ -75,19 +75,12 @@ const root = path.resolve(__dirname, "../..");
     await chooseDropdown(page, "#languageSelect", "en");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
-    assert.equal(
-      await page.locator('[data-workspace="create"]').innerText(),
-      "Create",
-    );
+    assert.equal(await page.locator("#navSettings").getAttribute("aria-label"), "Settings");
     assert.equal(await page.locator("#projectName").inputValue(), original);
     assert.equal(
       await page.locator("#chatInput").inputValue(),
       "未发送的故事想法 <保持原文>",
     );
-    for (const mode of ["create", "edit"]) {
-      await page.click(`[data-workspace="${mode}"]`);
-      assert.equal(await page.locator(`[data-workspace="${mode}"]`).getAttribute("aria-pressed"), "true");
-    }
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu").evaluate(node => node.open = true);
     await page.click("#headerModels");
@@ -110,13 +103,15 @@ const root = path.resolve(__dirname, "../..");
       await page.locator(".model-alias").first().inputValue(),
       "unsaved-alias",
     );
-    assert.equal(await page.locator(".provider-model-row").count(), 2);
+    assert.equal(await page.locator(".provider-model-row").count(), 3);
     await page.evaluate(() => window.StudioI18n.setLocale("en"));
     assert.match(
-      await page.locator("#agentRoleBindings").innerText(),
+      await page.locator("#agentRoleBindings").textContent(),
       /Director/,
     );
-    await page.evaluate(() => document.getElementById("modelsDialog").close());
+    page.once("dialog", dialog => dialog.accept());
+    await page.click("#cancelProviderEditor");
+    await page.click("#settingsBack");
     await page.click("#headerMore > summary");
     await page.click("#openAssets");
     await page.click("#newAsset");
@@ -136,7 +131,7 @@ const root = path.resolve(__dirname, "../..");
     await page.click("#headerMore > summary");
     await chooseDropdown(page, "#languageSelect", "en");
     await page.keyboard.press("Escape");
-    await page.click("[data-workspace=create]");
+    await page.evaluate(() => window.StudioWorkspaceLayout.openWorkspace("create"));
     await page.screenshot({
       path: path.join(root, ".local/i18n-create-en.png"),
     });

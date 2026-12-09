@@ -196,7 +196,10 @@ class GateLifecycleTest(unittest.TestCase):
                     self.assertEqual(con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], 0)
                     self.assertEqual(server.project(con, identity)["name"], project["name"])
                 service = harness.service("production")
-                self.assertEqual(len(service.policies), 5)
+                self.assertEqual(set(service.policies), {
+                    "generate_scenes", "generate_dialogue", "export_video",
+                    "delete_scene", "delete_dialogue", "delete_image_layer",
+                })
                 harness.close()
                 self.assertEqual(service.policies, {})
             finally:

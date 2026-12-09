@@ -400,7 +400,7 @@
   element("toggleChat").onclick = () => toggle(element("aiPanel").hidden);
   element("closeChat").onclick = () => toggle(false);
   window.addEventListener("chat-error",event=>reportChatError(event.detail));
-  element("modelsDialog").addEventListener("close", loadConfig);
+
   window.addEventListener("local-models-changed", loadConfig);
   window.addEventListener("model-providers-changed", loadConfig);
   element("chatMessages").onclick = async (event) => {

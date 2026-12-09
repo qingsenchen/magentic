@@ -437,9 +437,12 @@ const footage = process.argv.slice(2).map((file) => {
     await page.click("#headerMore > summary");
     await page.locator(".header-submenu > summary").click();
     await page.click("#headerModels");
-    await page.waitForSelector("#providerName");
+    await page.waitForSelector(".provider-summary");
+    await capture("settings");
+    await page.locator(".provider-summary").first().click();
     await capture("models");
-    await page.locator("#modelsDialog .close-dialog").click();
+    await page.click("#cancelProviderEditor");
+    await page.click("#settingsBack");
     await page.click("#headerMore > summary");
     if (!await page.locator(".header-submenu").evaluate(node=>node.open)) await page.locator(".header-submenu > summary").click();
     await page.click("#openUsage");

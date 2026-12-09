@@ -136,7 +136,7 @@
           <button id="openOutput"><svg><use href="#i-settings"/></svg><span data-i18n="导出设置">导出设置</span></button>
         </div>
         <div class="header-menu-section">
-          <button id="headerModels"><svg><use href="#i-settings"/></svg><span data-i18n="对话模型配置">对话模型配置</span></button>
+          <button id="headerModels"><svg><use href="#i-settings"/></svg><span data-i18n="供应商管理">供应商管理</span></button>
           <button id="headerImageModels"><svg><use href="#i-image"/></svg><span data-i18n="图像模型配置">图像模型配置</span></button>
           <button id="headerVideoAPISettings"><svg><use href="#i-film"/></svg><span data-i18n="视频模型配置">视频模型配置</span></button>
         </div>
@@ -165,8 +165,23 @@
     <button class="rail-button" id="navJobs" title="任务记录" aria-label="任务记录" data-i18n-title="任务记录" data-i18n-aria-label="任务记录"><svg><use href="#i-list"/></svg><span data-i18n="任务">任务</span></button>
     <button id="openModels" hidden></button>
     <button class="rail-button" id="navExtensions" data-open-extensions aria-pressed="false" aria-controls="extensionsWorkspace" title="扩展" aria-label="扩展" data-i18n-title="扩展" data-i18n-aria-label="扩展"><svg aria-hidden="true"><use href="#i-extensions"/></svg><span data-i18n="扩展">扩展</span></button>
+    <button id="navSettings" class="rail-button settings-nav" title="设置" aria-label="设置" aria-controls="settingsWorkspace" data-i18n-title="设置" data-i18n-aria-label="设置"><svg><use href="#i-settings"/></svg></button>
     <button class="rail-button help-nav" id="openHelp" title="使用指南" aria-label="使用指南" data-i18n-title="使用指南" data-i18n-aria-label="使用指南"><svg><use href="#i-help"/></svg><span data-i18n="帮助">帮助</span></button>
   </nav>
+  <section id="settingsWorkspace" class="settings-workspace" aria-labelledby="settingsTitle" hidden>
+<aside class="settings-navigation"><h1 id="settingsTitle" tabindex="-1" data-i18n="设置">设置</h1><nav aria-label="设置分类" data-i18n-aria-label="设置分类"><button type="button" data-settings-tab="providers" aria-selected="true"><svg><use href="#i-assets"/></svg><span data-i18n="供应商管理">供应商管理</span></button><button type="button" data-settings-tab="bindings" aria-selected="false"><svg><use href="#i-settings"/></svg><span data-i18n="模型分工">模型分工</span></button></nav><button id="settingsBack" type="button" class="text-link" data-i18n="返回工作区">返回工作区</button></aside>
+<div class="settings-main">
+  <header class="settings-heading"><div><span class="eyebrow" data-i18n="设置">设置</span><h2 id="settingsSectionTitle" data-i18n="供应商管理">供应商管理</h2></div><p id="settingsStatus" role="status" tabindex="-1"></p></header>
+  <div class="models-layout">
+
+    <section class="models-content">
+      <section id="settingsProviders"><div class="providers-toolbar"><label class="sr-only" for="providerSearch" data-i18n="搜索供应商">搜索供应商</label><input id="providerSearch" type="search" placeholder="搜索供应商或模型…" data-i18n-placeholder="搜索供应商或模型…"><button id="addProvider" type="button" class="button primary"><svg><use href="#i-plus"/></svg><span data-i18n="添加供应商">添加供应商</span></button></div><div id="providerList" class="provider-directory"></div><div class="settings-model-links"><button type="button" data-settings-models data-i18n="管理模型">管理模型</button></div></section>
+    <section id="agentModelBindings" class="agent-model-bindings" hidden><div class="models-section-heading"><h3 data-i18n="Agent 模型分工">Agent 模型分工</h3></div><div class="field"><label for="defaultAgentModel" data-i18n="主对话模型">主对话模型</label><select id="defaultAgentModel"></select></div><details class="specialist-models"><summary data-i18n="高级模型分工">高级模型分工</summary><div id="agentRoleBindings"></div></details><p class="field-hint" data-i18n="角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
+    </section>
+  </div>
+  <footer class="settings-binding-actions"><span id="bindingSaveStatus" role="status"></span><button id="saveAgentModels" type="button" class="button primary" data-i18n="保存模型选择">保存模型选择</button><button id="startModelChat" class="button" type="button" disabled data-i18n="开始对话">开始对话</button></footer>
+</div>
+</section>
   <section id="modelLibraryWorkspace" class="model-library-workspace" aria-labelledby="modelLibraryTitle" hidden>
   <div class="dialog-heading"><h2 id="modelLibraryTitle" data-i18n="模型">模型</h2><button type="button" class="button small" id="modelLibraryBack" data-i18n="返回">返回</button></div>
   <div class="model-library-toolbar"><nav id="modelLibraryTabs" aria-label="模型目录" data-i18n-aria-label="模型目录"><button type="button" data-model-tab="installed" data-i18n="我的模型">我的模型</button><button type="button" data-model-tab="discover" data-i18n="发现模型">发现模型</button><button type="button" data-model-tab="running" data-i18n="运行中">运行中</button><button type="button" data-model-tab="downloads" data-i18n="下载">下载</button></nav><select id="modelLibraryFilter" aria-label="模型类型" data-i18n-aria-label="模型类型"><option value="video" data-i18n="视频">视频</option><option value="image" data-i18n="图片 / 定帧">图片 / 定帧</option><option value="speech" data-i18n="语音">语音</option><option value="text" data-i18n="文本">文本</option><option value="all" data-i18n="全部">全部</option></select></div>
@@ -321,6 +336,22 @@
 <dialog id="helpDialog"><div class="dialog-heading"><h2 data-i18n="从一幕，到一个故事">从一幕，到一个故事</h2><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><ol class="help-list"><li><strong data-i18n="添加分镜">添加分镜</strong><p data-i18n="点击左上角「+」，或从文本按段落添加。">点击左上角「+」，或从文本按段落添加。</p></li><li><strong data-i18n="描述这一幕">描述这一幕</strong><p data-i18n="填写画面、动作、运镜和声音；内容会自动保存。">填写画面、动作、运镜和声音；内容会自动保存。</p></li><li><strong data-i18n="生成与预览">生成与预览</strong><p data-i18n="生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。">生成单镜或所有待完成镜头，实际速度取决于所选后端。可以离开页面，后台继续处理。</p></li><li><strong data-i18n="排出你的故事">排出你的故事</strong><p data-i18n="拖拽时间线调整顺序，全部完成后导出整片。">拖拽时间线调整顺序，全部完成后导出整片。</p></li></ol><div class="help-note"><span data-i18n="当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。">当前为本机单人版本。生成片段默认 5 秒，可导入视频、设置入点与出点并静音。点击「＋ 对白」创建 IndexTTS 2.5 独立人声，可上传参考音色、拖动起点、裁切、调节音量；需先部署语音环境。整片按时间线拼接并混合对白，导出统一为 864×480 / 24fps。独立生成镜头尚不保证角色一致。</span></div></dialog>
 <dialog id="nameDialog"><form method="dialog"><div class="dialog-heading"><h2 data-i18n="新建项目">新建项目</h2><button class="icon-button" value="cancel" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div><div class="field"><label for="newProjectName" data-i18n="项目名称">项目名称</label><input id="newProjectName" maxlength="80" placeholder="为你的故事命名" required data-i18n-placeholder="为你的故事命名"></div><div class="dialog-actions"><button class="button" value="cancel" formnovalidate data-i18n="取消">取消</button><button id="confirmNewProject" type="button" class="button primary" data-i18n="创建项目">创建项目</button></div></form></dialog>
 
+<dialog id="providerEditorDialog" class="provider-editor-dialog" aria-labelledby="providerEditorTitle">
+  <header class="provider-dialog-heading"><div><span id="providerEditorIcon"></span><h2 id="providerEditorTitle" data-i18n="供应商">供应商</h2></div><label class="mute-label provider-enable"><input id="providerEnabled" type="checkbox" form="providerForm" checked> <span data-i18n="启用">启用</span></label><button type="button" id="closeProviderEditor" class="icon-button" aria-label="关闭" data-i18n-aria-label="关闭">×</button></header>
+  <div class="provider-editor-scroll"><form id="providerForm" autocomplete="off" novalidate>
+
+      <div class="field"><label for="providerIdentity" data-i18n="供应商 ID">供应商 ID</label><input id="providerIdentity" readonly></div><div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPreset" data-i18n="供应商预设">供应商预设</label><select id="providerPreset"></select></div><div class="field"><label for="providerName" data-i18n="显示名称">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务" data-i18n-placeholder="例如：本机推理服务"></div></div>
+      <div class="field"><label for="providerURL">Base URL <span class="provider-protocol">OpenAI compatible</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint" data-i18n="填写 API 根路径；不要追加 /chat/completions。">填写 API 根路径；不要追加 /chat/completions。</p></div>
+      <div class="field"><label for="providerKey">API Key <span id="providerKeyState" data-i18n="未配置">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192" data-i18n-placeholder="本地无鉴权服务可留空"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> <span data-i18n="清除已保存密钥">清除已保存密钥</span></label></div>
+      <div class="models-section-heading"><h3 data-i18n="可用模型">可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small" data-i18n="获取模型列表">获取模型列表</button><button id="addModelRow" type="button" class="button small" data-i18n="+ 添加模型">+ 添加模型</button></div></div>
+      <p class="field-hint" data-i18n="别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。">别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。</p>
+      <label class="sr-only" for="providerModelSearch" data-i18n="筛选模型">筛选模型</label><input id="providerModelSearch" type="search" placeholder="筛选模型…" data-i18n-placeholder="筛选模型…"><div id="providerModelRows"></div><datalist id="discoveredModelNames"></datalist>
+      <label class="mute-label"><input id="providerUseForChat" type="checkbox"> <span data-i18n="设为主对话模型">设为主对话模型</span></label>
+      <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型" data-i18n-aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button" data-i18n="测试模型连接">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status" tabindex="-1"></p>
+    </form></div>
+  <footer class="provider-editor-actions"><div><button id="deleteProvider" type="button" class="text-link danger" data-i18n="删除供应商">删除供应商</button><button id="duplicateProvider" type="button" class="text-link" data-i18n="复制配置">复制配置</button></div><span id="providerDirty" role="status"></span><button type="button" id="cancelProviderEditor" class="button" data-i18n="取消">取消</button><button id="saveProvider" type="submit" form="providerForm" class="button primary" data-i18n="保存供应商">保存供应商</button></footer>
+</dialog>
+<div hidden><button id="openLocalModels"></button><button id="openImageAPI"></button><button id="openVideoAPI"></button></div>
 <dialog id="videoApiDialog">
   <form id="videoApiForm" autocomplete="off">
     <div class="dialog-heading"><h2 data-i18n="模力方舟视频生成">模力方舟视频生成</h2><button type="button" class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
@@ -345,27 +376,7 @@
     <div class="dialog-actions"><button type="submit" class="button primary" data-i18n="保存配置">保存配置</button></div>
   </form>
 </dialog>
-<dialog id="modelsDialog" class="models-dialog">
-  <div class="dialog-heading"><div><h2 data-i18n="对话模型配置">对话模型配置</h2></div><button class="icon-button close-dialog" aria-label="关闭" data-i18n-aria-label="关闭">×</button></div>
-  <div class="models-layout">
-    <aside class="models-sidebar"><div class="models-list-heading"><strong data-i18n="对话供应商">对话供应商</strong><button id="addProvider" class="icon-button" title="添加供应商" aria-label="添加供应商" data-i18n-title="添加供应商" data-i18n-aria-label="添加供应商">+</button></div><div id="providerList"></div><button id="openLocalModels" class="button small" data-i18n="本机直接推理">本机直接推理</button><button id="openImageAPI" class="button small" data-i18n="图像模型配置">图像模型配置</button><button id="openVideoAPI" class="button small" data-i18n="视频模型配置">视频模型配置</button></aside>
-    <section class="models-content"><nav class="model-section-links" aria-label="模型配置导航" data-i18n-aria-label="模型配置导航"><button type="button" data-model-section="providerForm" data-i18n="供应商配置">供应商配置</button><button type="button" data-model-section="agentModelBindings" data-i18n="Agent 模型分工">Agent 模型分工</button></nav><form id="providerForm" autocomplete="off" novalidate>
-      <div class="models-section-heading"><h3 id="providerHeading" data-i18n="添加供应商">添加供应商</h3><label class="mute-label"><input id="providerEnabled" type="checkbox" checked> <span data-i18n="启用">启用</span></label></div>
-      <div class="provider-grid"><div class="field"><label id="providerPresetLabel" for="providerPreset" data-i18n="供应商预设">供应商预设</label><select id="providerPreset"></select></div><div class="field"><label for="providerName" data-i18n="显示名称">显示名称</label><input id="providerName" maxlength="80" placeholder="例如：本机推理服务" data-i18n-placeholder="例如：本机推理服务"></div></div>
-      <div class="field"><label for="providerURL">Base URL <span data-i18n="OpenAI 兼容 Chat Completions">OpenAI 兼容 Chat Completions</span></label><input id="providerURL" type="url" placeholder="http://127.0.0.1:8000/v1" maxlength="2048"><p class="field-hint" data-i18n="填写 API 根路径；不要追加 /chat/completions。">填写 API 根路径；不要追加 /chat/completions。</p></div>
-      <div class="field"><label for="providerKey">API Key <span id="providerKeyState" data-i18n="未配置">未配置</span></label><input id="providerKey" type="password" autocomplete="new-password" placeholder="本地无鉴权服务可留空" maxlength="8192" data-i18n-placeholder="本地无鉴权服务可留空"><label class="mute-label clear-key"><input id="clearProviderKey" type="checkbox"> <span data-i18n="清除已保存密钥">清除已保存密钥</span></label><p class="field-hint" data-i18n="已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。">已存密钥不回显；留空保留原值。仅保存在本机，不写入浏览器存储。</p></div>
-      <div class="models-section-heading"><h3 data-i18n="可用模型">可用模型</h3><div class="model-tools"><button id="discoverModels" type="button" class="button small" data-i18n="获取模型列表">获取模型列表</button><button id="addModelRow" type="button" class="button small" data-i18n="+ 添加模型">+ 添加模型</button></div></div>
-      <p class="field-hint" data-i18n="别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。">别名供 Agent 选择，实际模型名按供应商填写。推理模型可标记。</p>
-      <div id="providerModelRows"></div><datalist id="discoveredModelNames"></datalist>
-      <label class="mute-label"><input id="providerUseForChat" type="checkbox"> <span data-i18n="设为主对话模型">设为主对话模型</span></label>
-      <button id="deleteProvider" type="button" class="button danger" data-i18n="删除供应商">删除供应商</button>
-      <div class="model-test"><select id="testModelSelect" aria-label="连接测试模型" data-i18n-aria-label="连接测试模型"></select><button id="testProvider" type="button" class="button" data-i18n="测试模型连接">测试模型连接</button></div><p id="providerTestResult" class="model-test-result" role="status" tabindex="-1"></p>
-    </form>
-    <section id="agentModelBindings" class="agent-model-bindings"><div class="models-section-heading"><h3 data-i18n="Agent 模型分工">Agent 模型分工</h3></div><div class="field"><label for="defaultAgentModel" data-i18n="主对话模型">主对话模型</label><select id="defaultAgentModel"></select></div><details class="specialist-models"><summary data-i18n="高级模型分工">高级模型分工</summary><div id="agentRoleBindings"></div></details><p class="field-hint" data-i18n="角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。">角色未单独指定时使用默认模型。对话面板将使用此处选择的模型，模型需要支持工具调用。</p></section>
-    </section>
-  </div>
-  <footer class="model-dialog-actions"><span id="providerDirty" class="field-hint" role="status"></span><div><button id="saveAgentModels" type="button" class="button" data-i18n="保存模型选择">保存模型选择</button><button id="saveProvider" type="submit" form="providerForm" class="button primary" data-i18n="保存供应商">保存供应商</button><button id="startModelChat" class="button" type="button" disabled data-i18n="开始对话">开始对话</button></div></footer>
-</dialog>
+
 <dialog
   id="candidatesDialog"
   class="candidates-dialog"
@@ -542,4 +553,5 @@
 <link rel="stylesheet" href="/media-player.css">
 <link rel="stylesheet" href="/extensions.css">
 <link rel="stylesheet" href="/omni-studio.css">
+<link rel="stylesheet" href="/settings.css">
 </body></html>

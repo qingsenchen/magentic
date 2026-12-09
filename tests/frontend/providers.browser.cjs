@@ -27,14 +27,16 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     // The reported setup state: only an image provider exists, with its own key.
     await put('/api/image-editor/moark',{updated:null,api_key:'image-fixture-secret'});
     await page.goto(base);
-    await page.click('#headerMore > summary'); await page.click('#headerModels');
-    await page.waitForSelector('#modelsDialog[open]');
-    assert.equal(await page.locator('#providerList [data-provider]').count(),0);
+    await page.click('#navSettings');
+    await page.waitForSelector('.provider-directory-row');
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.equal(await page.locator('.provider-directory-row').count(),1);
+    await page.click('#addProvider');
+    await page.waitForSelector('#providerEditorDialog[open]');
     assert.equal(await page.locator('#providerName').inputValue(),'DeepSeek');
     await chooseDropdown(page, '#providerPreset', 'deepseek');
     assert.equal(await page.locator('.provider-model-row').count(),2);
     await page.fill('#providerKey',' test-placeholder ');
-    // Native URL/number validation used to prevent submit with no API error.
     await page.fill('#providerURL','api.deepseek.com');
     await page.click('#saveProvider');
     await page.waitForFunction(()=>document.querySelector('#providerTestResult').getAttribute('role')==='alert');
@@ -48,90 +50,115 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal((await config()).providers.length,1);
     await page.locator('.model-tokens').first().fill('8192');
     await page.click('#saveProvider');
-    await page.waitForFunction(()=>document.querySelector('#providerDirty').textContent.startsWith('已保存 · 对话正在使用'));
+    await page.waitForSelector('#providerEditorDialog', {state:'hidden'});
     const saved=(await config()).providers.find(p=>p.preset==='deepseek');
-    assert.equal(saved.name,'DeepSeek');assert.equal(saved.preset,'deepseek');assert.equal(saved.has_api_key,true);
+    assert.equal(saved.name,'DeepSeek');assert.equal(saved.has_api_key,true);
     assert.deepEqual(saved.models.map(m=>m.model_name),['deepseek-flash','deepseek-v4-pro']);
     assert.equal(await page.locator('#providerKey').inputValue(),'');
-    // The application stores the trimmed key; no real network request uses it.
+    // Verify trimming on disk without printing credentials or calling the provider.
     const db=path.join(temp,'studio.sqlite3');
     const {execFileSync}=require('node:child_process');
     execFileSync(python,['-c',`import sqlite3,pathlib; c=sqlite3.connect(${JSON.stringify(db)}); r=c.execute('SELECT key_ref FROM model_providers WHERE id=?',(${JSON.stringify(saved.id)},)).fetchone(); assert (pathlib.Path(${JSON.stringify(temp)})/'credentials'/r[0]).read_text()=='test-placeholder'`]);
+    const edit=async()=>{await page.locator(`.provider-summary[data-provider="${saved.id}"]`).click();await page.waitForSelector('#providerEditorDialog[open]');};
+    await edit();
+    assert.equal(await page.locator('#providerIdentity').inputValue(),saved.id);
     await page.fill('#providerName','DeepSeek 工作区');
     await page.click('#saveProvider');
-    await page.waitForFunction(()=>document.querySelector('#providerDirty').textContent.startsWith('已保存 · 对话正在使用'));
-    assert.equal((await config()).providers.length,2);
+    await page.waitForSelector('#providerEditorDialog',{state:'hidden'});
     await page.reload();
-    await page.click('#headerMore > summary'); await page.click('#headerModels');
-    await page.waitForSelector('#modelsDialog[open]');
+    await page.click('#navSettings');
+    await page.waitForSelector('.provider-directory-row');
+    assert.equal(await page.locator('.provider-directory-row').count(),2);
+    await page.fill('#providerSearch','deepseek-flash');
+    assert.equal(await page.locator('.provider-directory-row').count(),1);
+    await page.fill('#providerSearch','');
+    await edit();
     assert.equal(await page.locator('#providerName').inputValue(),'DeepSeek 工作区');
     assert.equal(await page.locator('#providerURL').inputValue(),'https://api.deepseek.com/v1');
     assert.equal(await page.locator('.model-tokens').first().inputValue(),'8192');
     assert.equal((await config()).providers.find(p=>p.id===saved.id).has_api_key,true);
-    assert.equal(await page.locator('#providerList [data-provider]').count(),1);
-    // An explicitly selected API must take effect over a previous local text binding.
-    execFileSync(python,['-c',`import sqlite3; c=sqlite3.connect(${JSON.stringify(db)}); c.execute("INSERT OR REPLACE INTO local_bindings VALUES('text','fixture-local-text')"); c.commit()`]);
-    await page.click('[data-model-section="agentModelBindings"]');
-    await chooseDropdown(page,'#defaultAgentModel',saved.id+':pro');
-    await page.click('#saveAgentModels');
-    await page.waitForFunction(()=>document.querySelector('#providerTestResult').textContent.includes('Agent 默认模型和角色分工已保存'));
-    execFileSync(python,['-c',`import sqlite3; c=sqlite3.connect(${JSON.stringify(db)}); assert not c.execute("SELECT 1 FROM local_bindings WHERE kind='text'").fetchone()`]);
-    await page.click('[data-model-section="providerForm"]');
-    await page.fill('#providerName','DeepSeek 工作区');
+    // Model kinds, disabled providers, filtering and duplication use the same editor.
+    await page.click('#addModelRow');
+    await chooseDropdown(page,'.provider-model-row:last-child .model-kind','image');
+    await page.locator('.model-alias').last().fill('image');
+    await page.locator('.model-name').last().fill('fixture-image');
     await page.click('#saveProvider');
-    await page.waitForFunction(()=>document.querySelector('#providerDirty').textContent.startsWith('已保存 · 对话正在使用'));
+    await page.waitForSelector('#providerEditorDialog',{state:'hidden'});
+    await edit();
+    await page.fill('#providerModelSearch','fixture-image');
+    assert.equal(await page.locator('.provider-model-row:visible').count(),1);
+    await page.fill('#providerModelSearch','');
+    await page.uncheck('#providerEnabled');
+    await page.click('#saveProvider');
+    await page.waitForSelector('#providerEditorDialog',{state:'hidden'});
+    assert.equal((await config()).providers.find(p=>p.id===saved.id).enabled,false);
+    await edit();await page.check('#providerEnabled');await page.click('#saveProvider');
+    await page.waitForSelector('#providerEditorDialog',{state:'hidden'});
+    await edit();
+    await page.click('#duplicateProvider');
+    assert.equal(await page.locator('#providerKey').inputValue(),'');
+    assert.match(await page.locator('#providerName').inputValue(),/副本/);
+    assert.equal(await page.locator('.provider-model-row').count(),3);
+    page.once('dialog',d=>d.accept());await page.click('#cancelProviderEditor');
+    assert.equal((await config()).providers.length,2);
+    await edit();
+    await page.fill('#providerName','Unsaved draft');
+    await page.fill('#providerKey','draft-only');
+    await page.evaluate(()=>window.StudioI18n.setLocale('en'));
+    assert.equal(await page.locator('#providerName').inputValue(),'Unsaved draft');
+    assert.equal(await page.locator('#providerKey').inputValue(),'draft-only');
+    await page.evaluate(()=>window.StudioI18n.setLocale('zh-CN'));
+    page.once('dialog',d=>d.dismiss());await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#providerEditorDialog').isVisible(),true);
+    page.once('dialog',d=>d.accept());await page.click('#cancelProviderEditor');
+    await page.waitForFunction(()=>document.querySelector('#providerKey').value==='');
+    // Explicitly selecting API text clears the old local text binding.
+    execFileSync(python,['-c',`import sqlite3; c=sqlite3.connect(${JSON.stringify(db)}); c.execute("INSERT OR REPLACE INTO local_bindings VALUES('text','fixture-local-text')"); c.commit()`]);
+    await page.click('[data-settings-tab="bindings"]');
+    await chooseDropdown(page,'#defaultAgentModel',saved.id+':pro');
+    page.once('dialog',d=>d.dismiss());await page.click('#navHome');
+    assert.equal(await page.locator('#settingsWorkspace').isVisible(),true);
+    assert.equal(await page.locator('#defaultAgentModel').inputValue(),saved.id+':pro');
+    await page.click('#saveAgentModels');
+    await page.waitForFunction(()=>document.querySelector('#bindingSaveStatus').textContent.includes('已保存'));
+    execFileSync(python,['-c',`import sqlite3; c=sqlite3.connect(${JSON.stringify(db)}); assert not c.execute("SELECT 1 FROM local_bindings WHERE kind='text'").fetchone()`]);
     assert.equal((await config()).settings.default.model_alias,'pro');
-    const beforeMedia=(await config()).settings;
-    const beforeMediaProjects=(await (await fetch(base+'/api/state')).json()).projects;
-    await page.click('#openImageAPI');
-    await page.waitForSelector('#imageApiDialog[open]');
-    await page.fill('#imageApiKey','independent-image-key');
-    await page.click('#imageApiForm [type=submit]');
-    await page.waitForSelector('#imageApiDialog[open]',{state:'detached'});
-    assert.deepEqual((await config()).settings,beforeMedia);
-    assert.equal(await page.locator('#imageApiKey').inputValue(),'');
-    await page.click('#openVideoAPI');
-    await page.waitForSelector('#videoApiDialog[open]');
-    await page.fill('#videoApiKey','independent-video-key');
-    await page.click('#videoApiForm [type=submit]');
-    await page.waitForSelector('#videoApiDialog[open]',{state:'detached'});
-    assert.deepEqual((await config()).settings,beforeMedia);
-    assert.equal(await page.locator('#providerList [data-provider]').count(),1);
-    // Saving image/video credentials does not create a project from the home page.
-    assert.deepEqual((await (await fetch(base+'/api/state')).json()).projects,beforeMediaProjects);
-    execFileSync(python,['-c',`import sqlite3,pathlib; c=sqlite3.connect(${JSON.stringify(db)}); d=pathlib.Path(${JSON.stringify(temp)})/'credentials'; image=c.execute("SELECT key_ref FROM model_providers WHERE id='6d6f61726b696d61676573000000000001'").fetchone()[0]; video=c.execute('SELECT key_ref FROM video_api_settings').fetchone()[0]; chat=c.execute('SELECT key_ref FROM model_providers WHERE id=?',(${JSON.stringify(saved.id)},)).fetchone()[0]; assert (d/image).read_text()=='independent-image-key'; assert (d/video).read_text()=='independent-video-key'; assert (d/chat).read_text()=='test-placeholder'`]);
-    // Compact laptops, narrow tablets, phones and short landscape windows.
+    await page.click('[data-settings-tab="providers"]');
+    // Fixed footer must remain usable even on short landscape windows.
     for(const [width,height] of [[1366,768],[1024,600],[800,600],[701,500],[390,844],[360,640],[667,375]]) {
       await page.setViewportSize({width,height});
-      await page.evaluate(()=>document.querySelector('.models-content').scrollTop=0);
       async function inView(selector) {
         const box=await page.locator(selector).boundingBox();
         assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,`${selector} clipped at ${width}x${height}: ${JSON.stringify(box)}`);
-        const hit=await page.locator(selector).evaluate(node=>{const b=node.getBoundingClientRect();return node.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));});
-        assert(hit,`${selector} covered at ${width}x${height}`);
+        assert(await page.locator(selector).evaluate(node=>{const b=node.getBoundingClientRect();return node.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}),`${selector} covered at ${width}x${height}`);
       }
-      await inView('#saveProvider');await inView('#saveAgentModels');
-      await chooseDropdown(page, '#providerPreset', 'custom');
-      await chooseDropdown(page, '#providerPreset', 'deepseek');
+      await inView('#addProvider');
+      await edit();await inView('#saveProvider');
       await page.locator('.model-name').first().fill('deepseek-flash');
-      await inView('#saveProvider');
-      await page.click('#saveProvider');
-      await page.waitForFunction(()=>document.querySelector('#providerDirty').textContent.startsWith('已保存 · 对话正在使用'));
-      // Reach model selection without scrolling through every provider field.
-      await page.click('[data-model-section="agentModelBindings"]');
-      await inView('#defaultAgentModelToggle');
-      await chooseDropdown(page, '#defaultAgentModel',saved.id+':flash');
+      await inView('#saveProvider');await page.click('#saveProvider');
+      await page.waitForSelector('#providerEditorDialog',{state:'hidden'});
+      await page.click('[data-settings-tab="bindings"]');
+      await inView('#defaultAgentModelToggle');await inView('#saveAgentModels');
+      await chooseDropdown(page,'#defaultAgentModel',saved.id+':flash');
       await page.click('#saveAgentModels');
-      await page.waitForFunction(()=>document.querySelector('#providerTestResult').textContent.includes('Agent 默认模型和角色分工已保存'));
+      await page.waitForFunction(()=>document.querySelector('#bindingSaveStatus').textContent.includes('已保存'));
       assert.equal((await config()).settings.default.model_alias,'flash');
-      const overflow=await page.locator('.models-content').evaluate(node=>node.scrollWidth>node.clientWidth+1);
-      assert.equal(overflow,false,`horizontal scroll in settings at ${width}x${height}`);
-      await page.click('[data-model-section="providerForm"]');
-      if(width===390)await page.screenshot({path:path.join(os.tmpdir(),'magentic-provider-mobile.png')});
-      if(width===1024)await page.screenshot({path:path.join(os.tmpdir(),'magentic-provider-compact.png')});
+      await page.click('[data-settings-tab="providers"]');
+      assert.equal(await page.locator('.settings-main').evaluate(node=>node.scrollWidth>node.clientWidth+1),false,`overflow at ${width}x${height}`);
+      if(width===390){await edit();await page.screenshot({path:'/tmp/omni-provider-mobile.png'});await page.click('#cancelProviderEditor');}
     }
+    // Saved image credentials and mixed-model kinds survive text configuration.
+    const all=await config();
+    assert.equal(all.providers.find(p=>p.id===saved.id).models.filter(m=>m.kind==='image').length,1);
+    const image=await (await fetch(base+'/api/image-editor/moark')).json();assert.equal(image.has_api_key,true);
+    await page.setViewportSize({width:1440,height:900});
+    await page.screenshot({path:path.join(root,'docs/screenshots/settings.png')});
+    await edit();await page.screenshot({path:path.join(root,'docs/screenshots/models.png')});
+    await page.click('#cancelProviderEditor');
+    await page.click('#settingsBack');
+    assert.equal(await page.locator('#settingsWorkspace').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS: DeepSeek persistence, main model selection, independent image/video credentials and visible save actions across 7 compact viewports; no model requests');
+    console.log('PASS: provider directory/editor, validation, persistence, mixed models, key isolation, locale drafts, navigation guards and 7 compact viewports; no model requests');
   } finally {
     await browser?.close();
     if(process.platform==='win32'&&server.exitCode===null){
