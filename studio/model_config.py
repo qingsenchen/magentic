@@ -21,6 +21,7 @@ PRESETS = [
     {'id': 'deepseek', 'name': 'DeepSeek', 'base_url': 'https://api.deepseek.com/v1',
      'models': [{'alias': 'flash', 'model_name': 'deepseek-flash'},
                 {'alias': 'pro', 'model_name': 'deepseek-v4-pro'}]},
+    {'id': 'openai', 'name': 'OpenAI', 'base_url': 'https://api.openai.com/v1', 'models': []},
     {'id': 'openrouter', 'name': 'OpenRouter', 'base_url': 'https://openrouter.ai/api/v1', 'models': []},
     {'id': 'siliconflow', 'name': '硅基流动', 'base_url': 'https://api.siliconflow.cn/v1', 'models': []},
     {'id': 'volcano', 'name': '火山方舟', 'base_url': 'https://ark.cn-beijing.volces.com/api/v3', 'models': []},
@@ -37,7 +38,15 @@ def initialize(con):
     CREATE TABLE IF NOT EXISTS agent_model_settings(
         id INTEGER PRIMARY KEY CHECK(id=1), config TEXT NOT NULL);
     INSERT OR IGNORE INTO agent_model_settings VALUES(1, '{"default":null,"roles":{}}');
+    CREATE TABLE IF NOT EXISTS provider_text_models(provider_id TEXT PRIMARY KEY,models TEXT NOT NULL);
     ''')
+    # Existing text aliases remain usable; connections no longer store model data.
+    for row in con.execute('SELECT id,config FROM model_providers').fetchall():
+        config = json.loads(row['config'])
+        if 'models' in config:
+            models = config.pop('models')
+            con.execute('INSERT OR IGNORE INTO provider_text_models VALUES(?,?)', (row['id'], json.dumps(models)))
+            con.execute('UPDATE model_providers SET config=? WHERE id=?', (json.dumps(config), row['id']))
 
 
 def validated(payload):
@@ -95,11 +104,27 @@ def validated(payload):
                 enabled=payload.get('enabled', True), models=clean)
 
 
+def models_for(provider):
+    """Text configurations and implemented media adapters share selection references."""
+    from . import model_adapters
+    text = [m for m in provider.get('models', []) if m.get('kind', 'text') == 'text']
+    media = [dict(alias=next((m['alias'] for m in provider.get('models',[]) if m.get('kind')==a.kind and m['model_name']==a.model),a.id), model_name=a.model, kind=a.kind, adapter_id=a.id,
+                  max_output_tokens=4096, is_reasoning=False)
+             for a in model_adapters.for_provider(provider)]
+    return text + media
+
+
 def get_provider(con, identity):
     row = con.execute('SELECT * FROM model_providers WHERE id=?', (identity,)).fetchone()
     if row is None:
         raise ValueError('模型供应商不存在')
-    return dict(row)
+    result = dict(row)
+    config = json.loads(result['config'])
+    models = con.execute('SELECT models FROM provider_text_models WHERE provider_id=?',(identity,)).fetchone()
+    if models: config['models'] = json.loads(models[0])
+    config.setdefault('models', [])
+    result['config'] = json.dumps(config)
+    return result
 
 
 def public(row):
@@ -107,7 +132,8 @@ def public(row):
 
 
 def list_config(con):
-    providers = [public(r) for r in con.execute('SELECT * FROM model_providers ORDER BY updated,id')]
+    rows = [get_provider(con,r['id']) for r in con.execute('SELECT id FROM model_providers ORDER BY updated,id')]
+    providers = [dict(public(r),available_models=models_for(json.loads(r['config']))) for r in rows]
     settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
     return dict(providers=providers, settings=settings, presets=PRESETS, default_preset=DEFAULT_PRESET, roles=ROLES)
 
@@ -127,8 +153,13 @@ def read_key(data, row):
 
 
 def save(con, data, payload, identity=None):
-    config = validated(payload)
     old = get_provider(con, identity) if identity else None
+    # Connections may be edited without rewriting independently managed models.
+    if 'models' not in payload:
+        previous = json.loads(old['config']) if old else None
+        initial = next((p['models'] for p in PRESETS if p['id'] == payload.get('preset')), [])
+        payload = dict(payload, models=previous.get('models', []) if previous else initial)
+    config = validated(payload)
     if old and payload.get('updated') != old['updated']:
         raise ValueError('供应商配置已更新，请重新选择后编辑')
     key = payload.get('api_key', '')
@@ -152,7 +183,8 @@ def save(con, data, payload, identity=None):
     identity = identity or uuid.uuid4().hex
     try:
         con.execute('INSERT INTO model_providers VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,key_ref=excluded.key_ref,updated=excluded.updated',
-                    (identity, json.dumps(config, ensure_ascii=False), key_ref, time.time()))
+                    (identity, json.dumps({k:v for k,v in config.items() if k!='models'}, ensure_ascii=False), key_ref, time.time()))
+        con.execute('INSERT OR REPLACE INTO provider_text_models VALUES(?,?)',(identity,json.dumps(config['models'])))
         prune_settings(con)
         settings = json.loads(con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()[0])
         # Saving the first usable provider completes chat setup in one step.
@@ -174,6 +206,12 @@ def cleanup_keys(con, data):
     referenced = {r[0] for r in con.execute('SELECT key_ref FROM model_providers WHERE key_ref IS NOT NULL')}
     if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_ai_requests'").fetchone():
         referenced.update(r[0] for r in con.execute("SELECT r.key_ref FROM image_ai_requests r JOIN jobs j ON j.id=r.job_id WHERE r.key_ref IS NOT NULL AND j.status IN ('queued','running')"))
+    if 'snapshot' in {r[1] for r in con.execute('PRAGMA table_info(jobs)')}:
+        for row in con.execute("SELECT snapshot FROM jobs WHERE status IN ('queued','running')"):
+            snapshot = json.loads(row[0])
+            if isinstance(snapshot, dict):
+                reference = snapshot.get('remote_video', {}).get('key_ref')
+                if reference: referenced.add(reference)
     directory = data / 'credentials'
     if directory.is_dir():
         for path in directory.glob('*.key'):
@@ -190,9 +228,10 @@ def valid_selection(con, choice, kind=None):
         raise ValueError('模型选择格式无效')
     row = get_provider(con, choice['provider_id'])
     provider = json.loads(row['config'])
-    if not provider['enabled'] or choice['model_alias'] not in {m['alias'] for m in provider['models']}:
+    models = models_for(provider)
+    if not provider['enabled'] or choice['model_alias'] not in {m['alias'] for m in models}:
         raise ValueError('请选择已启用供应商中的有效模型')
-    if kind and next(m for m in provider['models'] if m['alias']==choice['model_alias']).get('kind','text')!=kind:
+    if kind and next(m for m in models if m['alias']==choice['model_alias']).get('kind','text')!=kind:
         raise ValueError('请选择匹配任务类型的模型')
     return dict(provider_id=choice['provider_id'], model_alias=choice['model_alias'])
 

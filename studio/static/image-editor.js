@@ -224,12 +224,8 @@
     el("imageAILayerCountField").hidden=el("imageAIOperation").value!=="layers";
     el("imageAISourceField").hidden=el("imageAIOperation").value==="generate";
   }
-  el("imageAIConfigure").onclick=()=>{el("imageProviderForm").hidden=!el("imageProviderForm").hidden;if(!el("imageProviderForm").hidden)el("imageProviderURL").focus();};
-  el("imageProviderForm").onsubmit=async event=>{
-    event.preventDefault();const button=event.submitter;button.disabled=true;
-    try{const choice=await request("/api/image-editor/providers",{name:el("imageProviderName").value.trim(),base_url:el("imageProviderURL").value.trim(),api_key:el("imageProviderKey").value.trim(),model_name:el("imageProviderModel").value.trim()});el("imageProviderKey").value="";el("imageProviderForm").hidden=true;await loadModels();el("imageAIModel").value=choice.provider_id+":"+choice.model_alias;modelOperations();invalidateApproval();window.dispatchEvent(new Event("model-providers-changed"));}
-    catch(error){el("imageProviderStatus").textContent=error.message;}finally{button.disabled=false;}
-  };window.addEventListener("model-providers-changed",()=>{invalidateApproval();loadModels();});
+  el("imageAIConfigure").onclick=()=>window.StudioProviderSettings.open();
+  window.addEventListener("model-providers-changed",()=>{invalidateApproval();loadModels();});
   for(const id of ["imageAIModel","imageAISource","imageAIOperation","imageAILayerCount","chatInput"])el(id).addEventListener("input",()=>{invalidateApproval();modelOperations();});
   el("imageAIModel").addEventListener("change",modelOperations);
   el("imageAISource").addEventListener("change",invalidateApproval);
@@ -298,7 +294,7 @@
   }
   el("imageAIAddResult").onclick=run(async()=>{const result=aiResult;if(!result||result.identity!==pid)return;if(doc.layers.length+result.files.length>100)throw Error(t("每个图像项目最多 100 个图层"));for(const file of result.files){if(pid!==result.identity)return;await addImage({...file,name:file.name||t("AI 图像")},result.identity);}aiResult=null;el("imageAIResult").hidden=true;await flush();});
   async function load(identity,name){
-    const token=++loadVersion;pid=identity;doc=null;decoded.clear();filteredLayers.clear();history=[];historyIndex=-1;dirty=false;selection=null;maskUsed=false;selected=null;invalidateApproval();taskPrompt="";el("imageAIPrompt").textContent="";el("imageChatTask").hidden=true;el("imageProviderForm").hidden=true;el("imageProviderKey").value="";
+    const token=++loadVersion;pid=identity;doc=null;decoded.clear();filteredLayers.clear();history=[];historyIndex=-1;dirty=false;selection=null;maskUsed=false;selected=null;invalidateApproval();taskPrompt="";el("imageAIPrompt").textContent="";el("imageChatTask").hidden=true;
     canvas.width=0;overlay.width=0;el("imageDocumentName").textContent=name;el("imageLoadStatus").hidden=false;el("imageLoadStatus").textContent=t("读取中…");el("imageLayerList").replaceChildren();
     try{const value=await request(`/api/projects/${identity}/image-editor`);if(token!==loadVersion)return;doc=value.document;revision=value.revision;selected=doc.layers.at(-1)?.id||null;resetMask();await loadImages();if(token!==loadVersion)return;history=[JSON.stringify(doc)];historyIndex=0;render();requestAnimationFrame(fit);el("imageSaveStatus").textContent=t("已保存到本机");
       clearTimeout(aiTimer);activeAI=null;aiResult=null;el("imageAIResult").hidden=true;el("imageAIStatus").textContent="";
@@ -313,7 +309,7 @@
     loadModels();
   }
   window.addEventListener("workspace-state",event=>{if(event.detail.projectType==="image"){el("imageDocumentName").textContent=event.detail.projectName;if(pid!==event.detail.projectId)load(event.detail.projectId,event.detail.projectName);}});
-  window.addEventListener("workspace-layout",()=>{if(layout.getPage()==="image")requestAnimationFrame(fit);else{el("imageProviderKey").value="";el("imageProviderForm").hidden=true;}});
+  window.addEventListener("workspace-layout",()=>{if(layout.getPage()==="image")requestAnimationFrame(fit);});
   window.addEventListener("resize",()=>{if(layout.getPage()==="image")fit();});
   window.addEventListener("language-change",()=>{setTool(tool);if(doc)render();loadModels();});
   window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});

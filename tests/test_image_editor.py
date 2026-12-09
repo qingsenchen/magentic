@@ -86,8 +86,8 @@ class ImageEditorTest(unittest.TestCase):
         http=ThreadingHTTPServer(('127.0.0.1',0),Fake);thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
         try:
             provider='c'*32
-            config=dict(name='Fake Images',base_url=f'http://127.0.0.1:{http.server_port}/v1',enabled=True,models=[dict(alias='image',kind='image',model_name='test-image')])
-            with server.db() as con:con.execute('INSERT INTO model_providers VALUES(?,?,NULL,?)',(provider,json.dumps(config),time.time()))
+            config=dict(name='Fake Images',preset='openai',base_url=f'http://127.0.0.1:{http.server_port}/v1',enabled=True,models=[dict(alias='image',kind='image',model_name='gpt-image-1')])
+            with server.db() as con:provider=model_config.save(con,server.DATA,dict(config,api_key='fixture-key'))
             body=dict(request_id='request-1',prompt='Change the sky',operation='inpaint',image_id=self.file['id'],mask_id=self.file['id'],model=dict(provider_id=provider,model_alias='image'),confirmed=False)
             with self.assertRaises(ValueError):image_editor.enqueue(server,self.pid,body)
             body['confirmed']=True;jid=image_editor.enqueue(server,self.pid,body)
@@ -113,7 +113,7 @@ class ImageEditorTest(unittest.TestCase):
 
     def test_moark_cards_configuration_and_chat_isolation(self):
         cards=[m for m in model_library.inventory(server,self.pid)['models'] if m['kind']=='image']
-        self.assertEqual({m['name'] for m in cards},{'z-image-turbo','qwen-image-edit','qwen-image-layered'})
+        self.assertEqual(cards, [], 'No API cards without a provider connection')
         self.assertTrue(all(not m['ready'] for m in cards))
         saved=moark_images.save(server,dict(updated=None,api_key='fixture-moark-key'))
         self.assertTrue(saved['has_api_key'])

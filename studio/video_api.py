@@ -170,7 +170,7 @@ def resume(app, job_id):
 
 
 def _key(data, reference):
-    if not isinstance(reference, str) or Path(reference).name != reference or not reference.endswith('.video-key'):
+    if not isinstance(reference, str) or Path(reference).name != reference or not reference.endswith(('.video-key', '.key')):
         raise ValueError('视频 API 凭据引用无效')
     try:
         return (Path(data) / 'credentials' / reference).read_text()

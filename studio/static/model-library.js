@@ -22,10 +22,10 @@
   }
   function cardProvider(model) {
     const provider=model.provider||(model.source==='modelscope'?'ModelScope':model.source==='startup'?t('启动配置'):t('本机'));
-    return `<span class="model-card-provider">${model.provider==='Moark'?'<svg aria-hidden="true"><use href="/provider-icons.svg#moark"/></svg>':''}${esc(provider)}</span>`;
+    return `<span class="model-card-provider">${model.vendor||model.provider==='Moark'?'<svg aria-hidden="true"><use href="/provider-icons.svg#'+esc(model.vendor||'moark')+'"/></svg>':''}${esc(provider)}</span>`;
   }
   function discoveryCard(model) {
-    return `<article class="model-library-row model-card">${cardHeader(model)}${cardTags(model)}<footer class="model-card-footer">${cardProvider(model)}<div class="model-library-buttons">${model.source==='api'?`<span class="model-card-note">${t('平台计费')}</span><button class="button small" data-model-config-api="api:${esc(model.id)}">${t('配置')}</button>`:`<a class="text-link" href="${esc(model.homepage)}" target="_blank" rel="noreferrer" title="ModelScope">↗</a><a class="text-link" href="${esc(model.license_url)}" target="_blank" rel="noreferrer">${t('许可')}</a><button class="button small" data-model-import="${model.engine}">${t('导入已有权重')}</button><button class="button small primary" data-model-download="${model.id}">${t('下载模型')}</button>`}</div></footer></article>`;
+    return `<article class="model-library-row model-card">${cardHeader(model)}${cardTags(model)}<footer class="model-card-footer">${cardProvider(model)}<div class="model-library-buttons">${model.source==='api'?`<span class="model-card-note">${t('平台计费')}</span><button class="button small" data-model-adapter="${esc(model.id)}">${t('配置')}</button>`:`<a class="text-link" href="${esc(model.homepage)}" target="_blank" rel="noreferrer" title="ModelScope">↗</a><a class="text-link" href="${esc(model.license_url)}" target="_blank" rel="noreferrer">${t('许可')}</a><button class="button small" data-model-import="${model.engine}">${t('导入已有权重')}</button><button class="button small primary" data-model-download="${model.id}">${t('下载模型')}</button>`}</div></footer></article>`;
   }
   function installedCard(model) {
     const current=data.selection.id===model.id;
@@ -127,31 +127,25 @@
       });
     };
   }
-  async function apiEditor() {
-    const config=await api('/api/video-api');
-    editing={type:'api'};paint();
-    el('modelInstallEditor').innerHTML=`<button type="button" class="text-link" data-model-back>← ${t('返回列表')}</button><h3>MiniMax H3 · Moark API</h3><form id="libraryApiForm" class="model-api-form"><div class="field"><label>API Key <span>${t(config.has_api_key?'已保存 · 留空保留':'未配置')}</span><input name="api_key" type="password" autocomplete="new-password" maxlength="8192"></label></div><label class="mute-label"><input type="checkbox" name="clear_api_key">${t('清除已保存密钥')}</label><div class="model-engine-fields"><label>${t('视频时长（秒）')}<select name="duration_seconds">${[5,6].map(n=>`<option value="${n}" ${config.duration_seconds===n?'selected':''}>${n}</option>`).join('')}</select></label><label>${t('宽高比')}<select name="aspect_ratio">${['16:9','9:16','1:1'].map(r=>`<option ${config.aspect_ratio===r?'selected':''}>${r}</option>`).join('')}</select></label></div><p class="field-hint">${t('平台计费')}</p><button class="button primary" type="submit">${t('保存')}</button></form>`;
-    el('libraryApiForm').onsubmit=event=>{
-      event.preventDefault();
-      perform(async()=>{
-        const form=new FormData(el('libraryApiForm'));
-        await api('/api/video-api',{configure_only:true,updated:config.updated,api_key:form.get('api_key').trim(),clear_api_key:form.has('clear_api_key'),duration_seconds:Number(form.get('duration_seconds')),aspect_ratio:form.get('aspect_ratio')},'PUT');
-        editing=null;tab='installed';await sync();
+  async function apiEditor(identity) {
+    const model=data.models.find(m=>m.id===identity);
+    if(!model)throw Error(t('请先配置模型'));
+    const config=await api('/api/model-library/api/'+identity);
+    editing={type:'api',model};paint();
+    el('modelInstallEditor').innerHTML=`<button type="button" class="text-link" data-model-back>← ${t('返回列表')}</button><h3>${esc(model.name)} · ${esc(model.provider)}</h3><button class="button small" data-model-provider="${model.provider_id}">${t('配置供应商')}</button>${model.kind==='video'?`<form id="libraryApiForm" class="model-api-form"><div class="model-engine-fields"><label>${t('视频时长（秒）')}<select name="duration_seconds">${[5,6].map(n=>`<option value="${n}" ${config.options.duration_seconds===n?'selected':''}>${n}</option>`).join('')}</select></label><label>${t('宽高比')}<select name="aspect_ratio">${['16:9','9:16','1:1'].map(r=>`<option ${config.options.aspect_ratio===r?'selected':''}>${r}</option>`).join('')}</select></label></div><button class="button primary" type="submit">${t('保存')}</button></form>`:''}`;
+    const form=el('libraryApiForm');
+    if(form)form.onsubmit=event=>{
+      event.preventDefault();perform(async()=>{
+        const fields=new FormData(form);
+        await api('/api/model-library/api/'+identity,{duration_seconds:Number(fields.get('duration_seconds')),aspect_ratio:fields.get('aspect_ratio')},'PUT');
+        editing=null;await sync();
       });
     };
   }
-  async function imageApiEditor() {
-    const config=await api('/api/image-editor/moark');
-    editing={type:'image-api'};paint();
-    el('modelInstallEditor').innerHTML=`<button type="button" class="text-link" data-model-back>← ${t('返回列表')}</button><h3>${t('图像 API · Moark')}</h3><p>z-image-turbo · qwen-image-edit · qwen-image-layered</p><form id="libraryImageApiForm" class="model-api-form"><div class="field"><label>API Key <span>${t(config.has_api_key?'已保存 · 留空保留':'未配置')}</span><input name="api_key" type="password" autocomplete="new-password" maxlength="8192"></label></div><label class="mute-label"><input type="checkbox" name="clear_api_key">${t('清除已保存密钥')}</label><p class="field-hint">${t('平台计费')}</p><button class="button primary" type="submit">${t('保存')}</button></form>`;
-    el('libraryImageApiForm').onsubmit=event=>{
-      event.preventDefault();perform(async()=>{
-        const form=new FormData(el('libraryImageApiForm'));
-        await api('/api/image-editor/moark',{updated:config.updated,api_key:form.get('api_key').trim(),clear_api_key:form.has('clear_api_key')},'PUT');
-        window.dispatchEvent(new Event('model-providers-changed'));
-        editing=null;tab='installed';await load();
-      });
-    };
+  async function configureAdapter(adapterId){
+    const model=data.models.find(m=>m.adapter_id===adapterId);
+    if(model)return apiEditor(model.id);
+    await window.StudioProviderSettings.open();
   }
   async function chooseImage(identity) {
     const model=data.models.find(m=>m.id===identity);
@@ -175,7 +169,9 @@
     if(button.dataset.modelImport){edit(null,button.dataset.modelImport);return;}
     if(button.dataset.modelEdit){edit(data.models.find(m=>m.id===button.dataset.modelEdit));return;}
     if(button.dataset.modelDownload){edit(null,'minimax_h3',button.dataset.modelDownload);return;}
-    if(button.hasAttribute('data-model-config-api')){perform(()=>button.dataset.modelConfigApi.startsWith('api:moark-')&&button.dataset.modelConfigApi!=='api:moark-h3'?imageApiEditor(button.dataset.modelConfigApi):apiEditor());return;}
+    if(button.dataset.modelAdapter){perform(()=>configureAdapter(button.dataset.modelAdapter));return;}
+    if(button.dataset.modelProvider){perform(()=>window.StudioProviderSettings.open(button.dataset.modelProvider));return;}
+    if(button.hasAttribute('data-model-config-api')){perform(()=>apiEditor(button.dataset.modelConfigApi));return;}
     if(button.dataset.modelUseImage){perform(()=>chooseImage(button.dataset.modelUseImage));return;}
     if(button.dataset.modelUse||button.dataset.modelDefault){perform(()=>choose(button.dataset.modelUse||button.dataset.modelDefault,!!button.dataset.modelDefault));return;}
     if(button.dataset.modelCheck){perform(async()=>{await api('/api/local-models/check',{model_id:button.dataset.modelCheck});editing=null;tab='running';await load();});return;}
@@ -200,6 +196,7 @@
     if(select.innerHTML!==markup)select.innerHTML=markup;
     select.value=identity||'';select.disabled=bridge.isLocked()||busy;
   });
+  window.addEventListener('model-providers-changed',()=>{data=null;editing=null;if(!el('modelLibraryWorkspace').hidden)load().catch(error=>{el('modelLibraryError').textContent=error.message;});});
   window.addEventListener('local-models-changed',()=>{if(!el('modelLibraryWorkspace').hidden&&!busy){editing=null;load().catch(error=>{el('modelLibraryError').textContent=error.message;});}});
   window.addEventListener('workspace-layout',event=>{
     clearInterval(timer);

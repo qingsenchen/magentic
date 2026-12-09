@@ -88,8 +88,6 @@ const root = path.resolve(__dirname, "../..");
     await page.click("#addProvider");
     await page.fill("#providerName", "不翻译的供应商");
     await page.fill("#providerKey", "test-unsaved-key");
-    await page.locator(".model-alias").first().fill("unsaved-alias");
-    await page.click("#addModelRow");
     await page.evaluate(() => window.StudioI18n.setLocale("zh-CN"));
     assert.equal(
       await page.locator("#providerName").inputValue(),
@@ -99,11 +97,6 @@ const root = path.resolve(__dirname, "../..");
       await page.locator("#providerKey").inputValue(),
       "test-unsaved-key",
     );
-    assert.equal(
-      await page.locator(".model-alias").first().inputValue(),
-      "unsaved-alias",
-    );
-    assert.equal(await page.locator(".provider-model-row").count(), 3);
     await page.evaluate(() => window.StudioI18n.setLocale("en"));
     assert.match(
       await page.locator("#agentRoleBindings").textContent(),

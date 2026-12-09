@@ -16,7 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import model_config, moark_images
+from . import model_config, moark_images, model_adapters
 
 MAX_BYTES = 25 * 1024**2
 
@@ -231,15 +231,19 @@ def remove_material(app,pid,identity):
 def models(app):
     with app.db() as con:
         config=model_config.list_config(con)
-    return dict(models=[dict(provider_id=p['id'],model_alias=m['alias'],name=p['name']+' / '+m['alias'],model=m['model_name'],operations=moark_images.operations(m['model_name'])) for p in config['providers'] if p['enabled'] for m in p['models'] if m.get('kind')=='image'])
+    return dict(models=[dict(provider_id=p['id'],model_alias=m['alias'],name=p['name']+' / '+m['model_name'],model=m['model_name'],
+                             operations=list(model_adapters.require(p,m['model_name'],'image').operations))
+                        for p in config['providers'] if p['enabled'] for m in p['available_models'] if m.get('kind')=='image'])
 
 
 def save_provider(app,body):
     name=body.get('model_name')
     if not isinstance(name,str) or not name.strip() or len(name)>256:raise ValueError('请填写图像模型 ID')
+    preset=body.get('preset','openai')
+    model_adapters.require(dict(preset=preset),name,'image')
     with app.db() as con:
         settings=con.execute('SELECT config FROM agent_model_settings WHERE id=1').fetchone()['config']
-        identity=model_config.save(con,app.DATA,dict(name=body.get('name') or 'Images API',preset='custom',base_url=body.get('base_url'),api_key=body.get('api_key',''),enabled=True,models=[dict(alias='image',kind='image',model_name=name.strip(),max_output_tokens=4096,is_reasoning=False)]))
+        identity=model_config.save(con,app.DATA,dict(name=body.get('name') or 'Images API',preset=preset,base_url=body.get('base_url'),api_key=body.get('api_key',''),enabled=True,models=[dict(alias='image',kind='image',model_name=name.strip(),max_output_tokens=4096,is_reasoning=False)]))
         # Registering an image provider must not silently select it for chat.
         con.execute('UPDATE agent_model_settings SET config=? WHERE id=1',(settings,))
     return dict(provider_id=identity,model_alias='image')
@@ -264,22 +268,23 @@ def enqueue(app,pid,body):
         if not choice:raise ValueError('请选择支持 Images API 的模型')
         provider=model_config.get_provider(con,choice['provider_id'])
         config=json.loads(provider['config'])
-        model=next(m for m in config['models'] if m['alias']==choice['model_alias'])
-        if operation not in moark_images.operations(model['model_name']):
+        model=next(m for m in model_config.models_for(config) if m['alias']==choice['model_alias'])
+        adapter=model_adapters.require(config,model['model_name'],'image')
+        if operation not in adapter.operations:
             raise ValueError('此模型不支持所选图像操作')
-        if moark_images.specification(model['model_name']) and len(prompt.strip())>2000:
+        if adapter.vendor=='moark' and len(prompt.strip())>2000:
             raise ValueError('Moark 图像提示词最多 2000 字')
         layer_count=body.get('layers',3)
         if operation=='layers' and (type(layer_count) is not int or not 2 <= layer_count <= 8):
             raise ValueError('分层数量应为 2～8')
-        if choice['provider_id']==moark_images.PROVIDER_ID and not provider['key_ref']:
-            raise ValueError('请先配置 Moark 图像 API 密钥')
+        if not provider['key_ref'] and config.get('preset')!='local':
+            raise ValueError('请先配置图像模型供应商密钥')
         source=file_row(con,pid,body.get('image_id')) if operation!='generate' else None
         mask=file_row(con,pid,body.get('mask_id')) if operation=='inpaint' else None
         if mask and (mask['width'],mask['height'])!=(source['width'],source['height']):
             raise ValueError('蒙版与图片尺寸必须一致')
         jid=app.uid();folder=app.DATA/'image-files';folder.mkdir(exist_ok=True)
-        snapshot=dict(prompt=prompt.strip(),operation=operation,provider=provider,model_name=model['model_name'],image=source,mask=mask,layers=layer_count,
+        snapshot=dict(prompt=prompt.strip(),operation=operation,provider=provider,adapter_id=adapter.id,model_name=model['model_name'],image=source,mask=mask,layers=layer_count,
                       model_selection=dict(name=config['name']+' / '+model['alias'],source='api',kind='image'))
         con.execute('INSERT INTO image_ai_requests VALUES(?,?,?,?)',(jid,pid,request_id,provider['key_ref']))
         con.execute('INSERT INTO jobs(id,project_id,kind,status,snapshot,path,created) VALUES(?,?,?,\'queued\',?,?,?)',(jid,pid,'image_edit',json.dumps(snapshot),str(folder/(jid+'.png')),time.time()))
@@ -323,21 +328,16 @@ def run_job(app,job):
             if con.execute('SELECT status FROM jobs WHERE id=?',(job['id'],)).fetchone()['status']=='cancelled':return
         provider=snapshot['provider'];config=json.loads(provider['config'])
         headers={'Accept':'application/json'}
-        if config['base_url'].rstrip('/')==moark_images.API_BASE:
+        adapter=model_adapters.get(snapshot['adapter_id']) if snapshot.get('adapter_id') else model_adapters.require(config,snapshot['model_name'],'image')
+        if adapter.vendor=='moark':
             headers['X-Failover-Enabled']='true'
         key=model_config.read_key(app.DATA,provider)
         if key:headers['Authorization']='Bearer '+key
-        fields=dict(model=snapshot['model_name'],prompt=snapshot['prompt'],n=1)
-        if 'gpt-image' in snapshot['model_name']:
-            fields.update(size='auto',output_format='png')
-        else:
-            fields.update(size='1024x1024',response_format='b64_json')
-        if layered:
-            fields=dict(model=snapshot['model_name'],layers=snapshot['layers'])
+        endpoint,fields,layered=model_adapters.image_request(adapter,snapshot['operation'],snapshot['prompt'],snapshot['layers'])
         if snapshot['operation']=='generate':
-            endpoint='/images/generations';payload=json.dumps(fields).encode();headers['Content-Type']='application/json'
+            payload=json.dumps(fields).encode();headers['Content-Type']='application/json'
         else:
-            endpoint='/images/layers' if layered else '/images/edits';boundary='Omni'+secrets.token_hex(16);parts=[]
+            boundary='Omni'+secrets.token_hex(16);parts=[]
             for name,value in fields.items():
                 parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
             for field,entry in [('image',snapshot['image']),('mask',snapshot['mask'])]:

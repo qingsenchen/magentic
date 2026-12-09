@@ -157,7 +157,8 @@ def begin_job(app, job):
     kind = {'generate': 'video', 'speech': 'audio', 'image': 'image'}[job['kind']]
     provider = app.SETTINGS['tts_provider'] if kind == 'audio' else app.SETTINGS['provider']
     source = 'api' if remote else 'local' if profile else 'demo' if provider == 'demo' else 'command'
-    identity = begin(app.DATA, source=source, kind=kind, provider_name='Moark' if remote else profile['name'] if profile else provider,
+    identity = begin(app.DATA, source=source, kind=kind, provider_name=remote.get('provider_name', 'Moark') if remote else profile['name'] if profile else provider,
+                     provider_id=remote.get('provider_id') if remote else None,
                      model=remote['model'] if remote else profile['id'] if profile else provider, operation='generate', job_id=job['id'],
                      project_id=job['project_id'], started=job['started'] or time.time())
     if kind == 'audio' and number(snapshot.get('voice_duration')) is not None:

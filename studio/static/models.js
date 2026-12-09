@@ -1,245 +1,127 @@
 'use strict';
+/** Settings own connections; text configuration and generation adapters are separate. */
 (() => {
-  const el = id => document.getElementById(id);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let data = null, selected = null, changed = false, bindingsChanged = false, busy = false, section = "providers", loading = null;
-  const report = (message, error = false) => {
-    const result=el('providerEditorDialog').open?el('providerTestResult'):el(section==='bindings'?'bindingSaveStatus':'settingsStatus');
-    result.textContent=message;result.classList.toggle('error',error);
-    result.setAttribute('role',error?'alert':'status');
-    if(error){result.scrollIntoView({block:'nearest'});result.focus({preventScroll:true});}
-  };
-  const notify = message => {el('providerDirty').textContent=message;};
-  async function request(path, body, method='POST') {
-    const response=await fetch(path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const value=await response.json();if(!response.ok)throw Error(window.StudioI18n.t(value.error || "") || window.StudioI18n.t("请求失败"));return value;
+  const el=id=>document.getElementById(id), t=(...args)=>window.StudioI18n.t(...args);
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let data, selected=null, changed=false, bindingsChanged=false, textChanged=false, busy=false, section='providers', loading;
+  const dirty=()=>changed||bindingsChanged||textChanged;
+  const icon=preset=>`<svg class="provider-icon" aria-hidden="true"><use href="/provider-icons.svg#${data.presets.some(p=>p.id===preset)?preset:'custom'}"/></svg>`;
+  const current=()=>data?.providers.find(p=>p.id===selected);
+  async function request(url,body,method='POST'){
+    const response=await fetch(url,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result=await response.json();if(!response.ok)throw Error(t(result.error||'请求失败'));return result;
   }
-  const current = () => data?.providers.find(p=>p.id===selected);
-  const icon = preset => `<svg class="provider-icon" aria-hidden="true"><use href="/provider-icons.svg#${data.presets.some(p=>p.id===preset)?preset:'custom'}"></use></svg>`;
-  function orderedProviders() {
-    const rank = id => {const index=data.presets.findIndex(p=>p.id===id);return index<0?data.presets.length:index;};
-    return data.providers.sort((a,b)=>rank(a.preset)-rank(b.preset)||a.name.localeCompare(b.name,window.StudioI18n.locale));
+  function report(message,error=false){
+    const node=el(el('providerEditorDialog').open?'providerTestResult':section==='bindings'?'bindingSaveStatus':'settingsStatus');
+    node.textContent=message;node.classList.toggle('error',error);node.setAttribute('role',error?'alert':'status');
+    if(error)node.scrollIntoView({block:'nearest'});
   }
-  function mark() {changed=true;notify(window.StudioI18n.t("有未保存的修改"));report('');}
-  function lock(value) {
+  function lock(value){
     busy=value;
-    for(const root of [el('settingsWorkspace'),el('providerEditorDialog')])root.querySelectorAll('button,input,select').forEach(node=>node.disabled=value);
-    if(!value){el('deleteProvider').disabled=!selected;el('testProvider').disabled=!selected||!current()?.models.some(m=>m.kind!=='image');el('discoverModels').disabled=!selected;el('startModelChat').disabled=!(data?.settings.default||data?.settings.roles.planner);el('duplicateProvider').disabled=!selected;}
+    for(const root of [el('settingsWorkspace'),el('providerEditorDialog')])root.querySelectorAll('button,input,select').forEach(n=>n.disabled=value);
+    if(!value){el('deleteProvider').disabled=!selected;el('duplicateProvider').disabled=!selected;el('startModelChat').disabled=!data?.settings.default;}
   }
-  function options(placeholder) {
-    let result=`<option value="">${placeholder}</option>`;
-    for(const provider of orderedProviders().filter(p=>p.enabled)) for(const model of provider.models.filter(m=>m.kind!=='image')) {
-      const value=provider.id+':'+model.alias;
-      result+=`<option value="${esc(value)}">${esc(provider.name)} / ${esc(model.alias)} · ${esc(model.model_name)}</option>`;
-    }
-    return result;
-  }
-  const encodeChoice = choice => choice?choice.provider_id+':'+choice.model_alias:'';
-  const decodeChoice = value => {if(!value)return null;const i=value.indexOf(':');return {provider_id:value.slice(0,i),model_alias:value.slice(i+1)};};
-  function renderBindings() {
-    el('defaultAgentModel').innerHTML=options(window.StudioI18n.t("尚未选择默认模型"));el('defaultAgentModel').value=encodeChoice(data.settings.default);
-    el('agentRoleBindings').innerHTML=data.roles.map(role=>`<div class="field"><label for="role-${role.id}">${esc(window.StudioI18n.t(role.name))}<span>${esc(window.StudioI18n.t(role.description))}</span></label><select id="role-${role.id}">${options(window.StudioI18n.t("使用默认模型"))}</select></div>`).join('');
-    for(const role of data.roles)el('role-'+role.id).value=encodeChoice(data.settings.roles[role.id]);
-  }
-  function list() {
+  async function run(action){if(busy)return;lock(true);try{await action();}catch(e){report(e.message,true);}finally{lock(false);}}
+  function mark(){changed=true;el('providerDirty').textContent=t('有未保存的修改');report('');}
+  function list(){
     const query=el('providerSearch').value.trim().toLowerCase();
-    const providers=orderedProviders().filter(p=>[p.name,p.base_url,...p.models.map(m=>m.model_name)].join(' ').toLowerCase().includes(query));
-    el('providerList').innerHTML=providers.length?providers.map(p=>`<article class="provider-directory-row"><button type="button" class="provider-summary" data-provider="${p.id}">${icon(p.preset)}<span><strong>${esc(p.name)}</strong><small>${esc(p.base_url)}</small></span></button><div class="provider-model-tags">${p.models.slice(0,3).map(m=>`<span>${esc(m.model_name)}</span>`).join('')}${p.models.length>3?`<small>+${p.models.length-3}</small>`:''}</div><div class="provider-directory-state"><span>${window.StudioI18n.html(p.enabled?'已启用':'已停用')}</span><small>${window.StudioI18n.html(p.has_api_key?'· 已存密钥':'未配置')}</small></div><button class="icon-button" type="button" data-provider="${p.id}" aria-label="${window.StudioI18n.html('编辑供应商')}">›</button></article>`).join(''):`<p class="field-hint">${window.StudioI18n.html(query?'没有匹配的供应商':'还没有供应商。点击 + 开始配置。')}</p>`;
+    const rank=p=>data.presets.findIndex(item=>item.id===p.preset);
+    const providers=[...data.providers].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)).filter(p=>[p.name,p.base_url,...p.available_models.map(m=>m.model_name)].join(' ').toLowerCase().includes(query));
+    el('providerList').innerHTML=providers.length?providers.map(p=>`<article class="provider-directory-row"><button type="button" class="provider-summary" data-provider="${p.id}">${icon(p.preset)}<span><strong>${esc(p.name)}</strong><small>${esc(p.base_url)}</small></span></button><div class="provider-directory-state"><span>${t(p.enabled?'已启用':'已停用')}</span><small>${t(p.has_api_key?'· 已存密钥':'未配置')}</small></div><button class="icon-button" data-provider="${p.id}" type="button" aria-label="${t('编辑供应商')}">›</button></article>`).join(''):`<p class="field-hint">${t(query?'没有匹配的供应商':'还没有供应商。点击 + 开始配置。')}</p>`;
   }
-  el('providerSearch').oninput=list;
-  el('providerModelSearch').oninput=()=>{
-    const query=el('providerModelSearch').value.toLowerCase();
-    [...el('providerModelRows').children].forEach(row=>row.hidden=![row.querySelector('.model-alias').value,row.querySelector('.model-name').value].join(' ').toLowerCase().includes(query));
-  };
-  function addRow(model={}) {
-    const row=document.createElement('div');row.className='provider-model-row';row.dataset.modelKind=model.kind||'text';
-    row.innerHTML=`<div class="field model-kind-field"><label>${window.StudioI18n.html("模型类型")}<select class="model-kind"><option value="text" ${model.kind!=='image'?'selected':''}>${window.StudioI18n.html("文本")}</option><option value="image" ${model.kind==='image'?'selected':''}>${window.StudioI18n.html("图片")}</option></select></label></div><div class="field"><label>${window.StudioI18n.html("模型别名")}<input class="model-alias" maxlength="80" placeholder="${window.StudioI18n.html("例如 storyboard")}" value="${esc(model.alias||'')}"></label></div><div class="field model-name-field"><label>${window.StudioI18n.html("实际模型名")}<input class="model-name" list="discoveredModelNames" maxlength="256" placeholder="${window.StudioI18n.html("供应商返回的模型 ID")}" value="${esc(model.model_name||'')}"></label></div><div class="field"><label>${window.StudioI18n.html("输出 Tokens")}<input class="model-tokens" type="number" min="1" max="1048576" value="${model.max_output_tokens||4096}"></label></div><label class="mute-label"><input class="model-reasoning" type="checkbox" ${model.is_reasoning?'checked':''}>${window.StudioI18n.html(" 推理")}</label><button type="button" class="icon-button remove-model" aria-label="${window.StudioI18n.html("移除模型")}">×</button>`;
-    row.querySelector('.remove-model').onclick=()=>{row.remove();mark();};el('providerModelRows').append(row);
+  const encode=choice=>choice?choice.provider_id+':'+choice.model_alias:'';
+  const decode=value=>{if(!value)return null;const i=value.indexOf(':');return {provider_id:value.slice(0,i),model_alias:value.slice(i+1)};};
+  function options(){return `<option value="">${t('使用默认模型')}</option>`+data.providers.filter(p=>p.enabled).flatMap(p=>p.available_models.filter(m=>(m.kind||'text')==='text').map(m=>`<option value="${p.id}:${esc(m.alias)}">${esc(p.name)} / ${esc(m.alias)} · ${esc(m.model_name)}</option>`)).join('');}
+  function bindings(){
+    el('defaultAgentModel').innerHTML=options();el('defaultAgentModel').value=encode(data.settings.default);
+    el('agentRoleBindings').innerHTML=data.roles.map(r=>`<div class="field"><label for="role-${r.id}">${esc(t(r.name))}<span>${esc(t(r.description))}</span></label><select id="role-${r.id}">${options()}</select></div>`).join('');
+    for(const role of data.roles)el('role-'+role.id).value=encode(data.settings.roles[role.id]);
   }
-  function show(identity) {
-    selected=identity;changed=false;notify('');el('providerTestResult').textContent='';
-    el('providerModelSearch').value='';
-    const p=current(), initial=p||data.presets.find(p=>p.id===data.default_preset);list();el('providerEditorTitle').textContent=p?.name||window.StudioI18n.t('添加供应商');el('providerEditorIcon').innerHTML=icon(p?.preset||initial.id);el('providerIdentity').value=p?.id||window.StudioI18n.t('保存后生成');
-    el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}" data-icon="${p.id}">${esc(window.StudioI18n.t(p.name))}</option>`).join('');
-    el('providerPreset').value=p?.preset||initial?.id||'custom';el('providerName').value=p?.name||window.StudioI18n.t(initial?.name||'');el('providerURL').value=initial?.base_url||'';el('providerEnabled').checked=p?.enabled??true;
-    el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=p?.has_api_key?window.StudioI18n.t("已保存 · 留空保留"):window.StudioI18n.t("未配置");
-    el('providerKey').placeholder=p?.has_api_key?window.StudioI18n.t("已保存，输入可替换"):window.StudioI18n.t("本地无鉴权服务可留空");
-    el('providerUseForChat').checked=(p?.models||initial.models||[]).some(m=>m.kind!=='image')&&(!data.settings.default||data.settings.default.provider_id===selected);
-    const models=(p?.models??initial?.models??[]);
-    el('providerModelRows').innerHTML='';for(const model of models)addRow(model);if(!models.length)addRow();
-    el('discoveredModelNames').innerHTML='';
-    el('testModelSelect').innerHTML=p?.models.filter(m=>m.kind!=='image').map(m=>`<option value="${esc(m.alias)}">${esc(m.alias)} / ${esc(m.model_name)}</option>`).join('')||`<option value="">${window.StudioI18n.html("请先保存一个模型")}</option>`;
-    lock(false);
+  function addRow(model={}){
+    const row=document.createElement('div');row.className='provider-model-row';
+    row.innerHTML=`<div class="field"><label>${t('模型别名')}<input class="model-alias" value="${esc(model.alias||'')}" maxlength="80"></label></div><div class="field"><label>${t('实际模型名')}<input class="model-name" value="${esc(model.model_name||'')}" maxlength="256"></label></div><div class="field"><label>${t('输出 Tokens')}<input type="number" class="model-tokens" value="${model.max_output_tokens||4096}" min="1" max="1048576"></label></div><label class="mute-label"><input type="checkbox" class="model-reasoning" ${model.is_reasoning?'checked':''}>${t('推理')}</label><button type="button" class="icon-button" aria-label="${t('移除模型')}">×</button>`;
+    row.querySelector('button').onclick=()=>{row.remove();textChanged=true;};el('providerModelRows').append(row);
   }
-  function canLeave(){return !changed||confirm(window.StudioI18n.t("供应商有未保存修改，确定放弃？"));}
-  function payload() {
-    return {name:el('providerName').value,base_url:el('providerURL').value,preset:el('providerPreset').value,enabled:el('providerEnabled').checked,
-      api_key:el('providerKey').value.trim(),clear_api_key:el('clearProviderKey').checked,updated:current()?.updated,
-      models:[...el('providerModelRows').children].map(row=>({kind:row.querySelector('.model-kind').value,alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked})).filter(model=>model.alias||model.model_name)};
-
+  function textModels(){
+    const p=data.providers.find(p=>p.id===el('textModelProvider').value);
+    el('providerModelRows').replaceChildren();for(const m of p?.models||[])if((m.kind||'text')==='text')addRow(m);
+    el('textModelStatus').textContent='';
   }
-  async function run(action) {if(busy)return;lock(true);try{await action();}catch(error){report(error.message,true);}finally{lock(false);}}
-  function selectSection(next) {
-    if(busy)return;
-    section=next;
-    el('settingsWorkspace').dataset.section=section;
-    el('settingsProviders').hidden=section!=='providers';
-    el('agentModelBindings').hidden=section!=='bindings';
+  function renderTextProviders(){
+    const previous=el('textModelProvider').value;
+    el('textModelProvider').innerHTML=data.providers.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    if(data.providers.some(p=>p.id===previous))el('textModelProvider').value=previous;textModels();
+  }
+  function selectSection(next){
+    section=next;el('settingsWorkspace').dataset.section=section;
+    el('settingsProviders').hidden=section!=='providers';el('agentModelBindings').hidden=section!=='bindings';
     el('settingsWorkspace').querySelector('.settings-binding-actions').hidden=section!=='bindings';
-    el('settingsSectionTitle').textContent=window.StudioI18n.t(section==='providers'?'供应商管理':'模型分工');
-    el('settingsWorkspace').querySelectorAll('[data-settings-tab]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.settingsTab===section)));
-    el('bindingSaveStatus').textContent=window.StudioI18n.t(bindingsChanged?'有未保存的修改':'');
-    el('settingsWorkspace').querySelector('.models-content').scrollTop=0;
+    el('settingsSectionTitle').textContent=t(section==='providers'?'供应商管理':'模型分工');
+    el('settingsWorkspace').querySelectorAll('[data-settings-tab]').forEach(n=>n.setAttribute('aria-selected',String(n.dataset.settingsTab===section)));
   }
-  async function load() {
+  async function load(){
     if(loading)return loading;
-    el('settingsStatus').textContent='';
-    loading=(async()=>{data=await request('/api/model-providers');list();renderBindings();bindingsChanged=false;selectSection(section);})();
+    loading=(async()=>{data=await request('/api/model-providers');list();bindings();renderTextProviders();selectSection(section);lock(false);})();
     try{await loading;}finally{loading=null;}
   }
-  async function open() {
-    if(window.StudioWorkspaceLayout.getPage()==='settings'){selectSection('providers');if(!data&&!loading)load().catch(error=>report(error.message,true));return;}
-    window.StudioWorkspaceLayout.showSettings();
+  function show(id){
+    selected=id;changed=false;const p=current(),preset=p||data.presets.find(p=>p.id===data.default_preset);
+    el('providerEditorTitle').textContent=p?.name||t('添加供应商');el('providerEditorIcon').innerHTML=icon(preset.preset||preset.id);
+    el('providerIdentity').value=id||t('保存后生成');
+    el('providerPreset').innerHTML=data.presets.map(p=>`<option value="${p.id}" data-icon="${p.id}">${esc(t(p.name))}</option>`).join('');
+    el('providerPreset').value=p?.preset||preset.id;el('providerName').value=p?.name||t(preset.name);
+    el('providerURL').value=preset.base_url;el('providerEnabled').checked=p?.enabled??true;
+    el('providerKey').value='';el('clearProviderKey').checked=false;el('providerKeyState').textContent=t(p?.has_api_key?'已保存 · 留空保留':'未配置');
+    el('providerDirty').textContent='';el('providerTestResult').textContent='';lock(false);
   }
-
-  window.addEventListener('language-change',()=>{
-    if(!data)return;
-    if(!el('providerEditorDialog').open){window.StudioI18n.preserve(el('agentModelBindings'),renderBindings);list();selectSection(section);return;}
-    const wasBusy=busy, discovery=el("discoveredModelNames").innerHTML;
-    const snapshot=payload(), wasChanged=changed, rows=[...el('providerModelRows').children].map(row=>({kind:row.querySelector('.model-kind').value,alias:row.querySelector('.model-alias').value,model_name:row.querySelector('.model-name').value,max_output_tokens:row.querySelector('.model-tokens').value,is_reasoning:row.querySelector('.model-reasoning').checked}));
-    window.StudioI18n.preserve(el('providerForm'),()=>{
-      show(selected);
-      el('providerModelRows').replaceChildren();
-      for(const row of rows)addRow(row);
-    });
-    // show() clears secrets and model discovery; restore only the in-memory draft.
-    el('providerPreset').value=snapshot.preset;
-    el('providerEnabled').checked=snapshot.enabled;
-    window.StudioI18n.preserve(document.querySelector('.agent-model-bindings'),renderBindings);
-    el("discoveredModelNames").innerHTML=discovery;
-    lock(wasBusy);
-    changed=wasChanged;
-    if(changed)notify(window.StudioI18n.t('有未保存的修改'));
-    selectSection(section);
-  });
-  el('settingsWorkspace').querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=()=>selectSection(button.dataset.settingsTab));
-  el('settingsWorkspace').querySelectorAll('[data-settings-models]').forEach(button=>button.onclick=()=>window.StudioWorkspaceLayout.showModels());
-  el('navSettings').onclick=open;
-  el('settingsBack').onclick=()=>window.StudioWorkspaceLayout.returnToWorkspace();
-  window.addEventListener('workspace-before-navigate',event=>{
-    if(event.detail.from!=='settings')return;
-    if(busy){event.preventDefault();return;}
-    if((changed||bindingsChanged)&&!confirm(window.StudioI18n.t('设置有未保存的修改，确定离开？'))){event.preventDefault();return;}
-    changed=false;bindingsChanged=false;el('providerKey').value='';
-  });
-  window.addEventListener('workspace-layout',event=>{
-    if(event.detail.page==='settings'&&!data&&!loading)load().catch(error=>report(error.message,true));
-    if(event.detail.page!=='settings'&&data){el('providerKey').value='';data=null;}
-  });
-  window.addEventListener('beforeunload',event=>{
-    if(window.StudioWorkspaceLayout?.getPage()==='settings'&&(changed||bindingsChanged||busy)){event.preventDefault();event.returnValue='';}
-  });
-  el('agentModelBindings').addEventListener('change',()=>{bindingsChanged=true;el('bindingSaveStatus').textContent=window.StudioI18n.t('有未保存的修改');});
-  el('openModels').onclick=open;el('headerModels').onclick=open;
-  function editProvider(identity){
-    if(!data||busy)return;
-    if(bindingsChanged){
-      if(!confirm(window.StudioI18n.t('设置有未保存的修改，确定离开？')))return;
-      bindingsChanged=false;renderBindings();el('bindingSaveStatus').textContent='';
-    }
-    show(identity);el('providerEditorDialog').showModal();el('providerEditorDialog').querySelector('.provider-editor-scroll').scrollTop=0;
+  function edit(id){if(!data||busy)return;if((textChanged||bindingsChanged)&&!confirm(t('设置有未保存的修改，确定离开？')))return;textChanged=bindingsChanged=false;bindings();renderTextProviders();show(id);el('providerEditorDialog').showModal();}
+  function close(){if(!busy&&(!changed||confirm(t('供应商有未保存修改，确定放弃？'))))el('providerEditorDialog').close();}
+  async function open(id){
+    if(window.StudioWorkspaceLayout.getPage()==='settings'&&data){selectSection('providers');if(id)edit(id);return;}
+    window.StudioWorkspaceLayout.showSettings();if(window.StudioWorkspaceLayout.getPage()!=='settings')return;
+    selectSection('providers');await load();if(id)edit(id);
   }
-  el('addProvider').onclick=()=>editProvider(null);
-  el('providerList').onclick=event=>{const item=event.target.closest('[data-provider]');if(item)editProvider(item.dataset.provider);};
-  const formEdited = event => {if(!['testModelSelect','providerModelSearch'].includes(event.target.id))mark();};
-  el('providerForm').addEventListener('input',formEdited);el('providerForm').addEventListener('change',formEdited);
-  el('providerModelRows').addEventListener('change',()=>{
-    if(![...el('providerModelRows').querySelectorAll('.model-kind')].some(node=>node.value==='text'))el('providerUseForChat').checked=false;
-  });
-  el('providerEnabled').addEventListener('change',()=>{if(!el('providerEnabled').checked)el('providerUseForChat').checked=false;mark();});
-  el('providerPreset').onchange=()=>{
-    const preset=data.presets.find(p=>p.id===el('providerPreset').value);if(!preset)return;
-    el('providerEditorIcon').innerHTML=icon(preset.id);
-    el('providerName').value=preset.id==='custom'?'':window.StudioI18n.t(preset.name);el('providerURL').value=preset.base_url;
-    el('providerModelRows').innerHTML='';for(const m of preset.models)addRow(m);if(!preset.models.length)addRow();mark();
-  };
-  el('addModelRow').onclick=()=>{addRow();mark();};
-  el('providerForm').onsubmit=event=>{event.preventDefault();run(async()=>{
-    const before=new Set(data.providers.map(p=>p.id));const body=payload(), useForChat=el('providerUseForChat').checked;
-    const main=body.models.find(m=>m.kind!=='image'&&data.settings.default?.provider_id===selected&&m.alias===data.settings.default.model_alias)||body.models.find(m=>m.kind!=='image'&&!m.is_reasoning)||body.models.find(m=>m.kind!=='image');
-    if(useForChat&&(!body.enabled||!main))throw Error(window.StudioI18n.t('主对话模型需要已启用的文本模型'));
-    data=await request('/api/model-providers'+(selected?'/'+selected:''),body,selected?'PUT':'POST');
-    el('providerKey').value='';selected=selected||data.providers.find(p=>!before.has(p.id)).id;
-    // The provider is already persisted even if updating the main model fails.
-    show(selected);renderBindings();bindingsChanged=false;lock(true);
-    if(useForChat){
-      data=await request('/api/agent-models',{default:{provider_id:selected,model_alias:main.alias},roles:data.settings.roles},'PUT');renderBindings();
-    }
-    const choice=data.settings.default, provider=data.providers.find(p=>p.id===choice?.provider_id);
-    notify(provider?window.StudioI18n.t("已保存 · 对话正在使用 {0}",[provider.name+' / '+choice.model_alias]):window.StudioI18n.t("供应商已保存"));
-    changed=false;el('providerEditorDialog').close();list();
+  window.StudioProviderSettings={open};
+  for(const id of ['navSettings','openModels','headerModels','openImageAPI','headerImageModels','openVideoAPI','headerVideoAPISettings'])el(id).onclick=()=>open().catch(e=>report(e.message,true));
+  el('addProvider').onclick=()=>edit(null);el('providerList').onclick=e=>{const n=e.target.closest('[data-provider]');if(n)edit(n.dataset.provider);};
+  el('providerSearch').oninput=()=>data&&list();
+  el('providerForm').oninput=mark;el('providerForm').onchange=mark;el('providerEnabled').onchange=mark;
+  el('providerPreset').onchange=()=>{const p=data.presets.find(p=>p.id===el('providerPreset').value);el('providerEditorIcon').innerHTML=icon(p.id);el('providerName').value=p.id==='custom'?'':t(p.name);el('providerURL').value=p.base_url;mark();};
+  el('providerForm').onsubmit=e=>{e.preventDefault();run(async()=>{
+    data=await request('/api/model-providers'+(selected?'/'+selected:''),{name:el('providerName').value,preset:el('providerPreset').value,base_url:el('providerURL').value,enabled:el('providerEnabled').checked,api_key:el('providerKey').value.trim(),clear_api_key:el('clearProviderKey').checked,updated:current()?.updated},selected?'PUT':'POST');
+    changed=false;el('providerKey').value='';el('providerEditorDialog').close();list();
+    window.StudioI18n.preserve(el('agentModelBindings'),bindings);renderTextProviders();
     window.dispatchEvent(new Event('model-providers-changed'));
   });};
-  el('deleteProvider').onclick=()=>{if(!selected||!confirm(window.StudioI18n.t("删除此供应商？引用它的 Agent 模型绑定也会清除。")))return;run(async()=>{data=await request('/api/model-providers/'+selected,{},'DELETE');changed=false;el('providerEditorDialog').close();list();renderBindings();window.dispatchEvent(new Event('model-providers-changed'));});};
-  el('discoverModels').onclick=()=>run(async()=>{
-    if(changed)throw Error(window.StudioI18n.t("请先保存供应商，再获取模型列表"));
-    report(window.StudioI18n.t("正在读取模型列表…"));const result=await request(`/api/model-providers/${selected}/models`,{});
-    el('discoveredModelNames').innerHTML=result.models.map(name=>`<option value="${esc(name)}"></option>`).join('');
-    // Populate a starter row only when there is no configured model, otherwise preserve edits.
-    if(!current().models.length&&result.models.length){el('providerModelRows').innerHTML='';for(const name of result.models.slice(0,20))addRow({alias:name.replace(/[^A-Za-z0-9_.\-/]/g,'_').slice(0,80),model_name:name});changed=true;notify(window.StudioI18n.t("已填入模型列表，请保存"));}
-    report(window.StudioI18n.t("发现 {0} 个模型，可在实际模型名输入框中选择{1}。", [result.models.length, result.models.length>20?window.StudioI18n.t("；首次最多填入 20 个"):'']));
-  });
-  el('testProvider').onclick=()=>run(async()=>{
-    if(changed)throw Error(window.StudioI18n.t("请先保存供应商，再测试连接"));
-    report(window.StudioI18n.t("正在测试，将发起一次短文本请求，可能产生少量费用…"));
-    const result=await request(`/api/model-providers/${selected}/test`,{model_alias:el('testModelSelect').value});
-    report(`${window.StudioI18n.t(result.message)} · ${result.model} · ${result.latency_ms} ms`);
-  });
-  el('saveAgentModels').onclick=()=>run(async()=>{
-    if(changed)throw Error(window.StudioI18n.t("请先保存当前供应商修改"));
-    const roles={};for(const role of data.roles)roles[role.id]=decodeChoice(el('role-'+role.id).value);
-    data=await request('/api/agent-models',{default:decodeChoice(el('defaultAgentModel').value),roles},'PUT');renderBindings();bindingsChanged=false;report(window.StudioI18n.t("Agent 默认模型和角色分工已保存"));
-    window.dispatchEvent(new Event('model-providers-changed'));
-  });
-  el('startModelChat').onclick=()=>{
-    if(busy||!canLeave())return;
-    window.StudioWorkspaceLayout.returnToWorkspace();
-    if(window.StudioWorkspaceLayout.getPage()==='settings')return;
-    window.StudioChatLayout.toggle(true);
-    el('chatInput').focus();
-  };
-  function closeEditor(){if(!busy&&canLeave())el('providerEditorDialog').close();}
-  el('closeProviderEditor').onclick=closeEditor;el('cancelProviderEditor').onclick=closeEditor;
-  el('providerEditorDialog').addEventListener('cancel',event=>{if(busy||!canLeave())event.preventDefault();});
+  el('deleteProvider').onclick=()=>{if(selected&&confirm(t('删除此供应商？引用它的 Agent 模型绑定也会清除。')))run(async()=>{data=await request('/api/model-providers/'+selected,{},'DELETE');changed=false;el('providerEditorDialog').close();list();bindings();renderTextProviders();window.dispatchEvent(new Event('model-providers-changed'));});};
+  el('duplicateProvider').onclick=()=>{if(changed&&!confirm(t('供应商有未保存修改，确定放弃？')))return;const p=current();show(null);el('providerName').value=p.name+' '+t('副本');el('providerURL').value=p.base_url;el('providerPreset').value=p.preset;el('providerEditorIcon').innerHTML=icon(p.preset);mark();};
+  el('closeProviderEditor').onclick=close;el('cancelProviderEditor').onclick=close;
+  el('providerEditorDialog').addEventListener('cancel',e=>{if(busy||changed&&!confirm(t('供应商有未保存修改，确定放弃？')))e.preventDefault();});
   el('providerEditorDialog').addEventListener('close',()=>{changed=false;el('providerKey').value='';});
-  el('duplicateProvider').onclick=()=>{
-    if(busy||!canLeave())return;
-    const draft=payload();show(null);
-    el('providerName').value=draft.name+' '+window.StudioI18n.t('副本');el('providerURL').value=draft.base_url;el('providerPreset').value=draft.preset;
-    el('providerEditorIcon').innerHTML=icon(draft.preset);
-    el('providerModelRows').replaceChildren();for(const model of draft.models)addRow(model);
-    el('providerUseForChat').checked=false;el('providerEnabled').checked=draft.enabled;mark();
-  };
-  let imageConfig, imageBusy=false;
-  async function openImageAPI(){
-    try{
-      imageConfig=await request('/api/image-editor/moark');
-      el('imageApiKey').value='';el('imageApiClear').checked=false;el('imageApiMessage').textContent='';
-      el('imageApiKeyState').textContent=window.StudioI18n.t(imageConfig.has_api_key?'已保存 · 留空保留':'未配置');
-      el('imageApiDialog').showModal();
-    }catch(error){alert(error.message);}
-  }
-  el('openImageAPI').onclick=openImageAPI;el('headerImageModels').onclick=openImageAPI;
-  el('imageApiForm').onsubmit=async event=>{
-    event.preventDefault();if(imageBusy)return;imageBusy=true;
-    const button=el('imageApiForm').querySelector('[type=submit]');button.disabled=true;
-    try{
-      imageConfig=await request('/api/image-editor/moark',{updated:imageConfig.updated,api_key:el('imageApiKey').value.trim(),clear_api_key:el('imageApiClear').checked},'PUT');
-      el('imageApiDialog').close();window.dispatchEvent(new Event('model-providers-changed'));
-    }catch(error){el('imageApiMessage').textContent=error.message;}
-    finally{imageBusy=false;button.disabled=false;}
-  };
-  el('imageApiDialog').querySelector('.close-dialog').onclick=()=>{if(!imageBusy)el('imageApiDialog').close();};
-  el('imageApiDialog').addEventListener('cancel',event=>{if(imageBusy)event.preventDefault();});
-  el('imageApiDialog').addEventListener('close',()=>{el('imageApiKey').value='';});
+  el('settingsBack').onclick=()=>window.StudioWorkspaceLayout.returnToWorkspace();
+  el('settingsWorkspace').querySelectorAll('[data-settings-tab]').forEach(n=>n.onclick=()=>selectSection(n.dataset.settingsTab));
+  el('settingsWorkspace').querySelectorAll('[data-settings-models]').forEach(n=>n.onclick=()=>window.StudioWorkspaceLayout.showModels());
+  el('agentModelBindings').addEventListener('change',e=>{if(!e.target.closest('#textModelSettings'))bindingsChanged=true;});
+  let previousTextProvider='';
+  el('textModelProvider').onfocus=()=>{previousTextProvider=el('textModelProvider').value;};
+  el('textModelProvider').onchange=()=>{if(textChanged&&!confirm(t('设置有未保存的修改，确定离开？'))){el('textModelProvider').value=previousTextProvider;return;}textChanged=false;textModels();};
+  el('textModelForm').oninput=e=>{if(e.target.id!=='textModelProvider')textChanged=true;};
+  el('addModelRow').onclick=()=>{addRow();textChanged=true;};
+  el('textModelForm').onsubmit=e=>{e.preventDefault();run(async()=>{
+    if(bindingsChanged&&!confirm(t('设置有未保存的修改，确定离开？')))return;
+    const id=el('textModelProvider').value;if(!id)throw Error(t('请先配置模型'));
+    const models=[...el('providerModelRows').children].map(row=>({alias:row.querySelector('.model-alias').value.trim(),model_name:row.querySelector('.model-name').value.trim(),max_output_tokens:Number(row.querySelector('.model-tokens').value),is_reasoning:row.querySelector('.model-reasoning').checked}));
+    data=await request('/api/provider-models/'+id,{models,updated:data.providers.find(p=>p.id===id).updated},'PUT');
+    textChanged=false;bindings();bindingsChanged=false;renderTextProviders();report(t('已保存'));window.dispatchEvent(new Event('model-providers-changed'));
+  });};
+  el('saveAgentModels').onclick=()=>run(async()=>{
+    if(textChanged)throw Error(t('请先保存文本模型'));
+    const roles=Object.fromEntries(data.roles.map(r=>[r.id,decode(el('role-'+r.id).value)]));
+    data=await request('/api/agent-models',{default:decode(el('defaultAgentModel').value),roles},'PUT');bindingsChanged=false;bindings();report(t('Agent 默认模型和角色分工已保存'));window.dispatchEvent(new Event('model-providers-changed'));
+  });
+  el('startModelChat').onclick=()=>{window.StudioWorkspaceLayout.returnToWorkspace();if(window.StudioWorkspaceLayout.getPage()==='settings')return;window.StudioChatLayout.toggle(true);el('chatInput').focus();};
+  window.addEventListener('workspace-before-navigate',e=>{if(e.detail.from!=='settings')return;if(busy||dirty()&&!confirm(t('设置有未保存的修改，确定离开？'))){e.preventDefault();return;}changed=bindingsChanged=textChanged=false;el('providerKey').value='';});
+  window.addEventListener('workspace-layout',e=>{if(e.detail.page==='settings'&&!data)load().catch(err=>report(err.message,true));else if(e.detail.page!=='settings')data=null;});
+  window.addEventListener('beforeunload',e=>{if(dirty()||busy){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('language-change',()=>{if(!data)return;if(el('providerEditorDialog').open)el('providerEditorIcon').innerHTML=icon(el('providerPreset').value);list();window.StudioI18n.preserve(el('agentModelBindings'),()=>{bindings();});selectSection(section);});
 })();

@@ -21,7 +21,7 @@ README gallery refreshed on 2026-12-07 from the current interface at 1680 × 105
 | [production-plan.png](production-plan.png) | Inline story proposal / 对话内故事方案 |
 | [production-confirm.png](production-confirm.png) | Apply or confirm production / 应用方案与开始制作确认 |
 | [settings.png](settings.png) | Settings provider directory / 设置供应商目录 |
-| [models.png](models.png) | Model providers and aliases / 模型供应商与模型别名 |
+| [models.png](models.png) | Provider connection editor / 供应商连接编辑 |
 | [usage.png](usage.png) | Request ledger and model usage / 调用明细与模型用量 |
 | [subtitles.png](subtitles.png) | Subtitle cue editing / 字幕时间与文本编辑 |
 | [soundtrack.png](soundtrack.png) | Soundtrack timing, volume and fades / 配乐与音效设置 |

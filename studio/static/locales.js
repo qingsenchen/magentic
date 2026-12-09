@@ -1304,6 +1304,11 @@ window.StudioMessages = {
     "筛选模型…": "Filter models\u2026",
     "复制配置": "Duplicate configuration",
     "保存后生成": "Assigned on save",
-    "没有匹配的供应商": "No matching providers"
+    "没有匹配的供应商": "No matching providers",
+    "文本模型配置": "Text models",
+    "保存文本模型": "Save text models",
+    "请先保存文本模型": "Save text models first",
+    "配置供应商": "Configure provider",
+    "请先配置已适配模型的供应商": "Configure a provider with supported models first"
   }
 };

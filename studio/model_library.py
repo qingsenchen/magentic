@@ -11,7 +11,7 @@ import sys
 import time
 import uuid
 
-from . import local_runtime, video_api, moark_images
+from . import local_runtime, video_api, model_adapters, api_models
 from .local_engines import ENGINES
 
 API_H3 = 'api:moark-h3'
@@ -25,11 +25,11 @@ CATALOG = [
              dict(repo='Comfy-Org/MiniMax-H3', file='vae/minimax_h3_video_vae_fp16.safetensors', target='vae/minimax_h3_video_vae_fp16.safetensors'),
              dict(repo='Comfy-Org/MiniMax-H3', file='vae/minimax_h3_audio_vae_fp32.safetensors', target='vae/minimax_h3_audio_vae_fp32.safetensors'),
          ]),
-    dict(id='moark-h3', name='MiniMax H3', kind='video', source='api', provider='Moark', variant=video_api.MODEL),
-] + moark_images.catalog()
+] + [model_adapters.card(spec) for spec in model_adapters.ADAPTERS]
 
 
 def initialize(con):
+    api_models.initialize(con)
     con.executescript('''
     CREATE TABLE IF NOT EXISTS model_installations(
       id TEXT PRIMARY KEY,config TEXT NOT NULL,updated REAL NOT NULL);
@@ -68,12 +68,20 @@ def effective_id(app, con, project_id=None):
         if row:
             return row['model_id']
     legacy = con.execute("SELECT model_id FROM local_bindings WHERE kind='video'").fetchone()
+    if not legacy and video_api.config(con)['enabled']:
+        migrated = con.execute("SELECT 1 FROM model_providers WHERE id='6d6f61726b766964656f000000000001'").fetchone()
+        if migrated:return api_models.identity('6d6f61726b766964656f000000000001','moark-h3')
+        if con.execute("SELECT 1 FROM api_model_migrations WHERE id='h3-connection'").fetchone():return STARTUP
     return 'local:' + legacy['model_id'] if legacy else API_H3 if video_api.config(con)['enabled'] else STARTUP
 
 
 def resolve(app, con, project_id=None, model_id=None, validate=True):
     identity = model_id if model_id is not None else effective_id(app, con, project_id)
+    if isinstance(identity, str) and identity.startswith('api:') and identity != API_H3:
+        return api_models.video(con, identity, validate=validate)
     if identity == API_H3:
+        if con.execute("SELECT 1 FROM api_model_migrations WHERE id='h3-connection'").fetchone():
+            return api_models.video(con, api_models.identity('6d6f61726b766964656f000000000001','moark-h3'), validate=validate)
         remote = video_api.snapshot(con, require_enabled=False) if validate else None
         return dict(id=identity, name='MiniMax H3 · Moark', source='api', kind='video',
                     capabilities=video_api.CAPABILITIES, duration=video_api.config(con)['duration_seconds'],
@@ -107,7 +115,13 @@ def public_selection(app, con, project_id):
     if value['local']:
         result['ready'], result['error'] = local_runtime.configured(value['local'])
     else:
-        result['ready'] = bool(video_api.config(con)['key_ref']) if value['source'] == 'api' else value['provider'] != 'local'
+        if value['source'] != 'api':
+            result['ready'] = value['provider'] != 'local'
+        elif value['id'] == API_H3:
+            result['ready'] = bool(video_api.config(con)['key_ref'])
+        else:
+            provider, connection, _, _ = api_models.resolve(con, value['id'], ready=False)
+            result['ready'] = bool(provider['key_ref'] and connection['enabled'])
         result['error'] = '' if result['ready'] else '请配置模型'
     row = con.execute('SELECT model_id FROM video_model_choices WHERE scope=?', (project_id,)).fetchone()
     result['project_default'] = row['model_id'] if row else None
@@ -246,11 +260,8 @@ def inventory(app, project_id=None):
                                template_id=config['template_id'] if config else p['id'],
                                updated=registrations[p['id']]['updated'] if config else None))
         remote = video_api.public(con)
-        models.extend(moark_images.inventory(con))
-        models.append(dict(id=API_H3, name='MiniMax H3', kind='video', source='api', variant=video_api.MODEL,
-                           provider='Moark', ready=remote['has_api_key'], capabilities=video_api.CAPABILITIES,
-                           message='' if remote['has_api_key'] else '未配置密钥'))
-        models.append(dict(id=STARTUP, name='演示' if app.SETTINGS['provider']=='demo' else '启动时配置的后端',
+        models.extend(api_models.inventory(con))
+        if app.SETTINGS['provider'] != 'local':models.append(dict(id=STARTUP, name='演示' if app.SETTINGS['provider']=='demo' else '启动时配置的后端',
                            source='startup', kind='video', variant=app.SETTINGS['provider'],
                            ready=app.SETTINGS['provider']!='local', capabilities=app.SETTINGS['generator_capabilities']))
         downloads = [dict(r) for r in con.execute('SELECT * FROM model_downloads ORDER BY created DESC LIMIT 30')]
@@ -264,6 +275,16 @@ def inventory(app, project_id=None):
 
 
 def dispatch(handler, app, method, path, query):
+    match_api = re.fullmatch(r'/api/model-library/api/(api:[a-f0-9]{32,64}:[a-z0-9-]+)', path)
+    if match_api and method in ('GET', 'PUT'):
+        with app.db() as con:
+            if method == 'PUT':
+                api_models.save_options(con, match_api[1], handler.body())
+            row, config, spec, options = api_models.resolve(con, match_api[1], ready=False)
+            result = dict(model_id=match_api[1], provider_id=row['id'], adapter_id=spec.id,
+                          provider_name=config['name'], kind=spec.kind, options=options)
+        handler.json_response(result)
+        return True
     if path == '/api/model-library' and method == 'GET':
         handler.json_response(inventory(app, query.get('project', [None])[0]))
         return True

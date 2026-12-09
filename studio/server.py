@@ -20,7 +20,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle, video_api, extensions, model_library
+from . import model_config, agent, audio, candidates, editorial, assets, local_runtime, usage, finishing, project_bundle, video_api, extensions, model_library, api_models
 from .providers import generate_command
 from .render import inspect
 from . import platform_support
@@ -154,6 +154,7 @@ def initialize():
         local_runtime.initialize(con)
         video_api.initialize(con)
         model_library.initialize(con)
+        api_models.migrate(con)
         con.execute("UPDATE model_downloads SET status='paused' WHERE status IN ('queued','downloading','verifying')")
         finishing.initialize(con)
         timeline.initialize(con)
@@ -252,7 +253,8 @@ def state(identity=None):
         selected_model = model_library.public_selection(sys.modules[__name__], con, p['id'])
         choices = model_library.profiles(sys.modules[__name__], con)
         video_choices = [dict(id='local:'+m['id'],name=m['name'],source='local',ready=local_runtime.configured(m)[0]) for m in choices.values() if m['kind']=='video']
-        video_choices += [dict(id=model_library.API_H3,name='MiniMax H3 · Moark',source='api',ready=remote['has_api_key']),dict(id='startup',name='演示' if SETTINGS['provider']=='demo' else '启动时配置的后端',source='startup',ready=SETTINGS['provider']!='local')]
+        video_choices += [m for m in api_models.inventory(con) if m['kind']=='video']
+        if SETTINGS['provider']!='local':video_choices += [dict(id='startup',name='演示' if SETTINGS['provider']=='demo' else '启动时配置的后端',source='startup',ready=SETTINGS['provider']!='local')]
     return dict(video_models=video_choices, video_model=selected_model, project=p, projects=projects, jobs=jobs, generation_paused=job_controls.paused(sys.modules[__name__],p['id']), provider=selected_model['provider'], speech=audio.status(sys.modules[__name__]), generator_capabilities=selected_model['capabilities'], local_video=selected_model['name'] if selected_model['source']=='local' else None, video_api=dict(remote,duration_seconds=selected_model['duration']))
 
 
@@ -358,6 +360,12 @@ def run_job(job):
     if isinstance(snapshot, dict) and snapshot.get('remote_video'):
         job_controls.wait(sys.modules[__name__],job)
         if not path.is_file():
+            remote = snapshot['remote_video']
+            # Persisted jobs name their concrete contract; never guess by model ID.
+            adapter = remote.get('adapter_id', 'moark-h3')
+            from . import model_adapters
+            if model_adapters.get(adapter).transport != 'moark-video':
+                raise ValueError('视频适配器未实现')
             video_api.generate(sys.modules[__name__], job, snapshot)
     elif not job['started']:
         if managed:
@@ -750,7 +758,15 @@ class Handler(BaseHTTPRequestHandler):
                 if body.get('default'):
                     con.execute("DELETE FROM local_bindings WHERE kind='text'")
                 return self.json_response(model_config.list_config(con))
-        match = re.fullmatch(r'/api/model-providers(?:/([a-f0-9]{32})(/test|/models)?)?', path)
+        text_models = re.fullmatch(r'/api/provider-models/([a-f0-9]{32,64})', path)
+        if text_models and method == 'PUT':
+            with db() as con:
+                old = model_config.public(model_config.get_provider(con, text_models[1]))
+                if not isinstance(body.get('models'), list) or any(not isinstance(m,dict) or m.get('kind','text')!='text' for m in body['models']):
+                    raise ValueError('文本模型配置无效')
+                model_config.save(con, DATA, dict(old, models=body['models'], updated=body.get('updated')), text_models[1])
+                return self.json_response(model_config.list_config(con))
+        match = re.fullmatch(r'/api/model-providers(?:/([a-f0-9]{32,64})(/test|/models)?)?', path)
         if match:
             identity, action = match.groups()
             if (method == 'POST' and identity is None) or (method == 'PUT' and identity and not action):
@@ -763,6 +779,8 @@ class Handler(BaseHTTPRequestHandler):
                 with db() as con:
                     model_config.get_provider(con, identity)
                     con.execute('DELETE FROM model_providers WHERE id=?', (identity,))
+                    con.execute('DELETE FROM provider_text_models WHERE provider_id=?',(identity,))
+                    con.execute('DELETE FROM api_model_options WHERE provider_id=?',(identity,))
                     model_config.prune_settings(con)
                 with db() as con:
                     model_config.cleanup_keys(con, DATA)

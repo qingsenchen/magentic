@@ -1,8 +1,10 @@
 # Agent 模型配置
 
-左下角「设置 → 供应商管理」提供独立的供应商目录，可按名称、地址或模型 ID 搜索。新增和编辑使用供应商弹窗：预设、显示名称、只读 ID、Base URL、启用状态、密钥、文本与图片模型、模型筛选、获取模型列表和连接测试。底部固定放置删除、复制配置、取消与保存按钮；复制不包含密钥。弹窗内容可滚动，小屏仍可直接保存。未保存的修改在关闭或离开设置时确认，切换语言保留草稿。
+「设置 → 供应商管理」只保存名称、供应商类型、Base URL、API Key 和启用状态。新增与编辑使用弹窗，复制不包含密钥。修改连接不会覆盖文本模型配置。
 
-「设置 → 模型分工」单独选择主对话模型和各专业智能体模型；供应商和模型分工分别保存。本机模型继续在侧栏「模型」中按卡片管理。当前供应商协议为 OpenAI Chat Completions 兼容，每个供应商保存一份 API Key。图像编辑器的 Moark Images 凭据、视频 H3 凭据继续独立维护；保存对话配置不会替换这些密钥。
+「设置 → 模型分工 → 文本模型配置」单独管理文本模型别名、实际 ID、输出 token 与推理标记；主对话与专业角色绑定单独保存。文本请求使用现有的 OpenAI Chat Completions 适配。图像与视频模型必须具有对应供应商的明确适配，不能通过填写一个模型名来声明支持。卡片与任务提交共用 [适配注册表](model-adapters.md)。模型页不再填写密钥，模型通过供应商 ID 解析连接。
+
+已有文本配置自动迁移到独立表，别名与角色选择保留。已有 H3 视频连接首次启动时登记为 Moark Video 供应商，排队任务继续使用提交时的连接快照。
 
 新建对话供应商默认选择 [DeepSeek](https://api.deepseek.com)，预填官方兼容地址 `https://api.deepseek.com/v1`，以及 `deepseek-flash`、`deepseek-v4-pro`。填写自己的密钥，勾选「设为主对话模型」并保存；也可在「主对话模型」中单独选择。型号与账户权限通过「获取模型列表」确认。模型需支持工具调用；项目不内置密钥。已有供应商和角色绑定保留；显式保存 API 主对话模型时取消本机文本绑定，以使用新选择的 API。见 [图标来源与排序说明](provider-icons.md)。
 
@@ -18,6 +20,7 @@
 | DELETE | `/api/model-providers/<id>` | 删除，JSON body `{}` |
 | POST | `/api/model-providers/<id>/models` | 获取远程模型列表 |
 | POST | `/api/model-providers/<id>/test` | 测试 `{model_alias}` |
+| PUT | `/api/provider-models/<id>` | 独立保存文本模型列表及 `updated` |
 | PUT | `/api/agent-models` | 保存 `{default,roles}` |
 
 供应商请求结构：`{name,preset,base_url,enabled,models,api_key?,clear_api_key?,updated?}`。模型为 `{kind,alias,model_name,is_reasoning,max_output_tokens}（kind 为 text 或 image）`，选择引用为 `{provider_id,model_alias}` 或 null。新建后的 API 响应和之后的 GET 都不返回密钥。

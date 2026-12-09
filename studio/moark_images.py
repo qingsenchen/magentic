@@ -5,23 +5,19 @@ from . import model_config
 
 API_BASE = 'https://api.moark.com/v1'
 PROVIDER_ID = '6d6f61726b696d61676573000000000001'
-MODELS = [
-    dict(id='moark-z-image-turbo', name='z-image-turbo', model='z-image-turbo',
-         operations=['generate'], capabilities=['text_to_image']),
-    dict(id='moark-qwen-image-edit', name='qwen-image-edit', model='Qwen-Image-Edit',
-         operations=['edit'], capabilities=['image_edit']),
-    dict(id='moark-qwen-image-layered', name='qwen-image-layered', model='qwen-image-layered',
-         operations=['layers'], capabilities=['image_layers']),
-]
+from . import model_adapters
+MODELS = [dict(id=a.id, name=a.model.lower(), model=a.model,
+               operations=list(a.operations), capabilities=list(a.capabilities))
+          for a in model_adapters.ADAPTERS if a.vendor=='moark' and a.kind=='image']
 
 
 def specification(name):
-    return next((m for m in MODELS if m['model'].casefold() == name.rsplit('/', 1)[-1].casefold()), None)
+    return next((m for m in MODELS if m['model'].casefold() == name.casefold()), None)
 
 
 def operations(name):
     spec = specification(name)
-    return spec['operations'] if spec else ['edit', 'inpaint', 'generate']
+    return spec['operations'] if spec else []
 
 
 def public(con):
@@ -59,6 +55,7 @@ def save(app, body):
         # New providers normally receive a random ID; keep a stable catalog link.
         if old['updated'] is None:
             con.execute('UPDATE model_providers SET id=? WHERE id=?', (PROVIDER_ID, identity))
+            con.execute('UPDATE provider_text_models SET provider_id=? WHERE provider_id=?',(PROVIDER_ID,identity))
         result = public(con)
     with app.db() as con:
         model_config.cleanup_keys(con, app.DATA)

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from studio import model_config, video_api, usage
+from studio import model_config, video_api, usage, api_models
 
 
 class MoarkVideoTest(unittest.TestCase):
@@ -175,6 +175,20 @@ class MoarkVideoTest(unittest.TestCase):
         secret = self.data / 'credentials' / self.profile['key_ref']
         self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
         self.assertEqual(secret.read_text(), 'test-private-key')
+
+    def test_shared_provider_connection_uses_its_address_and_key(self):
+        with self.app.db() as con:
+            api_models.initialize(con)
+            provider=model_config.save(con,self.data,dict(name='Shared Moark',preset='moark',
+                base_url=self.base,api_key='test-private-key'))
+            identity=api_models.identity(provider,'moark-h3')
+            con.execute('INSERT INTO api_model_options VALUES(?,?,?)',
+                        (provider,'moark-h3',json.dumps(dict(duration_seconds=6,aspect_ratio='16:9'))))
+            profile=api_models.video(con,identity)['remote']
+        video_api.generate(self.app,self.job,dict(self.recipe,remote_video=profile))
+        self.assertEqual(self.posts,1)
+        self.assertTrue(Path(self.job['path']).is_file())
+        self.assertIsNone(self.download_auth)
 
     def test_authentication_is_never_forwarded_to_other_query_origins(self):
         self.assertEqual(video_api._query_url(self.base, 'remote-1', 'https://other.example/v1/task/remote-1'),

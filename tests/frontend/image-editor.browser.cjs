@@ -11,7 +11,7 @@ const choose=require('./dropdown-helper.cjs');
  await new Promise(r=>fake.listen(0,'127.0.0.1',r));
  const probe=http.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));const base=`http://127.0.0.1:${port}`;
  let server,browser;
- async function api(route){const response=await fetch(base+route);const value=await response.json();assert(response.ok,JSON.stringify(value));return value;}
+ async function api(route,body){const response=await fetch(base+route,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const value=await response.json();assert(response.ok,JSON.stringify(value));return value;}
  try{
   server=spawn(process.env.MAGENTIC_PYTHON||'python3',['-m','studio.server','--provider','demo','--host','127.0.0.1','--port',String(port),'--data-dir',path.join(temp,'data')],{cwd:root,stdio:['ignore',fs.openSync(path.join(temp,'server.log'),'a'),fs.openSync(path.join(temp,'server.log'),'a')]});
   for(let i=0;i<100;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
@@ -26,13 +26,16 @@ const choose=require('./dropdown-helper.cjs');
   await page.waitForFunction(()=>document.querySelector('#imageDimensions').textContent==='640 × 480 px');
   const pid=await page.evaluate(()=>window.StudioAgentBridge.referenceContext().projectId);
   await page.click('#navModels');await page.waitForSelector('#modelLibraryWorkspace:not([hidden])');
-  for(const name of ['z-image-turbo','qwen-image-edit','qwen-image-layered'])assert.match(await page.locator('#modelLibraryList').innerText(),new RegExp(name));
-  await page.click('[data-model-tab="discover"]');assert.equal(await page.locator('#modelLibraryList .model-card').count(),3);
-  await page.click('[data-model-config-api="api:moark-z-image-turbo"]');
-  await page.fill('#libraryImageApiForm [name=api_key]','fixture-placeholder');await page.locator('#libraryImageApiForm [type=submit]').click();
-  await page.waitForSelector('#modelLibraryList:not([hidden])');
+  assert.equal(await page.locator('[data-model-detail^="api:"]').count(),0);
+  await page.click('[data-model-tab="discover"]');assert.equal(await page.locator('#modelLibraryList .model-card').count(),4);
+  const setup=await api('/api/model-providers',{name:'Moark fixture',preset:'moark',base_url:`http://127.0.0.1:${fake.address().port}/v1`,api_key:'fixture-key'});
+  const moark=setup.providers.find(p=>p.preset==='moark').id;
+  const openaiConfig=await api('/api/model-providers',{name:'OpenAI fixture',preset:'openai',base_url:`http://127.0.0.1:${fake.address().port}/v1`,api_key:'fixture-key'});
+  const openai=openaiConfig.providers.find(p=>p.preset==='openai').id;
+  await page.evaluate(()=>window.dispatchEvent(new Event('model-providers-changed')));
+  await page.click('[data-model-tab="installed"]');await page.waitForSelector(`[data-model-use-image="api:${moark}:moark-z-image-turbo"]`);
   for(const [name,operation] of [['z-image-turbo','generate'],['qwen-image-edit','edit'],['qwen-image-layered','layers']]){
-   await page.click(`[data-model-use-image="api:moark-${name}"]`);await page.waitForSelector('#imageWorkspace:not([hidden])');
+   await page.click(`[data-model-use-image="api:${moark}:moark-${name}"]`);await page.waitForSelector('#imageWorkspace:not([hidden])');
    await page.waitForFunction(op=>document.querySelector('#imageAIOperation').value===op,operation);
    assert.equal(await page.locator('#imageAILayerCountField').isVisible(),operation==='layers');
    await page.click('#navModels');await page.waitForSelector('#modelLibraryWorkspace:not([hidden])');
@@ -54,7 +57,7 @@ const choose=require('./dropdown-helper.cjs');
   await page.waitForFunction(()=>document.querySelector('#imageDimensions').textContent==='512 × 384 px');await page.waitForFunction(()=>document.querySelector('#imageSaveStatus').textContent==='已保存到本机');
   await page.reload();await page.waitForSelector('#projectHub:not([hidden])');await page.locator('#projectHub').getByRole('button',{name:/Image QA/}).click();await page.waitForFunction(()=>document.querySelectorAll('.image-layer').length===3&&document.querySelector('#imageDimensions').textContent==='512 × 384 px');
   let state=await api(`/api/projects/${pid}/image-editor`);assert.equal(state.document.layers.find(l=>l.type==='text').text,'Omni Studio');assert(state.document.layers.find(l=>l.type==='paint').strokes[0].points.length>3);
-  await page.click('#chatImageTask');await page.click('#imageAIConfigure');await page.fill('#imageProviderName','Local fake Images API');await page.fill('#imageProviderURL',`http://127.0.0.1:${fake.address().port}/v1`);await page.fill('#imageProviderModel','fixture-image');await page.click('#imageProviderForm [type="submit"]');await page.waitForSelector('#imageProviderForm[hidden]',{state:'attached'});
+  await page.click('#chatImageTask');await page.evaluate(([provider,alias])=>window.StudioImageEditor.selectModel(provider,alias),[openai,'openai-gpt-image-1']);
   await page.waitForFunction(()=>document.querySelector('#imageAIModel').value!=='');
   const chatConfig=await api('/api/model-providers');assert.equal(chatConfig.settings.default,null,'Image configuration must not select the image model for chat');
   await choose(page,'#imageAIOperation','inpaint');await page.click('[data-image-tool="mask"]');rect=await page.locator('#imageOverlay').boundingBox();await page.mouse.move(rect.x+rect.width*.3,rect.y+rect.height*.3);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.55,rect.y+rect.height*.45,{steps:6});await page.mouse.up();
@@ -73,7 +76,7 @@ const choose=require('./dropdown-helper.cjs');
   await page.click('#imageAIAddResult');await page.waitForFunction(()=>document.querySelectorAll('.image-layer').length===4&&document.querySelector('#imageSaveStatus').textContent==='已保存到本机');
   const downloadPromise=page.waitForEvent('download');await page.click('#imageExport');const download=await downloadPromise;const exported=path.join(temp,'export.png');await download.saveAs(exported);assert(fs.readFileSync(exported).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
   for(const format of ['jpeg','webp']){await choose(page,'#imageExportFormat',format);const promise=page.waitForEvent('download');await page.click('#imageExport');const item=await promise;await item.saveAs(path.join(temp,'export.'+format));}
-  await page.click('#imageAIConfigure');await page.fill('#imageProviderName','Fixture layers');await page.fill('#imageProviderURL',`http://127.0.0.1:${fake.address().port}/v1`);await page.fill('#imageProviderModel','qwen-image-layered');await page.click('#imageProviderForm [type=submit]');await page.waitForSelector('#imageProviderForm[hidden]',{state:'attached'});
+  await page.evaluate(([provider,alias])=>window.StudioImageEditor.selectModel(provider,alias),[moark,'moark-qwen-image-layered']);
   await page.waitForFunction(()=>document.querySelector('#imageAIOperation').value==='layers');
   await page.locator(`[data-material-id="${materialId}"] .image-reference-handle`).dragTo(page.locator('#chatInput'));assert.equal(await page.locator('#imageAISource').inputValue(),'image_material:'+materialId);
   await page.fill('#chatInput','');await page.click('#imageAIReview');

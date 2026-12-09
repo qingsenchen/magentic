@@ -141,7 +141,7 @@ Inspect specialists, style advisers, and loaded plugins in Extensions. The Skill
 
 ![Settings and provider directory](docs/screenshots/settings.png)
 
-![Provider editor and model aliases](docs/screenshots/models.png)
+![Provider connection editor](docs/screenshots/models.png)
 
 Track each model request, input/output tokens, cache hits, and generated audio/video duration from **More → Usage**. API and local inference records are stored in the workspace and can be filtered by project, time, source, and status. Missing provider counters remain unknown. See [usage metrics](docs/usage.md).
 
@@ -175,7 +175,7 @@ Video generation supports the [Moark MiniMax-H3 API](docs/moark-h3.md), configur
 
 ### Text
 
-Open **Settings → Providers** from the bottom-left rail. Search providers or models in the directory, then add or edit a provider in its dialog. Configure its Base URL, API key and text/image models, or duplicate its configuration without copying credentials. **Settings → Model routing** selects the default model and specialist overrides. A selected local text model is shared by all specialists. New providers start with the DeepSeek preset; other presets and custom compatible endpoints are available. Connection tests send a short request to the provider.
+Open **Settings → Providers** to configure the vendor, Base URL, API key and enabled state. Connections do not declare model capabilities. Model cards come from implemented provider/model adapters; generation options live on the model page and reuse provider credentials. **Model routing** manages text models and default/specialist selections. Local inference keeps its own environments and weight configuration. See [adapter architecture](docs/model-adapters.md).
 
 ### Local inference
 
